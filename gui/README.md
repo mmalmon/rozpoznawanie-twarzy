@@ -403,3 +403,9 @@ Ten sam rejestr obsługuje konsola: `python 10_rejestr_obecnosci.py --help`.
 `gui/static/vendor/` zawiera `bootstrap.min.css` i `bootstrap.bundle.min.js`
 (5.3.3, licencja MIT). Trzymamy je lokalnie, żeby panel działał bez
 internetu (np. w szkolnej pracowni). Szczegóły: `static/vendor/README.md`.
+
+## Materiały dla nauczyciela
+
+Gotowe scenariusze lekcji, karty pracy, quizy i rubrykę oceny znajdziesz w
+[`../materialy_dla_nauczyciela/`](../materialy_dla_nauczyciela/README.md).
+Pakiet korzysta z opisanych wyżej zakładek, ale nie wymaga zmian w kodzie.

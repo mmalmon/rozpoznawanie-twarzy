@@ -27,6 +27,7 @@ w czasie rzeczywistym.
 15. [Krok 8 — rejestr rozpoznań i frekwencja](#krok-8--rejestr-rozpoznań-i-frekwencja)
 16. [Krok 9 — wyjaśnianie decyzji (XAI)](#krok-9--wyjaśnianie-decyzji-xai)
 17. [Krok 10 — antyspoofing: czy twarz jest żywa?](#krok-10--antyspoofing-czy-twarz-jest-żywa)
+18. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -188,6 +189,7 @@ rozpoznawanie twarzy/
 │   ├── test_trudny/             # raport_test_trudny.json, wykresy/*.png (po 09)
 │   ├── xai/                     # raport_xai.json i wizualizacje mapy okluzji (po 11)
 │   └── antyspoofing/            # raport_antyspoofing.json i wykresy (po 12)
+├── materialy_dla_nauczyciela/   # scenariusze lekcji, karty pracy, quizy, rubryka oceny
 ├── requirements.txt
 └── README.md
 ```
@@ -1267,6 +1269,30 @@ wynik zależy od losowania.
   sprawdzić, czy poprawia FAR/FRR. Porównajcie heurystykę z małym modelem
   uczonym na próbkach z `data/liveness` — to dobre wprowadzenie do uczenia
   nadzorowanego na własnych danych.
+
+## Materiały dla nauczyciela
+
+W folderze [`materialy_dla_nauczyciela/`](materialy_dla_nauczyciela/) znajduje
+się gotowy pakiet do prowadzenia zajęć — niezależny od kodu aplikacji, ale
+korzystający z panelu i skryptów projektu:
+
+- **scenariusze lekcji**: 45-minutowe wprowadzenie oraz trzy lekcje 90-minutowe
+  (dane i trening, ewaluacja i XAI, bezpieczeństwo i etyka),
+- **karty pracy** do wydruku: detekcja, dane, metryki, XAI, antyspoofing
+  i etyka,
+- **quizy** z kluczem odpowiedzi i wyjaśnieniami,
+- **rubryka oceny** pracy grupowej, raportu i prezentacji,
+- **słownik pojęć**, checklista przed lekcją i scenariusze awaryjne
+  (brak kamery, GPU, internetu lub czasu).
+
+Najlepszy punkt startowy to
+[`materialy_dla_nauczyciela/README.md`](materialy_dla_nauczyciela/README.md),
+a powiązanie etapów projektu z lekcjami pokazuje
+[`mapa_etapow.md`](materialy_dla_nauczyciela/mapa_etapow.md).
+
+> Pakiet zakłada, że zdjęcia twarzy są zbierane świadomie i za zgodą.
+> Zasady prywatności, minimalizacji i usuwania danych opisano w README
+> pakietu oraz w sekcji o rejestrze obecności.
 
 ## Ekran z kawałami sterowany gestem (`05_ekran_z_kawalami.py`)
 
