@@ -7,6 +7,8 @@ data/processed/*
 !data/processed/.gitkeep
 data/rejestr/*
 !data/rejestr/.gitkeep
+data/liveness/*
+!data/liveness/.gitkeep
 models/*
 !models/.gitkeep
 

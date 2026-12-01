@@ -437,3 +437,21 @@ body.sidebar-zwiniety .app-main {
   border-radius: 0.45rem;
   background: #fff;
 }
+
+/* ------------------------------------------------------ żywa twarz */
+.zycie-wynik {
+  margin-bottom: 0.35rem;
+  color: #6c757d;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.zycie-wynik.zywa {
+  color: #198754;
+}
+
+.zycie-wynik.podejrzana {
+  color: #dc3545;
+}

@@ -7,7 +7,9 @@ Obsługiwane tryby pracy:
 - `detekcja`     - same ramki wokół twarzy (szybkie, bez modeli AI),
 - `rozpoznawanie`- ramki + imię i podobieństwo (korzysta z SilnikRozpoznawania),
 - `zbieranie`    - zapisuje wycięte twarze 224x224 do data/raw/<osoba>/,
-                    dokładnie tak jak skrypt 01_zbieranie_danych.py.
+                    dokładnie tak jak skrypt 01_zbieranie_danych.py,
+- `antyspoofing` - ocenia, czy twarz jest żywa, czy to zdjęcie/ekran
+                    (heurystyka z common/liveness.py).
 
 DLA UCZNIÓW - dlaczego rozpoznawanie działa w osobnym wątku?
 Detekcja + policzenie embeddingu zajmuje kilkadziesiąt milisekund. Gdyby
@@ -35,6 +37,12 @@ from common.dane_osob import (
 )
 from common.face_detector import DetektorTwarzy, WykrytaTwarz
 from common.imgio import zapisz_obraz
+from common.liveness import (
+    DOMYSLNY_PROG as DOMYSLNY_PROG_ZYCIE,
+    ocen_zycie,
+    powody_decyzji,
+    zapisz_probowke as zapisz_probowke_zbioru,
+)
 from common.rejestr import ZRODLO_KAMERA, RejestrObecnosci
 from common.rozpoznawanie import NAZWA_NIEZNANEJ
 from gui.rozpoznawanie import SilnikRozpoznawania
@@ -52,7 +60,8 @@ STAN_BLAD = "blad"
 TRYB_DETEKCJA = "detekcja"
 TRYB_ROZPOZNAWANIE = "rozpoznawanie"
 TRYB_ZBIERANIE = "zbieranie"
-TRYBY = (TRYB_DETEKCJA, TRYB_ROZPOZNAWANIE, TRYB_ZBIERANIE)
+TRYB_ANTYSPOOFING = "antyspoofing"
+TRYBY = (TRYB_DETEKCJA, TRYB_ROZPOZNAWANIE, TRYB_ZBIERANIE, TRYB_ANTYSPOOFING)
 
 GRANICA_FPS = 1.0
 
@@ -66,6 +75,13 @@ KOLOR_ROZPOZNANY = (0, 200, 0)
 KOLOR_NIEZNANY = (0, 0, 220)
 KOLOR_DETEKCJA = (0, 200, 0)
 KOLOR_ZAPIS = (255, 160, 0)
+KOLOR_ZYWY = (0, 200, 0)
+KOLOR_PODEJRZANY = (0, 0, 220)
+
+# Wygładzanie wyniku życia między klatkami. Pojedyncza klatka bywa gorsza
+# (np. ruch głowy), więc pokazujemy średnią kroczącą - dzięki temu etykieta
+# nie miga między "żywa" i "podejrzana" 30 razy na sekundę.
+WYGLADZANIE_ZYCIE = 0.35
 
 # Jak długo rysujemy ostatnie wyniki rozpoznawania (sekundy). Po tym czasie
 # uznajemy je za nieaktualne i chowamy etykiety.
@@ -118,6 +134,12 @@ class StrumienKamery:
         # Trzymamy ja osobno, bo klatka wysylana do przegladarki ma juz
         # narysowane ramki i podpisy - XAI musi widziec to samo, co model.
         self._klatka_analizy = None
+        # Antyspoofing: ostatnia ocena życia, jej czas i czysty wycinek twarzy,
+        # z którego można zapisać próbkę (bez narysowanych ramek).
+        self._prog_zycia = DOMYSLNY_PROG_ZYCIE
+        self._zycie: dict | None = None
+        self._czas_zycia = 0.0
+        self._wycinek_zycia = None
         self._executor: ThreadPoolExecutor | None = None
         # Detektor dla trybów detekcja/zbieranie. Tworzymy go przy starcie,
         # bo wczytanie YuNet z dysku przy KAŻDEJ klatce zabijałoby wydajność.
@@ -188,6 +210,7 @@ class StrumienKamery:
         osoba: str = "",
         cel: int = 0,
         test_trudny: bool = False,
+        prog_zycia: float = DOMYSLNY_PROG_ZYCIE,
     ) -> None:
         """Otwiera kamerę i zaczyna przesyłać klatki.
 
@@ -200,6 +223,8 @@ class StrumienKamery:
             raise ValueError("Próg pewności musi być w przedziale 0,05-0,99.")
         if not 0.1 <= proporcja <= 1.0:
             raise ValueError("Minimalna proporcja musi być w przedziale 0,1-1,0.")
+        if not 0.0 <= prog_zycia <= 1.0:
+            raise ValueError("Próg życia musi być liczbą od 0 do 1.")
         if tryb not in TRYBY:
             raise ValueError(f"Nieznany tryb pracy: {tryb}.")
 
@@ -239,6 +264,7 @@ class StrumienKamery:
             self._emocje = bool(emocje)
             self._osoba = osoba.strip()
             self._cel = int(cel)
+            self._prog_zycia = float(prog_zycia)
             self._zapisane = 0
             self._ostatni_zapis = 0.0
             self._folder_zapisu = FOLDER_RAW_TEST if test_trudny else FOLDER_RAW
@@ -252,9 +278,12 @@ class StrumienKamery:
             self._czas_wynikow = 0.0
             self._analiza_w_toku = False
             self._klatka_analizy = None
+            self._zycie = None
+            self._czas_zycia = 0.0
+            self._wycinek_zycia = None
             self._detektor = (
                 DetektorTwarzy(prog_yunet=prog)
-                if tryb in (TRYB_DETEKCJA, TRYB_ZBIERANIE)
+                if tryb in (TRYB_DETEKCJA, TRYB_ZBIERANIE, TRYB_ANTYSPOOFING)
                 else None
             )
             self._executor = ThreadPoolExecutor(
@@ -289,6 +318,8 @@ class StrumienKamery:
                     self._obsluz_rozpoznawanie(klatka)
                 elif tryb == TRYB_ZBIERANIE:
                     self._obsluz_zbieranie(klatka)
+                elif tryb == TRYB_ANTYSPOOFING:
+                    self._obsluz_antyspoofing(klatka)
                 else:
                     self._obsluz_detekcje(klatka)
 
@@ -320,6 +351,9 @@ class StrumienKamery:
                     self._klatka = None
                     self._wyniki = []
                     self._klatka_analizy = None
+                    self._zycie = None
+                    self._czas_zycia = 0.0
+                    self._wycinek_zycia = None
 
     # ------------------------------------------------------------- tryby
     def _obsluz_detekcje(self, klatka) -> None:
@@ -504,6 +538,84 @@ class StrumienKamery:
         with self._zamek:
             self._twarze = len(twarze)
 
+    def _obsluz_antyspoofing(self, klatka) -> None:
+        """Ocenia, czy największa twarz jest żywa, i rysuje wynik.
+
+        Analiza jest tania (kilkanaście milisekund), więc liczymy ją w tym
+        samym wątku co podgląd. Wynik wygładzamy między klatkami, żeby
+        etykieta nie migała przy każdym ruchu głowy.
+        """
+        with self._zamek:
+            detektor = self._detektor
+            proporcja = self._proporcja
+            prog = self._prog_zycia
+            poprzednie = self._zycie
+            czas_poprzedniego = self._czas_zycia
+
+        if detektor is None:
+            return
+
+        twarze = self._filtruj_proporcje(detektor.wykryj(klatka), proporcja)
+        if not twarze:
+            with self._zamek:
+                self._twarze = 0
+                self._zycie = None
+                self._czas_zycia = 0.0
+                self._wycinek_zycia = None
+            return
+
+        # Największa twarz = osoba najbliżej kamery = ta, którą oceniamy.
+        twarz = max(twarze, key=lambda t: t.w * t.h)
+        wycinek = twarz.wytnij(klatka)
+        if wycinek.size == 0:
+            return
+
+        try:
+            ocena = ocen_zycie(wycinek, prog)
+        except ValueError:
+            # Zbyt mała twarz - pomijamy tę klatkę, podgląd działa dalej.
+            return
+
+        teraz = time.monotonic()
+        surowy = float(ocena["wynik"])
+        wynik = surowy
+        if poprzednie and teraz - czas_poprzedniego <= WAZNOSC_WYNIKOW:
+            wynik = (
+                WYGLADZANIE_ZYCIE * surowy
+                + (1.0 - WYGLADZANIE_ZYCIE) * float(poprzednie["wynik"])
+            )
+        ocena["wynik_surowy"] = ocena["wynik"]
+        ocena["wynik"] = round(wynik, 4)
+        ocena["zywa"] = wynik >= prog
+        ocena["decyzja"] = "zywa" if ocena["zywa"] else "podejrzana"
+        ocena["powody"] = powody_decyzji(ocena["podejrzenia"], ocena["zywa"])
+        ocena["x"] = int(twarz.x)
+        ocena["y"] = int(twarz.y)
+        ocena["szerokosc"] = int(twarz.w)
+        ocena["wysokosc"] = int(twarz.h)
+
+        with self._zamek:
+            self._zycie = ocena
+            self._czas_zycia = teraz
+            self._wycinek_zycia = wycinek.copy()
+            self._twarze = len(twarze)
+
+        # Ramki rysujemy po zapisaniu czystej klatki - są tylko dla oka.
+        for inna in twarze:
+            if inna is not twarz:
+                self._rysuj_twarz(klatka, inna, "", KOLOR_DETEKCJA, grubosc=1)
+        etykieta = (
+            f"zywa {ocena['wynik'] * 100:.0f}%"
+            if ocena["zywa"]
+            else f"podejrzana {ocena['wynik'] * 100:.0f}%"
+        )
+        self._rysuj_twarz(
+            klatka,
+            twarz,
+            etykieta,
+            KOLOR_ZYWY if ocena["zywa"] else KOLOR_PODEJRZANY,
+        )
+
     # ------------------------------------------------------------ pomocnicze
     @staticmethod
     def _filtruj_proporcje(
@@ -548,6 +660,44 @@ class StrumienKamery:
         """Włącza/wyłącza etykiety emocji na podglądzie (model w silniku)."""
         with self._zamek:
             self._emocje = bool(wlaczone)
+
+    def ustaw_prog_zycia(self, prog: float) -> float:
+        """Zmienia próg decyzji „żywa twarz” bez restartu kamery.
+
+        Wynik z poprzednich klatek jest odrzucany, żeby nowy próg zadziałał
+        natychmiast, a nie dopiero po wygaśnięciu wygładzania.
+        """
+        if not 0.0 <= prog <= 1.0:
+            raise ValueError("Próg życia musi być liczbą od 0 do 1.")
+        with self._zamek:
+            self._prog_zycia = float(prog)
+            self._zycie = None
+            self._czas_zycia = 0.0
+        return float(prog)
+
+    def zapisz_probowke(self, klasa: str) -> dict:
+        """Zapisuje ostatnią wykrytą twarz do zbioru próbek antyspoofingu.
+
+        ``klasa`` to "zywe" albo "atak". Używamy CZYSTEGO wycinka twarzy
+        (sprzed narysowania ramek), żeby do zbioru nie trafiły zielone/czerwone
+        prostokąty - inaczej heurystyka uczyłaby się własnych podpisów.
+        """
+        with self._zamek:
+            tryb = self._tryb
+            wycinek = self._wycinek_zycia
+            czas = self._czas_zycia
+
+        if tryb != TRYB_ANTYSPOOFING:
+            raise RuntimeError(
+                "Zapisywanie próbek jest dostępne tylko w trybie Antyspoofing."
+            )
+        if wycinek is None or time.monotonic() - czas > WAZNOSC_WYNIKOW:
+            raise RuntimeError(
+                "Brak aktualnej twarzy w kadrze. Poczekaj, aż twarz będzie "
+                "wyraźnie widoczna, i spróbuj ponownie."
+            )
+
+        return zapisz_probowke_zbioru(wycinek, klasa)
 
     def ustaw_rejestr(self, rejestr: RejestrObecnosci | None) -> None:
         """Podłącza albo odpina rejestr obecności używany przy rozpoznawaniu."""
@@ -607,6 +757,9 @@ class StrumienKamery:
             self._wyniki = []
             self._detektor = None
             self._klatka_analizy = None
+            self._zycie = None
+            self._czas_zycia = 0.0
+            self._wycinek_zycia = None
             self._czasy_klatek.clear()
 
     # ---------------------------------------------------------- odczyt
@@ -647,6 +800,10 @@ class StrumienKamery:
                 "wyniki": list(self._wyniki),
                 "wyniki_aktualne": bool(self._wyniki)
                 and (teraz - self._czas_wynikow <= WAZNOSC_WYNIKOW),
+                "prog_zycia": self._prog_zycia,
+                "zycie": self._zycie,
+                "zycie_aktualne": self._zycie is not None
+                and (teraz - self._czas_zycia <= WAZNOSC_WYNIKOW),
             }
 
     def strumien(self):

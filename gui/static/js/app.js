@@ -53,6 +53,35 @@
     pasekZbierania: document.getElementById('pasekZbierania'),
     wskazowkaZbierania: document.getElementById('wskazowkaZbierania'),
 
+    panelAntyspoofing: document.getElementById('panelAntyspoofing'),
+    badgeZycia: document.getElementById('badgeZycia'),
+    wynikZycia: document.getElementById('wynikZycia'),
+    pasekZycia: document.getElementById('pasekZycia'),
+    decyzjaZycia: document.getElementById('decyzjaZycia'),
+    powodyZycia: document.getElementById('powodyZycia'),
+    cechyZycia: document.getElementById('cechyZycia'),
+    progZycia: document.getElementById('progZycia'),
+    progZyciaWartosc: document.getElementById('progZyciaWartosc'),
+    razemProbekZycia: document.getElementById('razemProbekZycia'),
+    probkiZywe: document.getElementById('probkiZywe'),
+    probkiAtak: document.getElementById('probkiAtak'),
+    btnZapiszZywa: document.getElementById('btnZapiszZywa'),
+    btnZapiszAtak: document.getElementById('btnZapiszAtak'),
+
+    viewAntyspoofing: document.getElementById('viewAntyspoofing'),
+    badgeOcenyZycia: document.getElementById('badgeOcenyZycia'),
+    btnOcenZycie: document.getElementById('btnOcenZycie'),
+    statusOcenyZycia: document.getElementById('statusOcenyZycia'),
+    dataRaportuZycia: document.getElementById('dataRaportuZycia'),
+    alertZycia: document.getElementById('alertZycia'),
+    ostrzezeniaZycia: document.getElementById('ostrzezeniaZycia'),
+    podsumowanieZycia: document.getElementById('podsumowanieZycia'),
+    tabelaMetrykZycia: document.getElementById('tabelaMetrykZycia'),
+    tabelaProgowZycia: document.getElementById('tabelaProgowZycia'),
+    wykresyZycia: document.getElementById('wykresyZycia'),
+    bledyZycia: document.getElementById('bledyZycia'),
+    badgeBledowZycia: document.getElementById('badgeBledowZycia'),
+
     viewTrening: document.getElementById('viewTrening'),
     badgeTreningu: document.getElementById('badgeTreningu'),
     etapTreningu: document.getElementById('etapTreningu'),
@@ -195,6 +224,13 @@
       kamera: true,
       panel: el.panelDodawanie,
     },
+    'zywa-twarz': {
+      tytul: 'Żywa twarz (antyspoofing)',
+      podtytul: 'Czy kamera widzi prawdziwą twarz, czy zdjęcie lub ekran?',
+      tryb: 'antyspoofing',
+      kamera: true,
+      panel: el.panelAntyspoofing,
+    },
     trening: {
       tytul: 'Trening modelu',
       podtytul: 'Podział danych, embeddingi i kalibracja progów',
@@ -236,6 +272,7 @@
     detekcja: 'Detekcja',
     rozpoznawanie: 'Rozpoznawanie',
     zbieranie: 'Zbieranie zdjęć',
+    antyspoofing: 'Antyspoofing',
   };
 
   const OPIS_STANU = {
@@ -307,6 +344,11 @@
     macierz_pomylek: 'Macierz pomyłek',
   };
 
+  const OPIS_WYKRESOW_ZYCIE = {
+    rozklad_wynikow: 'Rozkład wyniku życia: żywe twarze vs ataki',
+    podejrzenia: 'Które sygnały uruchamiają się dla żywych twarzy i ataków?',
+  };
+
   const toastBlad = bootstrap.Toast.getOrCreateInstance(el.toastBlad, { delay: 9000 });
   const toastInfo = bootstrap.Toast.getOrCreateInstance(el.toastInfo, { delay: 6000 });
   const modalUsun = bootstrap.Modal.getOrCreateInstance(el.modalUsun);
@@ -331,6 +373,11 @@
     rejestr: null,
     xaiLiczy: false,
     xaiSygnatura: '',
+    raportZycia: null,
+    czasRaportuZycia: null,
+    ocenaZycia: false,
+    probkiZycia: null,
+    ostatniWynikZycia: '',
   };
 
   // ------------------------------------------------------------- pomocnicze
@@ -451,6 +498,9 @@
     if (stan.widok === 'dodawanie') {
       return 'Wpisz nazwę osoby i kliknij „Start”.';
     }
+    if (stan.widok === 'zywa-twarz') {
+      return 'Kliknij „Start”, aby sprawdzić, czy twarz jest żywa.';
+    }
     return 'Wybierz kamerę i kliknij „Start”.';
   }
 
@@ -510,6 +560,7 @@
     el.viewTestTrudny.classList.toggle('d-none', nazwa !== 'test-trudny');
     el.viewBaza.classList.toggle('d-none', nazwa !== 'baza');
     el.viewFrekwencja.classList.toggle('d-none', nazwa !== 'frekwencja');
+    el.viewAntyspoofing.classList.toggle('d-none', nazwa !== 'zywa-twarz');
     el.viewInfo.classList.toggle('d-none', nazwa !== 'info');
 
     document.querySelectorAll('.panel-widoku').forEach((panel) => {
@@ -542,6 +593,10 @@
       await odswiezBaze();
     } else if (nazwa === 'frekwencja') {
       await odswiezFrekwencje();
+    } else if (nazwa === 'zywa-twarz') {
+      stan.ostatniWynikZycia = 'reset';
+      await odswiezProbkiZycia();
+      await odswiezRaportZycia();
     }
 
     zastosujStatus(stan.status || {});
@@ -663,6 +718,24 @@
     el.celZdjec.disabled = dziala && dane.tryb === 'zbieranie';
     el.testTrudnyZbieranie.disabled = dziala && dane.tryb === 'zbieranie';
 
+    // Antyspoofing: zapis próbek tylko wtedy, gdy kamera działa w tym trybie.
+    const zapisZyciaMozliwy = dziala && dane.tryb === 'antyspoofing';
+    el.btnZapiszZywa.disabled = !zapisZyciaMozliwy;
+    el.btnZapiszAtak.disabled = !zapisZyciaMozliwy;
+
+    // Próg życia synchronizujemy z serwerem, ale nie podczas przeciągania
+    // suwaka - inaczej wartość "walczyłaby" z ruchem użytkownika.
+    if (
+      dane.prog_zycia != null &&
+      document.activeElement !== el.progZycia
+    ) {
+      const progZycia = Number(dane.prog_zycia);
+      if (Math.abs(Number(el.progZycia.value) - progZycia) > 0.0001) {
+        el.progZycia.value = String(progZycia);
+        el.progZyciaWartosc.textContent = formatuj(progZycia, 2);
+      }
+    }
+
     if (dziala && !el.video.hasAttribute('src')) {
       pokazPodglad();
     }
@@ -682,6 +755,7 @@
     }
 
     renderWynikiRozpoznawania(dane);
+    renderZycie(dane);
   }
 
   // ------------------------------------------- rozpoznawanie: TOP-3
@@ -908,6 +982,342 @@
       'klatki — nie aktualizuje się przy każdej zmianie kadru.</p>';
   }
 
+  // ---------------------------------------------------------- żywa twarz
+  function renderProbkiZycia(dane) {
+    stan.probkiZycia = dane;
+    const zywe = Number(dane && dane.zywe) || 0;
+    const atak = Number(dane && dane.atak) || 0;
+    const razem = Number(dane && dane.razem) || 0;
+
+    el.probkiZywe.textContent = String(zywe);
+    el.probkiAtak.textContent = String(atak);
+    el.razemProbekZycia.textContent = String(razem);
+
+    const gotowe = Boolean(dane && dane.gotowe);
+    el.statusOcenyZycia.textContent = gotowe
+      ? `Gotowe do oceny: ${zywe} żywych + ${atak} ataków.`
+      : 'Potrzebne są próbki obu klas (żywe i ataki).';
+    el.btnOcenZycie.disabled = !gotowe || stan.ocenaZycia;
+  }
+
+  async function odswiezProbkiZycia() {
+    try {
+      renderProbkiZycia(await pobierz('/api/antyspoofing/zbior'));
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function renderZycie(dane) {
+    const aktywne = Boolean(dane && dane.dziala && dane.tryb === 'antyspoofing');
+    const ocena = aktywne && dane.zycie_aktualne && dane.zycie ? dane.zycie : null;
+
+    if (!ocena) {
+      if (stan.ostatniWynikZycia === '') {
+        return;
+      }
+      stan.ostatniWynikZycia = '';
+      el.badgeZycia.textContent = aktywne ? 'Brak twarzy' : 'Czekam';
+      el.badgeZycia.className = 'badge text-bg-secondary ms-auto';
+      el.wynikZycia.textContent = '—';
+      el.wynikZycia.className = 'zycie-wynik';
+      el.pasekZycia.style.width = '0%';
+      el.pasekZycia.className = 'progress-bar bg-secondary';
+      el.decyzjaZycia.textContent = aktywne
+        ? 'Nie widzę twarzy w kadrze. Ustaw twarz przodem do kamery.'
+        : 'Uruchom podgląd, aby sprawdzić, czy twarz jest żywa.';
+      el.powodyZycia.innerHTML = '';
+      el.cechyZycia.innerHTML =
+        '<div class="col-6 text-muted">Ostrość: —</div>' +
+        '<div class="col-6 text-muted">Piki widma: —</div>';
+      return;
+    }
+
+    const klucz = JSON.stringify(ocena);
+    if (klucz === stan.ostatniWynikZycia) {
+      return;
+    }
+    stan.ostatniWynikZycia = klucz;
+
+    const wynik = ogranicz(Number(ocena.wynik) * 100, 0, 100);
+    const zywa = Boolean(ocena.zywa);
+    el.badgeZycia.textContent = zywa ? 'Żywa' : 'Podejrzana';
+    el.badgeZycia.className = `badge ms-auto ${
+      zywa ? 'text-bg-success' : 'text-bg-danger'
+    }`;
+    el.wynikZycia.textContent = `${formatuj(wynik)}%`;
+    el.wynikZycia.className = `zycie-wynik ${zywa ? 'zywa' : 'podejrzana'}`;
+    el.pasekZycia.style.width = `${wynik}%`;
+    el.pasekZycia.className = `progress-bar ${zywa ? 'bg-success' : 'bg-danger'}`;
+
+    const surowy = ocena.wynik_surowy;
+    el.decyzjaZycia.textContent =
+      `Wynik ${formatuj(wynik)}% przy progu ${formatuj(Number(ocena.prog) * 100)}%` +
+      (surowy != null ? ` · ostatnia klatka: ${formatuj(surowy * 100)}%` : '') +
+      ` · ${ocena.czas_ms} ms`;
+
+    el.powodyZycia.innerHTML = (ocena.powody || [])
+      .map((powod) => `<div class="mb-1">• ${escapeHtml(powod)}</div>`)
+      .join('');
+
+    const cechy = ocena.cechy || {};
+    const podejrzenia = ocena.podejrzenia || {};
+    const wartosc = (liczba, miejsca = 1) =>
+      liczba == null ? '—' : formatuj(liczba, miejsca);
+    const pola = [
+      ['Ostrość', wartosc(cechy.ostrosc, 1)],
+      ['Piki widma', wartosc(cechy.piki, 2)],
+      ['Najwyższy pik', wartosc(cechy.piki_max, 2)],
+      ['Wysokie częst.', wartosc(cechy.szczegoly, 3)],
+      ['Podejrzenie rozmycia', formatujProcent(podejrzenia.rozmycie)],
+      ['Podejrzenie siatki', formatujProcent(podejrzenia.siatka)],
+    ];
+    el.cechyZycia.innerHTML = pola
+      .map(
+        ([nazwa, wartoscPola]) =>
+          '<div class="col-6"><div class="text-muted">' +
+          `${escapeHtml(nazwa)}</div>` +
+          `<div class="text-mono fw-semibold">${escapeHtml(wartoscPola)}</div></div>`,
+      )
+      .join('');
+  }
+
+  async function zapiszProbowkeZycia(klasa) {
+    try {
+      const dane = await wyslij('/api/antyspoofing/zapisz', { klasa });
+      renderProbkiZycia(dane.zbior);
+      pokazInfo(
+        klasa === 'zywe'
+          ? 'Zapisano próbkę żywej twarzy.'
+          : 'Zapisano próbkę ataku (zdjęcie lub ekran).',
+      );
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function ustawProgZycia() {
+    const prog = Number.parseFloat(el.progZycia.value);
+    if (Number.isNaN(prog)) {
+      return;
+    }
+    el.progZyciaWartosc.textContent = formatuj(prog, 2);
+    try {
+      const dane = await wyslij('/api/antyspoofing/prog', { prog });
+      el.progZyciaWartosc.textContent = formatuj(dane.prog_zycia, 2);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function ocenZbiorZycia() {
+    if (stan.ocenaZycia) {
+      return;
+    }
+    stan.ocenaZycia = true;
+    el.btnOcenZycie.disabled = true;
+    el.statusOcenyZycia.textContent =
+      'Oceniam zbiór… To może potrwać kilka sekund (zależnie od liczby zdjęć).';
+    el.alertZycia.classList.add('d-none');
+
+    try {
+      const dane = await wyslij('/api/antyspoofing/ocen', {
+        prog: Number.parseFloat(el.progZycia.value),
+      });
+      renderRaportZycia(dane.raport);
+      pokazInfo('Gotowe — raport i wykresy zapisano w models/antyspoofing.');
+    } catch (blad) {
+      el.alertZycia.textContent = blad.message;
+      el.alertZycia.classList.remove('d-none');
+    } finally {
+      stan.ocenaZycia = false;
+      await odswiezProbkiZycia();
+    }
+  }
+
+  async function odswiezRaportZycia() {
+    try {
+      const dane = await pobierz('/api/antyspoofing/raport');
+      const znacznik = `${dane.mtime || 0}:${dane.dostepny}`;
+      if (znacznik === stan.czasRaportuZycia && stan.raportZycia) {
+        return;
+      }
+      stan.czasRaportuZycia = znacznik;
+      renderRaportZycia(dane);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function renderRaportZycia(dane) {
+    if (!dane || !dane.dostepny) {
+      stan.raportZycia = null;
+      el.badgeOcenyZycia.textContent = 'Brak raportu';
+      el.badgeOcenyZycia.className = 'badge text-bg-secondary ms-auto';
+      el.dataRaportuZycia.textContent = '—';
+      el.podsumowanieZycia.innerHTML =
+        `<span class="text-muted">${escapeHtml(
+          (dane && dane.komunikat) ||
+            'Brak raportu — zbierz próbki i kliknij „Oceń zbiór”.',
+        )}</span>`;
+      el.tabelaMetrykZycia.innerHTML =
+        '<tr><td colspan="3" class="text-muted small">Brak danych.</td></tr>';
+      el.tabelaProgowZycia.innerHTML =
+        '<tr><td colspan="4" class="text-muted small">Brak danych.</td></tr>';
+      el.wykresyZycia.innerHTML =
+        '<div class="col-12 text-muted small">Wykresy pojawią się po ocenie zbioru.</div>';
+      el.bledyZycia.innerHTML =
+        '<tr><td colspan="3" class="text-muted small">Brak danych.</td></tr>';
+      el.badgeBledowZycia.textContent = '0';
+      el.ostrzezeniaZycia.classList.add('d-none');
+      return;
+    }
+
+    stan.raportZycia = dane;
+    const metryki = dane.metryki || {};
+    const informacje = dane.dane || {};
+    const ci = (metryki.przedzialy_ufnosci || {}).metryki || {};
+    const wersja = dane.mtime || Date.now();
+
+    el.badgeOcenyZycia.textContent = 'Raport gotowy';
+    el.badgeOcenyZycia.className = 'badge text-bg-success ms-auto';
+    el.dataRaportuZycia.textContent = dane.wygenerowano
+      ? dane.wygenerowano.replace('T', ' ')
+      : '—';
+
+    const karty = [
+      ['Accuracy', formatujProcent(metryki.accuracy), formatujCI(ci.accuracy)],
+      [
+        'FAR',
+        formatujProcent(metryki.far),
+        `${metryki.zaakceptowane_ataki ?? '—'} ataków · ${formatujCI(ci.far)}`,
+      ],
+      [
+        'FRR',
+        formatujProcent(metryki.frr),
+        `${metryki.odrzucone_zywe ?? '—'} żywych · ${formatujCI(ci.frr)}`,
+      ],
+      [
+        'EER',
+        formatujProcent(metryki.eer),
+        `${metryki.prog_eer != null ? `próg ${formatuj(metryki.prog_eer, 2)}` : '—'} · ${formatujCI(ci.eer)}`,
+      ],
+      [
+        'AUC',
+        metryki.auc != null ? formatuj(metryki.auc, 3) : '—',
+        formatujCI(ci.auc, false),
+      ],
+    ];
+
+    el.podsumowanieZycia.innerHTML =
+      '<div class="row g-2">' +
+      karty
+        .map(
+          ([nazwa, wartosc, dopisek]) =>
+            '<div class="col-6 col-xl-4"><div class="border rounded p-2 h-100">' +
+            `<div class="text-muted text-uppercase" style="font-size:.65rem;">${nazwa}</div>` +
+            `<div class="h5 mb-0 text-mono">${wartosc}</div>` +
+            `<div class="text-muted" style="font-size:.7rem;">${dopisek}</div>` +
+            '</div></div>',
+        )
+        .join('') +
+      '</div>' +
+      `<p class="small text-muted mt-2 mb-0">Próbki: ${informacje.zywe ?? '—'} żywych + ` +
+      `${informacje.atak ?? '—'} ataków · próg ${formatuj(metryki.prog, 2)} · ` +
+      `czas ${formatuj(dane.czas_s, 1)} s` +
+      (informacje.pominiete && informacje.pominiete.length
+        ? ` · pominięto ${informacje.pominiete.length} plików`
+        : '') +
+      '</p>';
+
+    const wierszeMetryk = [
+      ['Accuracy', formatujProcent(metryki.accuracy), formatujCI(ci.accuracy)],
+      ['FAR (ataki przepuszczone)', formatujProcent(metryki.far), formatujCI(ci.far)],
+      ['FRR (żywe odrzucone)', formatujProcent(metryki.frr), formatujCI(ci.frr)],
+      ['EER', formatujProcent(metryki.eer), formatujCI(ci.eer)],
+      [
+        'AUC',
+        metryki.auc != null ? formatuj(metryki.auc, 3) : '—',
+        formatujCI(ci.auc, false),
+      ],
+    ];
+    el.tabelaMetrykZycia.innerHTML = wierszeMetryk
+      .map(
+        ([nazwa, wartosc, przedzial]) =>
+          '<tr>' +
+          `<td class="fw-semibold">${escapeHtml(nazwa)}</td>` +
+          `<td class="text-end text-mono">${wartosc}</td>` +
+          `<td class="text-end text-muted small">${przedzial}</td>` +
+          '</tr>',
+      )
+      .join('');
+
+    const przebieg = dane.przebieg_progow || [];
+    el.tabelaProgowZycia.innerHTML = przebieg.length
+      ? przebieg
+          .map((wpis) => {
+            const aktywny =
+              Math.abs(Number(wpis.prog) - Number(metryki.prog)) < 0.001;
+            return (
+              `<tr class="${aktywny ? 'table-active' : ''}">` +
+              `<td class="text-mono">${formatuj(wpis.prog, 2)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.far)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.frr)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.accuracy)}</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="4" class="text-muted small">Brak danych.</td></tr>';
+
+    const wykresy = Object.entries(dane.wykresy || {});
+    el.wykresyZycia.innerHTML = wykresy.length
+      ? wykresy
+          .map(([klucz, plik]) => {
+            const opis = OPIS_WYKRESOW_ZYCIE[klucz] || klucz;
+            const adres = `/api/antyspoofing/wykres/${encodeURIComponent(plik)}?v=${wersja}`;
+            return (
+              '<div class="col-xl-6"><div class="card h-100 border">' +
+              '<div class="card-body p-2">' +
+              `<img class="wykres-ewaluacji" src="${adres}" alt="${escapeHtml(opis)}" loading="lazy">` +
+              `<div class="small text-muted mt-2 text-center">${escapeHtml(opis)}</div>` +
+              '</div></div></div>'
+            );
+          })
+          .join('')
+      : '<div class="col-12 text-muted small">Brak wykresów.</div>';
+
+    const bledy = dane.bledy || [];
+    el.badgeBledowZycia.textContent = String(bledy.length);
+    el.bledyZycia.innerHTML = bledy.length
+      ? bledy
+          .map((wpis) => {
+            const klasa =
+              wpis.klasa === 'atak' ? 'text-bg-danger' : 'text-bg-warning';
+            return (
+              '<tr>' +
+              `<td><span class="badge ${klasa}">${escapeHtml(wpis.typ)}</span></td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.wynik)}</td>` +
+              `<td class="small text-truncate" style="max-width: 12rem;" title="${escapeHtml(wpis.plik)}">` +
+              `${escapeHtml(wpis.plik)}</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="3" class="text-muted small">Brak pomyłek przy tym progu.</td></tr>';
+
+    const ostrzezenia = dane.ostrzezenia || [];
+    if (ostrzezenia.length) {
+      el.ostrzezeniaZycia.innerHTML =
+        '<strong>O czym pamiętać:</strong><ul class="mb-0 ps-3">' +
+        ostrzezenia.map((tekst) => `<li>${escapeHtml(tekst)}</li>`).join('') +
+        '</ul>';
+      el.ostrzezeniaZycia.classList.remove('d-none');
+    } else {
+      el.ostrzezeniaZycia.classList.add('d-none');
+    }
+  }
+
   async function odswiezStatus() {
     if (stan.odswiezanie) {
       return;
@@ -1003,6 +1413,9 @@
       daneStartu.osoba = osoba;
       daneStartu.cel = cel;
       daneStartu.test_trudny = el.testTrudnyZbieranie.checked;
+    } else if (widok.tryb === 'antyspoofing') {
+      daneStartu.tryb = 'antyspoofing';
+      daneStartu.prog_zycia = Number.parseFloat(el.progZycia.value);
     } else {
       daneStartu.tryb = 'detekcja';
     }
@@ -2336,6 +2749,17 @@
     el.przelacznikEmocji.addEventListener('change', przelaczEmocje);
     el.btnWyjasnij.addEventListener('click', wyjasnijDecyzje);
 
+    el.btnZapiszZywa.addEventListener('click', () => zapiszProbowkeZycia('zywe'));
+    el.btnZapiszAtak.addEventListener('click', () => zapiszProbowkeZycia('atak'));
+    el.progZycia.addEventListener('input', () => {
+      el.progZyciaWartosc.textContent = formatuj(
+        Number.parseFloat(el.progZycia.value),
+        2,
+      );
+    });
+    el.progZycia.addEventListener('change', ustawProgZycia);
+    el.btnOcenZycie.addEventListener('click', ocenZbiorZycia);
+
     el.btnOdswiezKamery.addEventListener('click', odswiezKamery);
     el.btnOdswiezKameryModal.addEventListener('click', odswiezKamery);
 
@@ -2458,6 +2882,15 @@
     setInterval(() => {
       if (stan.widok === 'frekwencja') {
         odswiezFrekwencje();
+      }
+    }, 5000);
+
+    // Żywa twarz: próbki mogą się zmienić po zapisie (obsłużonym od razu),
+    // ale raport warto sprawdzić też po ręcznym uruchomieniu skryptu 12.
+    setInterval(() => {
+      if (stan.widok === 'zywa-twarz') {
+        odswiezProbkiZycia();
+        odswiezRaportZycia();
       }
     }, 5000);
   }

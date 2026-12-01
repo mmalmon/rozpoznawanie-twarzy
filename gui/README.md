@@ -50,6 +50,7 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Ewaluacja** | Uruchamia `07_ewaluacja.py --postep` w osobnym procesie. Pokazuje accuracy, FAR/FRR, EER, AUC, **95% przedziały ufności**, metryki na osobę, porównanie metod, wykresy PNG i galerię pomyłek. |
 | **Eksperymenty** | Uruchamia `08_eksperymenty.py --postep` w osobnym procesie. Pokazuje wpływ liczby zdjęć, jasności, `k` w k-NN i progu decyzyjnego: tabelę wyników (z kolumną CI accuracy), cztery wykresy i automatyczne wnioski. |
 | **Test trudny** | Uruchamia `09_test_trudny.py --postep --folder data/raw_test`. Pokazuje wynik na zdjęciach z innych warunków, porównanie z łatwym testem z `07`, metryki na osobę, CI i wykresy. |
+| **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
 | **Baza twarzy** | Miniatury, liczba zdjęć, usuwanie osoby (opcjonalnie z ponownym treningiem). |
 | **Frekwencja** | Rejestr rozpoznań w SQLite (`data/rejestr/rejestr.db`): obecni i nieobecni wybranego dnia, pierwsze/ostatnie pojawienie się, liczba rozpoznań, ostatnie wpisy, ręczne dopisywanie obecności, eksport CSV, przełącznik zapisu oraz czyszczenie dnia/całego rejestru. |
 | **O projekcie** | Krótka instrukcja i uwagi o prywatności / AI Act. |
@@ -61,7 +62,9 @@ Dodatkowo:
 - statusy i komunikaty błędów w postaci toastów,
 - po udanym treningu silnik **przeładowuje wzorce bez restartu** panelu,
 - TOP-3 kandydatów w rozpoznawaniu (bez zmiany logiki decyzyjnej `04`),
-- XAI na żądanie: najbliższe wzorce, mapa okluzji i zapis wizualizacji.
+- XAI na żądanie: najbliższe wzorce, mapa okluzji i zapis wizualizacji,
+- antyspoofing na żywo (tryb **Antyspoofing**), zbieranie próbek i ocena
+  zbioru z metrykami FAR/FRR/EER/AUC.
 
 ## Jak to działa
 
@@ -79,6 +82,7 @@ gui/static/            Bootstrap 5 (lokalnie) + app.css + app.js
 common/rozpoznawanie.py wspólna logika dopasowania używana też przez 04
 common/rejestr.py      rejestr obecności w SQLite (zapis, frekwencja, CSV, retencja)
 common/xai.py          najbliższe prototypy, mapa okluzji i wizualizacja PNG
+common/liveness.py     antyspoofing: cechy obrazu, ocena, próbki, raport i wykresy
 ```
 
 - Klatki nie przechodzą przez mostek JS↔Python — serwer wystawia je jako
@@ -152,6 +156,13 @@ GET  /api/rejestr/eksport       CSV z frekwencją dnia (?data=...)
 POST /api/xai/wyjasnij          wyjaśnij decyzję (JSON: indeks, top, siatka)
 GET  /api/xai/obraz/<nazwa>     wizualizacja mapy okluzji (PNG)
 GET  /api/xai/wzorzec?plik=...  zdjęcie treningowe użyte jako wzorzec
+
+GET  /api/antyspoofing/zbior       liczba próbek i aktualny próg życia
+POST /api/antyspoofing/zapisz      zapisz próbkę (klasa: zywe / atak)
+POST /api/antyspoofing/prog        zmień próg życia (0–1)
+POST /api/antyspoofing/ocen        oceń zbiór i zapisz raport
+GET  /api/antyspoofing/raport      ostatni raport JSON
+GET  /api/antyspoofing/wykres/<n>  wykres PNG z models/antyspoofing
 ```
 
 ## Trening i pasek postępu
@@ -321,6 +332,43 @@ wskazówkę, na co model zwraca uwagę.
 
 Ten sam mechanizm uruchomisz z konsoli:
 `python 11_wyjasnij.py --zdjecie plik.jpg --top 5 --siatka 6`.
+
+## Antyspoofing (Żywa twarz)
+
+Zakładka **Bezpieczeństwo → Żywa twarz** odpowiada na pytanie „czy przed
+kamerą jest prawdziwy człowiek?”. W trybie **Antyspoofing** panel liczy dla
+największej twarzy wynik 0–1 (`1,0` = na pewno żywa) i rysuje ramkę:
+zieloną, gdy wynik przekracza próg, czerwoną w przeciwnym razie. Wynik jest
+wygładzany w czasie (EMA), żeby etykieta nie migała między klatkami.
+
+To **heurystyka**, a nie trenowany model. `common/liveness.py` liczy:
+
+- **ostrość** (wariancja laplacjanu) — wydruk i rozmycie tracą detal,
+- **piki widma FFT** po odjęciu tła — siatka pikseli monitora daje prążki,
+- **udział wysokich częstotliwości**, **nasycenie** i **kontrast** jako
+  cechy pomocnicze.
+
+Wynik to `1 - max(podejrzenie_rozmycia, podejrzenie_siatki)`, więc decyduje
+najbardziej podejrzana cecha. Domyślny próg to **0,60**; suwak w panelu
+zmienia go natychmiast (bez restartu podglądu).
+
+Panel pozwala:
+
+- zapisywać próbki 224×224 do `data/liveness/zywe/` (`zywa_0000.jpg`, ...)
+  i `data/liveness/atak/` (`atak_0000.jpg`, ...) — przyciskami na karcie,
+- ocenić cały zbiór jednym kliknięciem (**Oceń zbiór**): raport zawiera
+  accuracy, FAR, FRR, EER, AUC z przedziałami ufności, tabelę progów,
+  listę pomyłek i ostrzeżenia o zbyt małej liczbie próbek,
+- obejrzeć wykresy `rozklad_wynikow.png` i `podejrzenia.png`.
+
+Wyniki trafiają do `models/antyspoofing/raport_antyspoofing.json`. Próbki
+i raporty są w `.gitignore`. Ten sam mechanizm uruchomisz z konsoli:
+`python 12_antyspoofing.py --folder data/liveness --prog 0.6`.
+
+**Ograniczenie:** heurystykę można oszukać lepszym ekranem, maską albo
+oświetleniem. To materiał edukacyjny pokazujący ideę, a nie system
+bezpieczeństwa. Prawdziwe rozwiązania łączą teksturę, odbicia, ruch, głębię
+i modele uczone na wielu atakach.
 
 ## Frekwencja i prywatność
 

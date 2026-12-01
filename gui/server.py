@@ -54,6 +54,13 @@ Endpointy:
   POST /api/xai/wyjasnij            wyjaśnij decyzję dla twarzy o numerze
   GET  /api/xai/obraz/<nazwa>       wizualizacja mapy okluzji (PNG)
   GET  /api/xai/wzorzec?plik=...    zdjęcie treningowe użyte jako wzorzec
+
+  GET  /api/antyspoofing/zbior      liczba próbek żywych twarzy i ataków
+  POST /api/antyspoofing/zapisz     zapisz próbkę (klasa zywe/atak)
+  POST /api/antyspoofing/prog       zmień próg decyzji „żywa twarz”
+  POST /api/antyspoofing/ocen       oceń cały zbiór (raport + wykresy)
+  GET  /api/antyspoofing/raport     ostatni raport JSON
+  GET  /api/antyspoofing/wykres/<n> wykres PNG z models/antyspoofing
 """
 
 from __future__ import annotations
@@ -74,9 +81,17 @@ from common.dane_osob import (
     poprawna_nazwa,
     usun_dane_osoby,
 )
+from common.liveness import (
+    DOMYSLNY_PROG as DOMYSLNY_PROG_ZYCIE,
+    FOLDER_RAPORTU as FOLDER_RAPORTU_ZYCIE,
+    PLIK_RAPORTU as PLIK_RAPORTU_ZYCIE,
+    ocen_zbior as ocen_zbior_zycia,
+    policz_zbior as policz_zbior_zycia,
+)
 from common.rejestr import RejestrObecnosci, poprawna_data
 from common.xai import FOLDER_TRENINGU, FOLDER_XAI, KORZEN as KORZEN_PROJEKTU
 from gui.camera_stream import (
+    TRYB_ANTYSPOOFING,
     TRYB_DETEKCJA,
     TRYB_ROZPOZNAWANIE,
     TRYB_ZBIERANIE,
@@ -298,6 +313,7 @@ def utworz_aplikacje(
             prog = float(dane.get("prog", 0.6))
             proporcja = float(dane.get("proporcja", 0.5))
             cel = int(dane.get("cel", 0))
+            prog_zycia = float(dane.get("prog_zycia", DOMYSLNY_PROG_ZYCIE))
         except (TypeError, ValueError):
             return (
                 jsonify(
@@ -327,6 +343,7 @@ def utworz_aplikacje(
                 emocje=emocje,
                 osoba=osoba,
                 cel=cel,
+                prog_zycia=prog_zycia,
             )
         except ValueError as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 400
@@ -760,6 +777,118 @@ def utworz_aplikacje(
                 )
             },
         )
+
+    # --------------------------------------------------------- antyspoofing
+    @aplikacja.get("/api/antyspoofing/zbior")
+    def antyspoofing_zbior():
+        dane = policz_zbior_zycia()
+        dane["ok"] = True
+        dane["prog_zycia"] = strumien.status()["prog_zycia"]
+        return jsonify(dane)
+
+    @aplikacja.post("/api/antyspoofing/zapisz")
+    def antyspoofing_zapisz():
+        dane = request.get_json(silent=True) or {}
+        klasa = str(dane.get("klasa", "")).strip()
+        if klasa not in ("zywe", "atak"):
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Klasa próbki musi być 'zywe' albo 'atak'.",
+                    }
+                ),
+                400,
+            )
+        try:
+            probka = strumien.zapisz_probowke(klasa)
+        except ValueError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        except RuntimeError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 409
+        except OSError as blad:
+            return (
+                jsonify(
+                    {"ok": False, "komunikat": f"Nie udało się zapisać próbki: {blad}"}
+                ),
+                500,
+            )
+
+        return jsonify(
+            {"ok": True, "probka": probka, "zbior": policz_zbior_zycia()}
+        )
+
+    @aplikacja.post("/api/antyspoofing/prog")
+    def antyspoofing_prog():
+        dane = request.get_json(silent=True) or {}
+        try:
+            prog = float(dane.get("prog", DOMYSLNY_PROG_ZYCIE))
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "komunikat": "Próg musi być liczbą."}), 400
+        try:
+            prog = strumien.ustaw_prog_zycia(prog)
+        except ValueError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        return jsonify({"ok": True, "prog_zycia": prog})
+
+    @aplikacja.post("/api/antyspoofing/ocen")
+    def antyspoofing_ocen():
+        dane = request.get_json(silent=True) or {}
+        try:
+            prog = float(dane.get("prog", strumien.status()["prog_zycia"]))
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "komunikat": "Próg musi być liczbą."}), 400
+
+        try:
+            raport = ocen_zbior_zycia(prog=prog, zapisz=True, n_bootstrap=400)
+        except ValueError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        except Exception as blad:  # noqa: BLE001 - błąd zapisu/wykresów w panelu
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": f"Nie udało się ocenić zbioru: {blad}",
+                    }
+                ),
+                500,
+            )
+        return jsonify({"ok": True, "raport": raport})
+
+    @aplikacja.get("/api/antyspoofing/raport")
+    def antyspoofing_raport():
+        if not PLIK_RAPORTU_ZYCIE.is_file():
+            return jsonify(
+                {
+                    "dostepny": False,
+                    "komunikat": "Brak raportu. Zbierz próbki i kliknij „Oceń zbiór”.",
+                }
+            )
+        try:
+            dane = json.loads(PLIK_RAPORTU_ZYCIE.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as blad:
+            return (
+                jsonify(
+                    {
+                        "dostepny": False,
+                        "komunikat": f"Raport jest uszkodzony: {blad}",
+                    }
+                ),
+                500,
+            )
+        dane["dostepny"] = True
+        try:
+            dane["mtime"] = int(PLIK_RAPORTU_ZYCIE.stat().st_mtime)
+        except OSError:
+            dane["mtime"] = 0
+        return jsonify(dane)
+
+    @aplikacja.get("/api/antyspoofing/wykres/<nazwa>")
+    def antyspoofing_wykres(nazwa: str):
+        sciezka = _plik_ewaluacji(FOLDER_RAPORTU_ZYCIE, nazwa)
+        if sciezka is None:
+            return jsonify({"ok": False, "komunikat": "Nie ma takiego wykresu."}), 404
+        return send_file(sciezka, max_age=0)
 
     # ----------------------------------------------------------------- xai
     @aplikacja.post("/api/xai/wyjasnij")

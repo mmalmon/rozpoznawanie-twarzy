@@ -43,6 +43,14 @@
         Dodaj twarz
       </button>
 
+      <span class="sidebar-heading">Bezpieczeństwo</span>
+      <button class="nav-link" type="button" data-view="zywa-twarz">
+        <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="m9 12 2 2 4-4"/>
+        </svg>
+        Żywa twarz
+      </button>
+
       <span class="sidebar-heading">Model</span>
       <button class="nav-link" type="button" data-view="trening">
         <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -422,6 +430,234 @@
                 Po zebraniu zdjęć uruchom <strong>Trening</strong> — program podzieli dane
                 i zbuduje wzorce. Nowa osoba pojawi się w rozpoznawaniu od razu po zakończeniu.
               </div>
+            </div>
+          </div>
+
+          <!-- ------------------------------------------- panel: żywa twarz -->
+          <div class="panel-widoku d-none" id="panelAntyspoofing">
+            <div class="card app-card mb-3">
+              <div class="card-header d-flex align-items-center">
+                Wynik na żywo
+                <span class="badge text-bg-secondary ms-auto" id="badgeZycia">Czekam</span>
+              </div>
+              <div class="card-body">
+                <div class="zycie-wynik" id="wynikZycia">—</div>
+                <div class="progress mb-2" style="height: 0.7rem;" role="progressbar" aria-label="Wynik życia">
+                  <div class="progress-bar bg-secondary" id="pasekZycia" style="width: 0%"></div>
+                </div>
+                <div class="small text-muted mb-2" id="decyzjaZycia">
+                  Uruchom podgląd, aby sprawdzić, czy twarz jest żywa.
+                </div>
+                <div class="small" id="powodyZycia"></div>
+                <hr>
+                <div class="row g-2 small" id="cechyZycia">
+                  <div class="col-6 text-muted">Ostrość: —</div>
+                  <div class="col-6 text-muted">Piki widma: —</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card app-card mb-3">
+              <div class="card-header">Próg decyzji</div>
+              <div class="card-body">
+                <div class="d-flex align-items-center mb-1">
+                  <label class="form-label mb-0" for="progZycia">Próg „żywa twarz”</label>
+                  <span class="badge text-bg-light border ms-auto text-mono" id="progZyciaWartosc">0,60</span>
+                </div>
+                <input class="form-range" type="range" id="progZycia" min="0" max="1" step="0.01" value="0.6">
+                <div class="d-flex justify-content-between small text-muted">
+                  <span>więcej żywych, więcej ataków</span>
+                  <span>mniej ataków, więcej odrzuceń</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card app-card mb-3">
+              <div class="card-header d-flex align-items-center">
+                Próbki do oceny
+                <span class="badge text-bg-light border ms-auto" id="razemProbekZycia">0</span>
+              </div>
+              <div class="card-body">
+                <div class="d-flex justify-content-between small mb-1">
+                  <span class="text-muted">Żywe twarze</span>
+                  <span class="text-mono" id="probkiZywe">0</span>
+                </div>
+                <div class="d-flex justify-content-between small mb-3">
+                  <span class="text-muted">Ataki (zdjęcie / ekran)</span>
+                  <span class="text-mono" id="probkiAtak">0</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-outline-success flex-fill" id="btnZapiszZywa" type="button" disabled>
+                    Zapisz żywą
+                  </button>
+                  <button class="btn btn-outline-danger flex-fill" id="btnZapiszAtak" type="button" disabled>
+                    Zapisz atak
+                  </button>
+                </div>
+                <div class="form-text mt-2">
+                  Zapisujemy sam wycinek twarzy 224×224. Próbki „atak” zrób
+                  tym samym sprzętem: wydrukuj zdjęcie albo pokaż je na ekranie telefonu.
+                </div>
+              </div>
+            </div>
+
+            <div class="card app-card">
+              <div class="card-header">Jak to działa?</div>
+              <div class="card-body small text-muted">
+                <p class="mb-2">
+                  Heurystyka patrzy na <strong>ostrość</strong> (wydruk traci detal)
+                  i na <strong>piki widma FFT</strong> (ekran zostawia regularną siatkę).
+                </p>
+                <p class="mb-0">
+                  To nie jest wytrenowany model ani zabezpieczenie. Wynik można oszukać —
+                  właśnie dlatego prawdziwe systemy łączą kilka metod.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================================================== żywa twarz -->
+      <div class="row g-3 d-none" id="viewAntyspoofing">
+        <div class="col-12">
+          <div class="card app-card mb-3">
+            <div class="card-header d-flex align-items-center">
+              Ocena zbioru próbek
+              <span class="badge text-bg-secondary ms-auto" id="badgeOcenyZycia">Brak raportu</span>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-2">
+                Oceń cały zbiór z <code>data/liveness</code>. Heurystyka nie uczy się
+                na tych zdjęciach — sprawdzamy, jak wypada na danych zebranych przez Was.
+              </p>
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <button class="btn btn-primary" id="btnOcenZycie" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M22 20H2"/>
+                  </svg>
+                  Oceń zbiór
+                </button>
+                <span class="small text-muted" id="statusOcenyZycia">Potrzebne są próbki obu klas.</span>
+                <span class="small text-muted ms-auto" id="dataRaportuZycia">—</span>
+              </div>
+              <div class="alert alert-danger d-none small" id="alertZycia" role="alert"></div>
+              <div class="alert alert-warning d-none small" id="ostrzezeniaZycia" role="alert"></div>
+              <div class="small" id="podsumowanieZycia">
+                <span class="text-muted">Brak raportu — zbierz próbki i kliknij „Oceń zbiór”.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-7">
+          <div class="card app-card h-100">
+            <div class="card-header">Metryki jakości</div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th>Metryka</th>
+                      <th class="text-end">Wartość</th>
+                      <th class="text-end">95% przedział ufności</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelaMetrykZycia">
+                    <tr><td colspan="3" class="text-muted small">Brak danych.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card-footer small text-muted">
+              FAR — ataki przepuszczone; FRR — żywe twarze odrzucone.
+              EER i AUC opisują całą krzywą, niezależnie od jednego progu.
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="card app-card h-100">
+            <div class="card-header">Próg a decyzje</div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th>Próg</th>
+                      <th class="text-end">FAR</th>
+                      <th class="text-end">FRR</th>
+                      <th class="text-end">Accuracy</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelaProgowZycia">
+                    <tr><td colspan="4" class="text-muted small">Brak danych.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card-footer small text-muted">
+              Podniesienie progu rzadziej wpuszcza ataki, ale częściej odrzuca
+              prawdziwe twarze. To klasyczny kompromis w zabezpieczeniach.
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12">
+          <div class="card app-card mb-3">
+            <div class="card-header">Wykresy</div>
+            <div class="card-body">
+              <div class="row g-3" id="wykresyZycia">
+                <div class="col-12 text-muted small">Wykresy pojawią się po ocenie zbioru.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card app-card h-100">
+            <div class="card-header d-flex align-items-center">
+              Najciekawsze pomyłki
+              <span class="badge text-bg-light border ms-auto" id="badgeBledowZycia">0</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                  <thead>
+                    <tr>
+                      <th>Typ</th>
+                      <th class="text-end">Wynik</th>
+                      <th>Plik</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bledyZycia">
+                    <tr><td colspan="3" class="text-muted small">Brak danych.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card app-card h-100">
+            <div class="card-header">Jak czytać ten raport?</div>
+            <div class="card-body small text-muted">
+              <p class="mb-2">
+                <strong>FAR</strong> to odsetek ataków, które przeszły jako żywa twarz.
+                <strong>FRR</strong> to odsetek prawdziwych twarzy odrzuconych.
+                W szkole ważniejszy jest zwykle FAR — system nie powinien wpuszczać zdjęcia.
+              </p>
+              <p class="mb-2">
+                Zbierz po kilkadziesiąt próbek w obu klasach i porównaj wynik
+                z własnym wydrukiem oraz ekranem. Jeśli ekran przechodzi, popatrz
+                na tabelę progów i wykres podejrzeń.
+              </p>
+              <p class="mb-0">
+                Pamiętaj: to heurystyka. Wynik 100% na własnych próbkach nie znaczy,
+                że metoda jest nie do oszukania. Prawdziwe systemy używają sieci
+                neuronowych albo testu aktywnego (mrugnięcie, obrót głowy).
+              </p>
             </div>
           </div>
         </div>

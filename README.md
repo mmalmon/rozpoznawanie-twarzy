@@ -26,6 +26,7 @@ w czasie rzeczywistym.
 14. [Przedziały ufności — jak czytać niepewność wyniku](#przedziały-ufności--jak-czytać-niepewność-wyniku)
 15. [Krok 8 — rejestr rozpoznań i frekwencja](#krok-8--rejestr-rozpoznań-i-frekwencja)
 16. [Krok 9 — wyjaśnianie decyzji (XAI)](#krok-9--wyjaśnianie-decyzji-xai)
+17. [Krok 10 — antyspoofing: czy twarz jest żywa?](#krok-10--antyspoofing-czy-twarz-jest-żywa)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -136,6 +137,7 @@ rozpoznawanie twarzy/
 ├── 09_test_trudny.py            # krok 7: osobny, trudny zbiór testowy + CI
 ├── 10_rejestr_obecnosci.py      # krok 8: podgląd, eksport i porządki rejestru obecności
 ├── 11_wyjasnij.py               # krok 9: wyjaśnianie decyzji (XAI) dla zapisanego zdjęcia
+├── 12_antyspoofing.py           # krok 10: analiza zdjęcia i ocena zbioru próbek (żywa twarz?)
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -147,6 +149,7 @@ rozpoznawanie twarzy/
 │   ├── face_detector.py         # detekcja twarzy (YuNet z modele/, zapas: kaskada Haara)
 │   ├── gesture.py               # wykrywanie gestu "ręka nad głową" (MediaPipe Pose)
 │   ├── imgio.py                 # zapis/odczyt zdjęć odporny na polskie znaki w ścieżce
+│   ├── liveness.py              # antyspoofing: cechy obrazu, ocena życia, próbki, raport i wykresy
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
 │   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
@@ -175,6 +178,7 @@ rozpoznawanie twarzy/
 │   ├── raw/<osoba>/             # surowe zdjęcia z kamery (per osoba)
 │   ├── raw_test/<osoba>/        # zdjęcia do testu trudnego (nie wchodzą do treningu)
 │   ├── processed/{train,val,test}/  # dane po podziale, gotowe do treningu i oceny
+│   ├── liveness/{zywe,atak}/    # próbki antyspoofingu (prawdziwe twarze / ataki, poza Git)
 │   └── rejestr/rejestr.db       # lokalny rejestr obecności (SQLite, poza Git)
 ├── models/
 │   ├── wzorce_osob.json         # wzorce zdjec tozsamosci + skalibrowane progi
@@ -182,7 +186,8 @@ rozpoznawanie twarzy/
 │   ├── ewaluacja/               # raport.json, wykresy/*.png, pomylki/*.jpg (po 07)
 │   ├── eksperymenty/            # raport_eksperymentow.json, wyniki.csv, wykresy/*.png (po 08)
 │   ├── test_trudny/             # raport_test_trudny.json, wykresy/*.png (po 09)
-│   └── xai/                     # raport_xai.json i wizualizacje mapy okluzji (po 11)
+│   ├── xai/                     # raport_xai.json i wizualizacje mapy okluzji (po 11)
+│   └── antyspoofing/            # raport_antyspoofing.json i wykresy (po 12)
 ├── requirements.txt
 └── README.md
 ```
@@ -191,15 +196,16 @@ rozpoznawanie twarzy/
 > zdjęć do `data/raw`, trening z paskiem postępu (te same skrypty `02` i
 > `03`), rozpoznawanie wyuczonych osób na żywo, opcjonalne emocje,
 > przeglądanie i usuwanie bazy twarzy, rejestr frekwencji z eksportem
-> CSV oraz wyjaśnianie decyzji modelu (XAI). Skrypty `01`–`04` nadal działają i
+> CSV oraz wyjaśnianie decyzji modelu (XAI) i ocenę antyspoofingu
+> („czy twarz jest żywa?”). Skrypty `01`–`04` nadal działają i
 > uczą dokładnie tego samego pipeline'u — panel jest wygodnym skrótem, a nie
 > osobną implementacją. Gdy WebView2 nie działa, uruchom awaryjne GUI:
 > `python gui/tkinter_app.py`.
 
-Foldery `data/raw`, `data/raw_test`, `data/processed`, `data/rejestr`,
-`models` oraz `common/modele` są celowo puste w repozytorium (`.gitignore`) —
-zawierają dane osobowe (zdjęcia twarzy, wpisy obecności) i duże pliki binarne,
-których nie powinno się trzymać w Git.
+Foldery `data/raw`, `data/raw_test`, `data/processed`, `data/liveness`,
+`data/rejestr`, `models` oraz `common/modele` są celowo puste w repozytorium
+(`.gitignore`) — zawierają dane osobowe (zdjęcia twarzy, próbki antyspoofingu,
+wpisy obecności) i duże pliki binarne, których nie powinno się trzymać w Git.
 
 Pliki modeli pobierz osobno i wgraj do `common/modele/`:
 
@@ -991,6 +997,90 @@ dodatkowym zbiorem danych treningowych — to tylko diagnostyka.
 > pokazać, że model polega na przypadku (np. okularach albo tle) — i to jest
 > właśnie cenna informacja.
 
+## Krok 10 — antyspoofing: czy twarz jest żywa?
+
+Rozpoznawanie odpowiada na pytanie **„kto to jest?”**, ale nie sprawdza, czy
+przed kamerą stoi prawdziwy człowiek. Zdjęcie z telefonu, wydruk twarzy albo
+film odtworzony na ekranie może oszukać zarówno detektor, jak i model
+tożsamości. Ten krok dodaje prosty **antyspoofing**: ocenę, czy twarz wygląda
+na żywą, czy na próbę ataku.
+
+```powershell
+python 12_antyspoofing.py --zdjecie moje_zdjecie.jpg
+python 12_antyspoofing.py --zdjecie zdjecie_z_ekranu.jpg --prog 0.7
+python 12_antyspoofing.py --folder data/liveness --prog 0.6
+python 12_antyspoofing.py --folder data/liveness --bez-zapisu
+```
+
+### Jak działa heurystyka?
+
+To **nie jest trenowana sieć neuronowa**, tylko zestaw cech obrazu, które
+odróżniają prawdziwą twarz od typowego ataku. Dzięki temu widać, że nie każdy
+problem w AI wymaga głębokiego modelu — czasem wystarczy dobrze zrozumieć
+dane.
+
+| Cecha | Co mierzy | Dlaczego pomaga |
+| --- | --- | --- |
+| **Ostrość** | wariancja laplacjanu | wydruk i rozmyte zdjęcie tracą drobny detal skóry |
+| **Piki widma FFT** | najsilniejsze piki po odjęciu tła widma | siatka pikseli monitora tworzy regularne prążki (moiré) |
+| **Udział wysokich częstotliwości** | energia drobnych zmian jasności | żywa skóra ma naturalny, drobny szum |
+| **Nasycenie i kontrast** | statystyki koloru i jasności | ekran i wydruk często mają „plastikową” paletę |
+
+Dla każdej cechy liczymy **podejrzenie** w skali 0–1 (im wyżej, tym bardziej
+wygląda to na atak). Wynik końcowy to:
+
+```text
+wynik = 1 - max(podejrzenie_rozmycia, podejrzenie_siatki)
+```
+
+czyli decyduje **najbardziej podejrzana** cecha. Domyślny próg to **0,60**:
+wynik powyżej progu oznacza „żywa”, poniżej — „podejrzana”. Próg można zmienić
+w GUI suwakiem albo parametrem `--prog`.
+
+### Zbieranie próbek
+
+Skrypt i panel zapisują wycięte twarze 224×224 do dwóch folderów:
+
+- `data/liveness/zywe/` — prawdziwe twarze (prefiks `zywa_`),
+- `data/liveness/atak/` — zdjęcia z ekranu, wydruki, maski (prefiks `atak_`).
+
+W panelu służy do tego zakładka **Bezpieczeństwo → Żywa twarz**: włącz
+podgląd w trybie **Antyspoofing**, a następnie zapisuj próbki przyciskami
+**Zapisz żywą** i **Zapisz atak**. Staraj się zebrać po kilkadziesiąt
+przykładów z różnych warunków — inaczej metryki będą bardzo niepewne.
+
+### Ocena zbioru i metryki
+
+Przycisk **Oceń zbiór** (lub `--folder`) liczy dla każdej próbki wynik i
+porównuje go z progiem. Powstają cztery liczby, znane z systemów
+biometrycznych:
+
+- **FAR** (False Acceptance Rate) — ile ataków zostało uznanych za żywe,
+- **FRR** (False Rejection Rate) — ile prawdziwych twarzy odrzucono,
+- **EER** — próg, przy którym FAR = FRR,
+- **AUC** — jak dobrze wynik rozdziela obie klasy (1,0 = idealnie).
+
+Raport trafia do `models/antyspoofing/raport_antyspoofing.json`, a wykresy
+`rozklad_wynikow.png` i `podejrzenia.png` pokazują rozkład wyników oraz to,
+która cecha najczęściej „ciągnie” decyzję w dół.
+
+> **Ważne ograniczenie.** To heurystyka edukacyjna, nie system bezpieczeństwa.
+> Działa dobrze na typowych przykładach (wydruk, zdjęcie z monitora), ale
+> można ją oszukać lepszym ekranem, dobrą maską albo odpowiednim oświetleniem.
+> Prawdziwe systemy łączą wiele sygnałów: analizę tekstury, odbicia, ruch,
+> głębię (kamera stereo/IR) i modele uczone na tysiącach ataków. Ten krok ma
+> pokazać **ideę**, a nie zastąpić zabezpieczeń.
+
+### Ćwiczenie
+
+1. Zbierz po 20 próbek „żywych” i „ataków” (zdjęcie z telefonu, wydruk,
+   twarz z monitora). Sprawdź, które ataki przechodzą, i zastanów się dlaczego.
+2. Zmień próg z 0,60 na 0,75. Co rośnie: FAR czy FRR? Narysuj tabelę.
+3. Porównaj `podejrzenia.png` dla wydruku i dla ekranu. Która cecha reaguje
+   inaczej?
+4. Spróbuj oszukać heurystykę: rozmyj zdjęcie wydruku, dodaj szum, zmień
+   jasność. Które zabiegi pomagają, a które psują wynik?
+
 ## Jak przygotować dobre materiały treningowe
 
 Jakość danych ma większy wpływ na wynik niż wybór architektury sieci.
@@ -1172,6 +1262,11 @@ wynik zależy od losowania.
   dla każdej pary metod sprawdzacie, czy ich przedziały accuracy zachodzą
   na siebie. Wnioski zapisać słowami „nie widać różnicy” albo „różnica
   większa niż niepewność pomiaru”.
+- **Rozbudować antyspoofing z kroku 10:** dodać nową cechę (np. analizę
+  odbić światła, ruchu między klatkami albo spójności koloru skóry) i
+  sprawdzić, czy poprawia FAR/FRR. Porównajcie heurystykę z małym modelem
+  uczonym na próbkach z `data/liveness` — to dobre wprowadzenie do uczenia
+  nadzorowanego na własnych danych.
 
 ## Ekran z kawałami sterowany gestem (`05_ekran_z_kawalami.py`)
 
