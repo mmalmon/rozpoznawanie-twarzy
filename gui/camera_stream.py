@@ -9,7 +9,9 @@ Obsługiwane tryby pracy:
 - `zbieranie`    - zapisuje wycięte twarze 224x224 do data/raw/<osoba>/,
                     dokładnie tak jak skrypt 01_zbieranie_danych.py,
 - `antyspoofing` - ocenia, czy twarz jest żywa, czy to zdjęcie/ekran
-                    (heurystyka z common/liveness.py).
+                    (heurystyka z common/liveness.py),
+- `test_zycia`   - aktywny test: mrugnięcie i obrót głowy (MediaPipe Face
+                    Landmarker) + ocena pasywna z common/liveness.py.
 
 DLA UCZNIÓW - dlaczego rozpoznawanie działa w osobnym wątku?
 Detekcja + policzenie embeddingu zajmuje kilkadziesiąt milisekund. Gdyby
@@ -28,6 +30,15 @@ from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 
+from common.active_liveness import (
+    STAN_GOTOWE,
+    STAN_NIEUDANY,
+    DetektorLandmarkow,
+    TestAktywnegoZycia,
+    decyzja_laczna,
+    najwieksza_twarz,
+    obrys_twarzy,
+)
 from common.camera import otworz_kamere, wykryj_dostepne_kamery
 from common.dane_osob import (
     FOLDER_RAW,
@@ -61,7 +72,14 @@ TRYB_DETEKCJA = "detekcja"
 TRYB_ROZPOZNAWANIE = "rozpoznawanie"
 TRYB_ZBIERANIE = "zbieranie"
 TRYB_ANTYSPOOFING = "antyspoofing"
-TRYBY = (TRYB_DETEKCJA, TRYB_ROZPOZNAWANIE, TRYB_ZBIERANIE, TRYB_ANTYSPOOFING)
+TRYB_TEST_ZYCIE = "test_zycia"
+TRYBY = (
+    TRYB_DETEKCJA,
+    TRYB_ROZPOZNAWANIE,
+    TRYB_ZBIERANIE,
+    TRYB_ANTYSPOOFING,
+    TRYB_TEST_ZYCIE,
+)
 
 GRANICA_FPS = 1.0
 
@@ -140,6 +158,13 @@ class StrumienKamery:
         self._zycie: dict | None = None
         self._czas_zycia = 0.0
         self._wycinek_zycia = None
+        # Aktywny test życia: model landmarków, maszyna stanów i ostatni
+        # wynik (wraz z oceną pasywną i decyzją łączną).
+        self._detektor_landmarkow: DetektorLandmarkow | None = None
+        self._test_zycia = TestAktywnegoZycia()
+        self._aktywne_zycie: dict | None = None
+        self._czas_aktywnego = 0.0
+        self._blad_aktywnego: str | None = None
         self._executor: ThreadPoolExecutor | None = None
         # Detektor dla trybów detekcja/zbieranie. Tworzymy go przy starcie,
         # bo wczytanie YuNet z dysku przy KAŻDEJ klatce zabijałoby wydajność.
@@ -228,6 +253,14 @@ class StrumienKamery:
         if tryb not in TRYBY:
             raise ValueError(f"Nieznany tryb pracy: {tryb}.")
 
+        if tryb == TRYB_TEST_ZYCIE and not DetektorLandmarkow.dostepny():
+            raise RuntimeError(
+                "Brak modelu Face Landmarker potrzebnego do aktywnego testu "
+                "życia. Pobierz plik face_landmarker.task i zapisz go w "
+                "common/modele/ (adres znajdziesz w README, sekcja "
+                "„Aktywny test życia”)."
+            )
+
         if tryb == TRYB_ROZPOZNAWANIE:
             if self._silnik is None or not self._silnik.gotowy:
                 raise RuntimeError(
@@ -256,6 +289,20 @@ class StrumienKamery:
                 self._blad = str(blad)
             raise RuntimeError(str(blad)) from blad
 
+        # Model landmarków ładujemy tylko w trybie aktywnego testu. Gdyby
+        # MediaPipe albo plik modelu były uszkodzone, zwalniamy kamerę i
+        # pokazujemy czytelny błąd zamiast zostawiać urządzenie zajęte.
+        detektor_landmarkow = None
+        if tryb == TRYB_TEST_ZYCIE:
+            try:
+                detektor_landmarkow = DetektorLandmarkow()
+            except Exception as blad:  # noqa: BLE001 - komunikat trafia do GUI
+                kamera.release()
+                with self._zamek:
+                    self._stan = STAN_BLAD
+                    self._blad = str(blad)
+                raise RuntimeError(str(blad)) from blad
+
         with self._zamek:
             self._indeks_kamery = indeks
             self._prog = prog
@@ -281,6 +328,11 @@ class StrumienKamery:
             self._zycie = None
             self._czas_zycia = 0.0
             self._wycinek_zycia = None
+            self._detektor_landmarkow = detektor_landmarkow
+            self._test_zycia.reset()
+            self._aktywne_zycie = None
+            self._czas_aktywnego = 0.0
+            self._blad_aktywnego = None
             self._detektor = (
                 DetektorTwarzy(prog_yunet=prog)
                 if tryb in (TRYB_DETEKCJA, TRYB_ZBIERANIE, TRYB_ANTYSPOOFING)
@@ -320,6 +372,8 @@ class StrumienKamery:
                     self._obsluz_zbieranie(klatka)
                 elif tryb == TRYB_ANTYSPOOFING:
                     self._obsluz_antyspoofing(klatka)
+                elif tryb == TRYB_TEST_ZYCIE:
+                    self._obsluz_test_zycia(klatka)
                 else:
                     self._obsluz_detekcje(klatka)
 
@@ -616,6 +670,121 @@ class StrumienKamery:
             KOLOR_ZYWY if ocena["zywa"] else KOLOR_PODEJRZANY,
         )
 
+    def _obsluz_test_zycia(self, klatka) -> None:
+        """Prowadzi aktywny test: mrugnięcie, obrót i decyzja łączna.
+
+        MediaPipe zwraca 468 punktów twarzy. Z nich liczymy EAR (mrugnięcie)
+        i przesunięcie nosa (obrót). Dodatkowo wycinamy twarz i uruchamiamy
+        heurystykę pasywną z etapu 10 - dopiero oba wyniki dają „żywą”.
+        """
+        with self._zamek:
+            detektor = self._detektor_landmarkow
+            test = self._test_zycia
+            prog = self._prog_zycia
+
+        if detektor is None:
+            return
+
+        start = time.perf_counter()
+        try:
+            twarze = detektor.wykryj(klatka)
+        except Exception as blad:  # noqa: BLE001 - błąd modelu pokazujemy w GUI
+            with self._zamek:
+                self._blad_aktywnego = f"Błąd detektora landmarków: {blad}"
+            return
+
+        twarz = najwieksza_twarz(twarze)
+        wynik = test.krok(twarz)
+        wynik["czas_ms"] = int((time.perf_counter() - start) * 1000)
+
+        pasywna = None
+        obrys = None
+        if twarz is not None:
+            try:
+                obrys = obrys_twarzy(twarz, klatka.shape[1], klatka.shape[0])
+                x, y, szerokosc, wysokosc = obrys
+                wycinek = klatka[y : y + wysokosc, x : x + szerokosc]
+                pasywna = ocen_zycie(wycinek, prog)
+            except ValueError:
+                # Zbyt mała twarz albo zły wycinek - aktywny test działa dalej.
+                pasywna = None
+
+        wynik["pasywna"] = pasywna
+        wynik["lacznie"] = decyzja_laczna(pasywna, wynik)
+
+        with self._zamek:
+            self._aktywne_zycie = wynik
+            self._czas_aktywnego = time.monotonic()
+            self._blad_aktywnego = None
+            self._twarze = len(twarze)
+
+        # Ramki i podpisy rysujemy po zapisaniu czystego wyniku - są tylko
+        # dla oka i nie trafiają do żadnych obliczeń.
+        if obrys is not None:
+            if wynik["stan"] == STAN_GOTOWE:
+                kolor = KOLOR_ZYWY
+            elif wynik["stan"] == STAN_NIEUDANY:
+                kolor = KOLOR_PODEJRZANY
+            else:
+                kolor = KOLOR_ZAPIS
+            self._rysuj_obrys(klatka, obrys, wynik["etykieta"], kolor)
+
+        etykieta = wynik["etykieta"]
+        if wynik["ear"] is not None:
+            etykieta += f"  EAR {wynik['ear']:.2f}"
+        if wynik["yaw"] is not None:
+            etykieta += f"  YAW {wynik['yaw']:+.2f}"
+        self._rysuj_pasek_gora(klatka, etykieta, wynik["instrukcja"])
+
+    @staticmethod
+    def _rysuj_obrys(
+        klatka,
+        obrys: tuple[int, int, int, int],
+        etykieta: str,
+        kolor: tuple[int, int, int],
+    ) -> None:
+        x, y, szerokosc, wysokosc = obrys
+        cv2.rectangle(klatka, (x, y), (x + szerokosc, y + wysokosc), kolor, 2)
+        if etykieta:
+            cv2.putText(
+                klatka,
+                etykieta,
+                (x, max(18, y - 8)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                kolor,
+                2,
+                cv2.LINE_AA,
+            )
+
+    @staticmethod
+    def _rysuj_pasek_gora(klatka, etykieta: str, instrukcja: str) -> None:
+        """Rysuje półprzezroczysty pasek z aktualnym poleceniem."""
+        wysokosc, szerokosc = klatka.shape[:2]
+        pasek = klatka.copy()
+        cv2.rectangle(pasek, (0, 0), (szerokosc, 58), (0, 0, 0), -1)
+        cv2.addWeighted(pasek, 0.55, klatka, 0.45, 0, klatka)
+        cv2.putText(
+            klatka,
+            etykieta,
+            (14, 24),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.65,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        cv2.putText(
+            klatka,
+            instrukcja[:110],
+            (14, 48),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.5,
+            (220, 220, 220),
+            1,
+            cv2.LINE_AA,
+        )
+
     # ------------------------------------------------------------ pomocnicze
     @staticmethod
     def _filtruj_proporcje(
@@ -674,6 +843,19 @@ class StrumienKamery:
             self._zycie = None
             self._czas_zycia = 0.0
         return float(prog)
+
+    def resetuj_test_zycia(self) -> dict:
+        """Zeruje aktywny test bez restartu kamery.
+
+        Używane przez przycisk „Zacznij od nowa” w panelu. Kolejna klatka z
+        twarzą rozpocznie kalibrację od początku.
+        """
+        with self._zamek:
+            self._test_zycia.reset()
+            self._aktywne_zycie = None
+            self._czas_aktywnego = 0.0
+            self._blad_aktywnego = None
+        return self.status()
 
     def zapisz_probowke(self, klasa: str) -> dict:
         """Zapisuje ostatnią wykrytą twarz do zbioru próbek antyspoofingu.
@@ -739,6 +921,14 @@ class StrumienKamery:
         if watek is not None and watek.is_alive():
             watek.join(timeout=5.0)
 
+        # Detektor landmarków zwalniamy dopiero po zatrzymaniu wątku kamery,
+        # bo MediaPipe nie jest bezpieczny wątkowo.
+        with self._zamek:
+            detektor_landmarkow = self._detektor_landmarkow
+            self._detektor_landmarkow = None
+        if detektor_landmarkow is not None:
+            detektor_landmarkow.zamknij()
+
         with self._zamek:
             executor = self._executor
             self._executor = None
@@ -760,6 +950,9 @@ class StrumienKamery:
             self._zycie = None
             self._czas_zycia = 0.0
             self._wycinek_zycia = None
+            self._aktywne_zycie = None
+            self._czas_aktywnego = 0.0
+            self._blad_aktywnego = None
             self._czasy_klatek.clear()
 
     # ---------------------------------------------------------- odczyt
@@ -804,6 +997,11 @@ class StrumienKamery:
                 "zycie": self._zycie,
                 "zycie_aktualne": self._zycie is not None
                 and (teraz - self._czas_zycia <= WAZNOSC_WYNIKOW),
+                "test_zycia": self._aktywne_zycie,
+                "test_zycia_aktualne": self._aktywne_zycie is not None
+                and (teraz - self._czas_aktywnego <= WAZNOSC_WYNIKOW),
+                "test_zycia_dostepny": DetektorLandmarkow.dostepny(),
+                "test_zycia_blad": self._blad_aktywnego,
             }
 
     def strumien(self):

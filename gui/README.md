@@ -51,6 +51,7 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Eksperymenty** | Uruchamia `08_eksperymenty.py --postep` w osobnym procesie. Pokazuje wpływ liczby zdjęć, jasności, `k` w k-NN i progu decyzyjnego: tabelę wyników (z kolumną CI accuracy), cztery wykresy i automatyczne wnioski. |
 | **Test trudny** | Uruchamia `09_test_trudny.py --postep --folder data/raw_test`. Pokazuje wynik na zdjęciach z innych warunków, porównanie z łatwym testem z `07`, metryki na osobę, CI i wykresy. |
 | **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
+| **Test życia** | Tryb **Test życia**: aktywny test z MediaPipe Face Landmarker — kalibracja, mrugnięcie i obrót głowy. Panel pokazuje polecenie, postęp, EAR, obrót, ocenę pasywną i decyzję łączną oraz pozwala zacząć od nowa. |
 | **Baza twarzy** | Miniatury, liczba zdjęć, usuwanie osoby (opcjonalnie z ponownym treningiem). |
 | **Frekwencja** | Rejestr rozpoznań w SQLite (`data/rejestr/rejestr.db`): obecni i nieobecni wybranego dnia, pierwsze/ostatnie pojawienie się, liczba rozpoznań, ostatnie wpisy, ręczne dopisywanie obecności, eksport CSV, przełącznik zapisu oraz czyszczenie dnia/całego rejestru. |
 | **O projekcie** | Krótka instrukcja i uwagi o prywatności / AI Act. |
@@ -64,7 +65,9 @@ Dodatkowo:
 - TOP-3 kandydatów w rozpoznawaniu (bez zmiany logiki decyzyjnej `04`),
 - XAI na żądanie: najbliższe wzorce, mapa okluzji i zapis wizualizacji,
 - antyspoofing na żywo (tryb **Antyspoofing**), zbieranie próbek i ocena
-  zbioru z metrykami FAR/FRR/EER/AUC.
+  zbioru z metrykami FAR/FRR/EER/AUC,
+- aktywny test życia (tryb **Test życia**): mrugnięcie + obrót głowy
+  z MediaPipe, połączone z oceną pasywną w jedną decyzję.
 
 ## Jak to działa
 
@@ -83,6 +86,7 @@ common/rozpoznawanie.py wspólna logika dopasowania używana też przez 04
 common/rejestr.py      rejestr obecności w SQLite (zapis, frekwencja, CSV, retencja)
 common/xai.py          najbliższe prototypy, mapa okluzji i wizualizacja PNG
 common/liveness.py     antyspoofing: cechy obrazu, ocena, próbki, raport i wykresy
+common/active_liveness.py  aktywny test życia: EAR, obrót głowy i maszyna stanów
 ```
 
 - Klatki nie przechodzą przez mostek JS↔Python — serwer wystawia je jako
@@ -163,6 +167,8 @@ POST /api/antyspoofing/prog        zmień próg życia (0–1)
 POST /api/antyspoofing/ocen        oceń zbiór i zapisz raport
 GET  /api/antyspoofing/raport      ostatni raport JSON
 GET  /api/antyspoofing/wykres/<n>  wykres PNG z models/antyspoofing
+
+POST /api/test-zycia/reset         zacznij aktywny test życia od nowa
 ```
 
 ## Trening i pasek postępu
@@ -370,6 +376,43 @@ oświetleniem. To materiał edukacyjny pokazujący ideę, a nie system
 bezpieczeństwa. Prawdziwe rozwiązania łączą teksturę, odbicia, ruch, głębię
 i modele uczone na wielu atakach.
 
+## Aktywny test życia
+
+Zakładka **Bezpieczeństwo → Test życia** rozwiązuje ograniczenie
+antyspoofingu: zamiast oceniać jedną klatkę, prosi użytkownika o wykonanie
+dwóch zadań w czasie. Do analizy używa modelu **MediaPipe Face Landmarker**
+(468 punktów twarzy), który trzeba pobrać osobno do
+`common/modele/face_landmarker.task` (adres w głównym `README.md`).
+
+Po kliknięciu **Start** panel prowadzi przez etapy:
+
+1. **Kalibracja** — zbiera kilkanaście klatek i wyznacza indywidualny EAR
+   oraz obrót bazowy,
+2. **Mrugnij** — wymaga sekwencji „oko zamknięte → otwarte”,
+3. **Obróć głowę** — wymaga kilku klatek z odchyleniem nosa powyżej progu,
+4. **Gotowe / nieudany** — wynik z czytelnym powodem odrzucenia.
+
+Panel pokazuje aktualne polecenie, pasek postępu, pozostały czas, EAR,
+obrót, progi oraz wynik heurystyki pasywnej. Przycisk **Zacznij od nowa**
+woła `POST /api/test-zycia/reset` i zeruje test bez restartu kamery.
+
+Decyzja jest **łączna**: dopiero zaliczony test aktywny *i* niepodejrzany
+obraz pasywny dają etykietę „żywa”. Gdy brakuje modelu, panel pokazuje
+ostrzeżenie, a przycisk Start jest nieaktywny — aplikacja nie próbuje
+udawać, że test działa.
+
+Ten sam mechanizm uruchomisz z konsoli:
+
+```powershell
+python 13_aktywny_test_zycia.py --kamera 0
+python 13_aktywny_test_zycia.py --wideo mrugniecie.mp4
+python 13_aktywny_test_zycia.py --folder klatki/
+```
+
+**Ograniczenie:** nagranie przygotowane pod konkretne zadania może oszukać
+test. Prawdziwe systemy losują wyzwania, analizują głębię i używają kamer
+IR. Pamiętaj też o dostępności — nie każdy może wykonać takie zadanie.
+
 ## Frekwencja i prywatność
 
 Zakładka **Frekwencja** czyta i zapisuje lokalną bazę SQLite
@@ -403,15 +446,15 @@ Ten sam rejestr obsługuje konsola: `python 10_rejestr_obecnosci.py --help`.
 Endpointy panelu mają testy w `tests/test_api.py`. Nie otwierają kamery ani
 nie wczytują modelu: podstawiają `FakeStrumien` i `FakeSilnik`, a rejestr
 działa na tymczasowej bazie SQLite. Sprawdzane są m.in. walidacja parametrów
-(`/api/start`, `/api/model/korekta`, `/api/antyspoofing/prog`), potwierdzenia
-przy usuwaniu danych oraz eksport CSV.
+(`/api/start`, `/api/model/korekta`, `/api/antyspoofing/prog`,
+`/api/test-zycia/reset`), potwierdzenia przy usuwaniu danych oraz eksport CSV.
 
 ```powershell
 pip install -r requirements-dev.txt
 python -m pytest tests/test_api.py -v
 ```
 
-Cały zestaw (ponad 90 testów) uruchamia się przez `python -m pytest`.
+Cały zestaw (ponad 110 testów) uruchamia się przez `python -m pytest`.
 Szczegóły i opis CI znajdziesz w głównym
 [`README.md`](../README.md#testy-automatyczne-i-ci).
 

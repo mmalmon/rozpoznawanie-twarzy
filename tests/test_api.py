@@ -72,6 +72,9 @@ class FakeStrumien:
     def wyjasnij(self, indeks: int, top: int = 5, siatka: int = 6) -> dict:
         return {"ok": True, "indeks": indeks}
 
+    def resetuj_test_zycia(self) -> dict:
+        return self.status()
+
 
 class FakeSilnik:
     """Minimalny interfejs SilnikRozpoznawania używany przez endpointy."""
@@ -267,6 +270,14 @@ def test_antyspoofing_zbior_raport_i_ocena(klient, monkeypatch, tmp_path):
     ocena = klient.post("/api/antyspoofing/ocen", json={"prog": 0.65})
     assert ocena.status_code == 200
     assert ocena.get_json()["raport"]["prog"] == 0.65
+
+
+def test_reset_aktywnego_testu_zycia(klient):
+    odpowiedz = klient.post("/api/test-zycia/reset")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert dane["status"]["tryb"] == "detekcja"
 
 
 def test_wyjasnianie_wymaga_trybu_rozpoznawania(klient):

@@ -29,8 +29,9 @@ w czasie rzeczywistym.
 15. [Krok 8 — rejestr rozpoznań i frekwencja](#krok-8--rejestr-rozpoznań-i-frekwencja)
 16. [Krok 9 — wyjaśnianie decyzji (XAI)](#krok-9--wyjaśnianie-decyzji-xai)
 17. [Krok 10 — antyspoofing: czy twarz jest żywa?](#krok-10--antyspoofing-czy-twarz-jest-żywa)
-18. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
-19. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
+18. [Krok 11 — aktywny test życia (mrugnięcie i obrót głowy)](#krok-11--aktywny-test-życia-mrugnięcie-i-obrót-głowy)
+19. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
+20. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -142,6 +143,7 @@ rozpoznawanie twarzy/
 ├── 10_rejestr_obecnosci.py      # krok 8: podgląd, eksport i porządki rejestru obecności
 ├── 11_wyjasnij.py               # krok 9: wyjaśnianie decyzji (XAI) dla zapisanego zdjęcia
 ├── 12_antyspoofing.py           # krok 10: analiza zdjęcia i ocena zbioru próbek (żywa twarz?)
+├── 13_aktywny_test_zycia.py     # krok 11: mrugnięcie + obrót głowy (MediaPipe Face Landmarker)
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -153,9 +155,10 @@ rozpoznawanie twarzy/
 │   ├── face_detector.py         # detekcja twarzy (YuNet z modele/, zapas: kaskada Haara)
 │   ├── gesture.py               # wykrywanie gestu "ręka nad głową" (MediaPipe Pose)
 │   ├── imgio.py                 # zapis/odczyt zdjęć odporny na polskie znaki w ścieżce
+│   ├── active_liveness.py       # aktywny test życia: EAR, obrót głowy i maszyna stanów (MediaPipe)
 │   ├── liveness.py              # antyspoofing: cechy obrazu, ocena życia, próbki, raport i wykresy
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
-│   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose; poza Git)
+│   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose i Face; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
 │   ├── rejestr.py               # rejestr obecności w SQLite (bez zdjęć i emocji)
 │   ├── rozpoznawanie.py         # wspólna logika: wzorce, dopasowanie, emocje (04 + GUI)
@@ -195,6 +198,7 @@ rozpoznawanie twarzy/
 ├── materialy_dla_nauczyciela/   # scenariusze lekcji, karty pracy, quizy, rubryka oceny
 ├── tests/                       # testy automatyczne (pytest), bez kamery i GPU
 │   ├── conftest.py              # wspólna konfiguracja i ścieżka projektu
+│   ├── test_active_liveness.py  # EAR, obrót głowy i maszyna stanów na sztucznych landmarkach
 │   ├── test_api.py              # endpointy panelu na udawanym strumieniu
 │   ├── test_camera_stream.py    # status strumienia bez otwierania kamery
 │   ├── test_dane_osob.py        # nazwy osób, numeracja i usuwanie danych
@@ -234,10 +238,14 @@ Pliki modeli pobierz osobno i wgraj do `common/modele/`:
   `face_detection_yunet`](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet),
 - `emotion-ferplus-8.onnx` — [ONNX Model Zoo, `emotion_ferplus`](https://github.com/onnx/models/tree/main/validated/vision/body_analysis/emotion_ferplus),
 - `pose_landmarker_lite.task` — [MediaPipe Pose Landmarker
-  (lite)](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task).
+  (lite)](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task),
+- `face_landmarker.task` — [MediaPipe Face Landmarker
+  (float16)](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)
+  — potrzebny do aktywnego testu życia (krok 11).
 
 Gdy któregoś pliku brak, program nadal działa: detekcja spada na kaskadę
-Haara, a rozpoznawanie emocji (`--emocje`) i ekran `05` są pomijane.
+Haara, a rozpoznawanie emocji (`--emocje`), ekran `05` i aktywny test życia
+są pomijane (panel pokazuje wtedy czytelny komunikat o brakującym modelu).
 
 > **Uwaga o ścieżce projektu:** biblioteka OpenCV na Windows ma problem z
 > odczytem/zapisem plików, gdy pełna ścieżka do projektu zawiera znaki
@@ -395,7 +403,7 @@ lit. f); patrz uwagi o prywatności wyżej.
 
 ## Testy automatyczne i CI
 
-Projekt ma ponad 90 testów `pytest`, które nie potrzebują kamery, GPU ani
+Projekt ma ponad 110 testów `pytest`, które nie potrzebują kamery, GPU ani
 prawdziwych zdjęć uczniów. To pierwsza linia obrony przed sytuacją, w której
 poprawka jednego kroku po cichu psuje inny — np. zmiana progu w rejestrze
 albo formatu pliku wzorców.
@@ -410,6 +418,10 @@ albo formatu pliku wzorców.
 - **Antyspoofing** (`tests/test_liveness.py`) — zakresy cech, decyzja
   „żywa/podejrzana”, zapis próbek i raport z oceny zbioru na sztucznych
   obrazach.
+- **Aktywny test życia** (`tests/test_active_liveness.py`) — EAR i obrót
+  głowy na sztucznych landmarkach, pełna maszyna stanów (sukces, brak
+  mrugnięcia, brak obrotu, zniknięcie twarzy) i decyzja łączna z oceną
+  pasywną. Testy nie wymagają MediaPipe ani modelu.
 - **Rozpoznawanie i model** (`tests/test_rozpoznawanie.py`) — wczytywanie
   wzorców, walidacja wersji pliku, wybór najlepszego kandydata, korekta progu
   i przygotowanie obrazu do sieci.
@@ -1172,6 +1184,109 @@ która cecha najczęściej „ciągnie” decyzję w dół.
    inaczej?
 4. Spróbuj oszukać heurystykę: rozmyj zdjęcie wydruku, dodaj szum, zmień
    jasność. Które zabiegi pomagają, a które psują wynik?
+
+## Krok 11 — aktywny test życia (mrugnięcie i obrót głowy)
+
+Antyspoofing z kroku 10 patrzy na **jedną klatkę**. To szybkie, ale dobry
+wydruk albo ekran potrafią oszukać taką heurystykę, bo w pojedynczym obrazie
+wyglądają podobnie do prawdziwej twarzy.
+
+Aktywny test życia zadaje użytkownikowi **dwa zadania w czasie**:
+
+1. **Mrugnij** — mierzymy EAR (Eye Aspect Ratio), czyli stosunek wysokości
+   oka do jego szerokości. Przy mrugnięciu EAR wyraźnie spada i wraca.
+2. **Obróć głowę** — mierzymy przesunięcie czubka nosa względem policzków.
+   Gdy twarz jest obrócona, nos przesuwa się na bok.
+
+Do znalezienia 468 punktów twarzy używamy gotowego modelu **MediaPipe Face
+Landmarker**. Nie trenujemy go — ten krok uczy, jak połączyć gotowy model
+z własną logiką i zbudować prostą **maszynę stanów**.
+
+### Model do pobrania
+
+Plik `face_landmarker.task` nie jest trzymany w Git (folder `common/modele/`
+jest ignorowany). Pobierz go i zapisz dokładnie pod tą nazwą:
+
+```text
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+```
+
+Docelowa ścieżka: `common/modele/face_landmarker.task`. Potrzebna jest też
+biblioteka MediaPipe (`pip install mediapipe`). Gdy modelu brak, aplikacja
+nadal działa — panel i skrypt pokazują czytelny komunikat zamiast się
+wywalać.
+
+### Uruchomienie
+
+```powershell
+# sekwencja zdjęć (np. klatki wyciągnięte z nagrania)
+python 13_aktywny_test_zycia.py --folder sciezka/do/klatek
+
+# nagranie wideo
+python 13_aktywny_test_zycia.py --wideo mrugniecie.mp4
+
+# kamera na żywo (okno zamyka q lub ESC)
+python 13_aktywny_test_zycia.py --kamera 0
+
+# bez heurystyki pasywnej, tylko mrugnięcie i obrót
+python 13_aktywny_test_zycia.py --kamera 0 --bez-pasywnej
+```
+
+### Jak działa maszyna stanów?
+
+Test przechodzi przez kolejne etapy:
+
+```text
+szukam twarzy → kalibracja → mrugnij → obróć głowę → gotowe
+                                              ↘ nieudany
+```
+
+- **Kalibracja** zbiera kilkanaście klatek i liczy **indywidualny** EAR oraz
+  obrót bazowy. Nie każdy ma takie samo oko, więc próg zamknięcia jest
+  dopasowany do osoby (około 72% wartości otwartej), a nie ustalony sztywno.
+- **Mrugnięcie** wymaga sekwencji „oko zamknięte → oko otwarte”. Pojedyncza
+  klatka ze spadkiem EAR nie wystarcza, bo przypadkowy ruch głowy też może
+  ją obniżyć.
+- **Obrót** wymaga kilku kolejnych klatek z odchyleniem większym niż próg
+  (domyślnie 0,14 szerokości twarzy), więc krótki ruch nie wystarcza.
+- Gdy twarz zniknie na dłużej niż 2 sekundy albo minie limit czasu, test
+  kończy się jako **nieudany** z czytelnym powodem.
+
+### Decyzja łączna: dwa sygnały zamiast jednego
+
+Wynik aktywnego testu łączymy z heurystyką pasywną z kroku 10. Dopiero gdy
+**oba** testy mówią „tak”, panel pokazuje „żywa”. To ważna zasada
+bezpieczeństwa: pojedynczy sygnał łatwo oszukać, a kilka niezależnych
+sygnałów — znacznie trudniej.
+
+### Panel GUI
+
+W zakładce **Bezpieczeństwo → Test życia** wybierz kamerę i kliknij
+**Start**. Panel pokazuje:
+
+- aktualne polecenie (kalibracja, mrugnij, obróć głowę),
+- pasek postępu i pozostały czas,
+- EAR, obrót, progi oraz wynik heurystyki pasywnej,
+- decyzję łączną i powód ewentualnego odrzucenia,
+- przycisk **Zacznij od nowa** (`POST /api/test-zycia/reset`).
+
+> **Ważne ograniczenie.** To nadal test edukacyjny, a nie zabezpieczenie
+> konta czy drzwi. Film przygotowany pod konkretne zadania (nagrane
+> mrugnięcie i obrót) teoretycznie może oszukać test. Prawdziwe systemy
+> dodają **losowe wyzwania**, analizę głębi, kamery IR i modele uczone na
+> tysiącach ataków. Pamiętaj też o dostępności: osoby z niektórymi
+> schorzeniami oczu lub twarzy mogą nie wykonać zadania, więc system
+> bezpieczeństwa powinien mieć alternatywną ścieżkę.
+
+### Ćwiczenie
+
+1. Nagraj krótkie wideo z mrugnięciem i obrotem. Uruchom `--wideo` i sprawdź,
+   czy test je zalicza.
+2. Odtwórz to samo wideo na telefonie przed kamerą. Czy test daje się oszukać?
+   Co zmieniłoby się, gdyby zadania były losowane przy każdym podejściu?
+3. Zmień w kodzie `PROG_OBROTU` i sprawdź, jak wpływa to na trudność zadania.
+4. Porównaj wynik aktywny z pasywnym dla tego samego nagrania. Który test
+   częściej się myli i dlaczego?
 
 ## Jak przygotować dobre materiały treningowe
 

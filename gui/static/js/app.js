@@ -68,6 +68,18 @@
     btnZapiszZywa: document.getElementById('btnZapiszZywa'),
     btnZapiszAtak: document.getElementById('btnZapiszAtak'),
 
+    panelTestZycia: document.getElementById('panelTestZycia'),
+    badgeTestZycia: document.getElementById('badgeTestZycia'),
+    instrukcjaTestZycia: document.getElementById('instrukcjaTestZycia'),
+    pasekTestZycia: document.getElementById('pasekTestZycia'),
+    etapTestZycia: document.getElementById('etapTestZycia'),
+    cechyTestZycia: document.getElementById('cechyTestZycia'),
+    decyzjaTestZycia: document.getElementById('decyzjaTestZycia'),
+    alertTestZycia: document.getElementById('alertTestZycia'),
+    btnResetTestZycia: document.getElementById('btnResetTestZycia'),
+    progTestZycia: document.getElementById('progTestZycia'),
+    progTestZyciaWartosc: document.getElementById('progTestZyciaWartosc'),
+
     viewAntyspoofing: document.getElementById('viewAntyspoofing'),
     badgeOcenyZycia: document.getElementById('badgeOcenyZycia'),
     btnOcenZycie: document.getElementById('btnOcenZycie'),
@@ -231,6 +243,13 @@
       kamera: true,
       panel: el.panelAntyspoofing,
     },
+    'test-zycia': {
+      tytul: 'Aktywny test życia',
+      podtytul: 'Mrugnięcie i obrót głowy — czy przed kamerą jest człowiek?',
+      tryb: 'test_zycia',
+      kamera: true,
+      panel: el.panelTestZycia,
+    },
     trening: {
       tytul: 'Trening modelu',
       podtytul: 'Podział danych, embeddingi i kalibracja progów',
@@ -273,6 +292,7 @@
     rozpoznawanie: 'Rozpoznawanie',
     zbieranie: 'Zbieranie zdjęć',
     antyspoofing: 'Antyspoofing',
+    test_zycia: 'Aktywny test życia',
   };
 
   const OPIS_STANU = {
@@ -378,6 +398,7 @@
     ocenaZycia: false,
     probkiZycia: null,
     ostatniWynikZycia: '',
+    ostatniTestZycia: '',
   };
 
   // ------------------------------------------------------------- pomocnicze
@@ -501,6 +522,9 @@
     if (stan.widok === 'zywa-twarz') {
       return 'Kliknij „Start”, aby sprawdzić, czy twarz jest żywa.';
     }
+    if (stan.widok === 'test-zycia') {
+      return 'Kliknij „Start” i wykonaj dwa zadania: mrugnięcie oraz obrót głowy.';
+    }
     return 'Wybierz kamerę i kliknij „Start”.';
   }
 
@@ -597,6 +621,8 @@
       stan.ostatniWynikZycia = 'reset';
       await odswiezProbkiZycia();
       await odswiezRaportZycia();
+    } else if (nazwa === 'test-zycia') {
+      stan.ostatniTestZycia = 'reset';
     }
 
     zastosujStatus(stan.status || {});
@@ -707,6 +733,9 @@
     if (stan.widok === 'rozpoznawanie' && !(stan.model && stan.model.gotowy)) {
       moznaStartowac = false;
     }
+    if (stan.widok === 'test-zycia' && dane.test_zycia_dostepny === false) {
+      moznaStartowac = false;
+    }
     el.btnStart.disabled = !moznaStartowac;
     el.btnStop.disabled = stan.zajete || !dziala;
 
@@ -735,6 +764,16 @@
         el.progZyciaWartosc.textContent = formatuj(progZycia, 2);
       }
     }
+    if (
+      dane.prog_zycia != null &&
+      document.activeElement !== el.progTestZycia
+    ) {
+      const progTest = Number(dane.prog_zycia);
+      if (Math.abs(Number(el.progTestZycia.value) - progTest) > 0.0001) {
+        el.progTestZycia.value = String(progTest);
+        el.progTestZyciaWartosc.textContent = formatuj(progTest, 2);
+      }
+    }
 
     if (dziala && !el.video.hasAttribute('src')) {
       pokazPodglad();
@@ -756,6 +795,7 @@
 
     renderWynikiRozpoznawania(dane);
     renderZycie(dane);
+    renderTestZycia(dane);
   }
 
   // ------------------------------------------- rozpoznawanie: TOP-3
@@ -1082,6 +1122,123 @@
       .join('');
   }
 
+  function renderTestZycia(dane) {
+    const dostepny = Boolean(dane && dane.test_zycia_dostepny !== false);
+    const aktywne = Boolean(dane && dane.dziala && dane.tryb === 'test_zycia');
+    const test = aktywne && dane.test_zycia ? dane.test_zycia : null;
+    const bladTestu =
+      (test && test.blad) || (dane && dane.test_zycia_blad) || null;
+
+    const klucz = JSON.stringify({ dostepny, aktywne, test, bladTestu });
+    if (klucz === stan.ostatniTestZycia) {
+      return;
+    }
+    stan.ostatniTestZycia = klucz;
+
+    if (!dostepny) {
+      el.alertTestZycia.textContent =
+        'Brak modelu face_landmarker.task w common/modele. Pobierz go według instrukcji w README, aby uruchomić test.';
+      el.alertTestZycia.className = 'alert alert-warning small mt-2';
+    } else if (bladTestu) {
+      el.alertTestZycia.textContent = bladTestu;
+      el.alertTestZycia.className = 'alert alert-danger small mt-2';
+    } else {
+      el.alertTestZycia.classList.add('d-none');
+    }
+
+    if (!test) {
+      el.badgeTestZycia.textContent = 'Czekam';
+      el.badgeTestZycia.className = 'badge text-bg-secondary ms-auto';
+      el.instrukcjaTestZycia.textContent = aktywne
+        ? 'Ustaw twarz przodem do kamery.'
+        : 'Uruchom podgląd, aby rozpocząć test.';
+      el.pasekTestZycia.style.width = '0%';
+      el.pasekTestZycia.className = 'progress-bar bg-secondary';
+      el.etapTestZycia.textContent = 'Etap 0 z 3';
+      el.cechyTestZycia.innerHTML =
+        '<div class="col-6 text-muted">EAR: —</div>' +
+        '<div class="col-6 text-muted">Obrót: —</div>';
+      el.decyzjaTestZycia.textContent =
+        'Test aktywny wymaga mrugnięcia i obrotu głowy.';
+      el.btnResetTestZycia.disabled = !aktywne;
+      return;
+    }
+
+    const gotowe = test.stan === 'gotowe';
+    const nieudany = test.stan === 'nieudany';
+    el.badgeTestZycia.textContent = gotowe
+      ? 'Żywa'
+      : nieudany
+        ? 'Odrzucona'
+        : test.etykieta || 'Test';
+    el.badgeTestZycia.className = `badge ms-auto ${
+      gotowe ? 'text-bg-success' : nieudany ? 'text-bg-danger' : 'text-bg-warning'
+    }`;
+
+    el.instrukcjaTestZycia.textContent = test.instrukcja || '';
+    const procent = ogranicz(Number(test.postep) * 100, 0, 100);
+    el.pasekTestZycia.style.width = `${procent}%`;
+    el.pasekTestZycia.className = `progress-bar ${
+      gotowe ? 'bg-success' : nieudany ? 'bg-danger' : 'bg-primary'
+    }`;
+    el.etapTestZycia.textContent = `Etap ${test.etap} z 3 · ${test.etykieta}`;
+
+    const pasywna = test.pasywna || null;
+    const lacznie = test.lacznie || null;
+    const wartosc = (liczba, miejsca = 2) =>
+      liczba === null || liczba === undefined ? '—' : formatuj(liczba, miejsca);
+    const statusLaczny = lacznie
+      ? lacznie.zywa
+        ? 'żywa'
+        : String(lacznie.status || '').split('_').join(' ')
+      : '—';
+    const pola = [
+      ['EAR (oczy)', wartosc(test.ear)],
+      ['Obrót głowy', wartosc(test.yaw)],
+      ['Próg mrugnięcia', `${wartosc(test.ear_zamkniete)}–${wartosc(test.ear_otwarte)}`],
+      ['Próg obrotu', wartosc(test.prog_obrotu)],
+      ['Ocena pasywna', pasywna ? formatujProcent(pasywna.wynik) : '—'],
+      ['Decyzja łączna', statusLaczny],
+    ];
+    el.cechyTestZycia.innerHTML = pola
+      .map(
+        ([nazwa, wartoscPola]) =>
+          '<div class="col-6"><div class="text-muted">' +
+          `${escapeHtml(nazwa)}</div>` +
+          `<div class="text-mono fw-semibold">${escapeHtml(wartoscPola)}</div></div>`,
+      )
+      .join('');
+
+    const opis = [];
+    if (lacznie && lacznie.opis) {
+      opis.push(lacznie.opis);
+    }
+    if (pasywna) {
+      opis.push(
+        `Pasywna heurystyka: ${pasywna.decyzja} (${formatujProcent(pasywna.wynik)}).`,
+      );
+    }
+    if (test.czas_s != null) {
+      opis.push(`Czas testu: ${formatuj(test.czas_s, 1)} s.`);
+    }
+    el.decyzjaTestZycia.textContent = opis.join(' ');
+    el.btnResetTestZycia.disabled = !aktywne;
+  }
+
+  async function resetujTestZycia() {
+    try {
+      const dane = await wyslij('/api/test-zycia/reset', {});
+      stan.ostatniTestZycia = 'reset';
+      if (dane.status) {
+        stan.status = dane.status;
+        zastosujStatus(dane.status);
+      }
+      pokazInfo('Aktywny test życia zaczyna się od nowa.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
   async function zapiszProbowkeZycia(klasa) {
     try {
       const dane = await wyslij('/api/antyspoofing/zapisz', { klasa });
@@ -1105,6 +1262,20 @@
     try {
       const dane = await wyslij('/api/antyspoofing/prog', { prog });
       el.progZyciaWartosc.textContent = formatuj(dane.prog_zycia, 2);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function ustawProgTestZycia() {
+    const prog = Number.parseFloat(el.progTestZycia.value);
+    if (Number.isNaN(prog)) {
+      return;
+    }
+    el.progTestZyciaWartosc.textContent = formatuj(prog, 2);
+    try {
+      const dane = await wyslij('/api/antyspoofing/prog', { prog });
+      el.progTestZyciaWartosc.textContent = formatuj(dane.prog_zycia, 2);
     } catch (blad) {
       pokazBlad(blad.message);
     }
@@ -1416,6 +1587,9 @@
     } else if (widok.tryb === 'antyspoofing') {
       daneStartu.tryb = 'antyspoofing';
       daneStartu.prog_zycia = Number.parseFloat(el.progZycia.value);
+    } else if (widok.tryb === 'test_zycia') {
+      daneStartu.tryb = 'test_zycia';
+      daneStartu.prog_zycia = Number.parseFloat(el.progTestZycia.value);
     } else {
       daneStartu.tryb = 'detekcja';
     }
@@ -2720,6 +2894,7 @@
     el.progWartosc.textContent = formatuj(el.prog.value, 2);
     el.proporcjaWartosc.textContent = formatuj(el.proporcja.value, 2);
     el.korektaProguWartosc.textContent = formatuj(el.korektaProgu.value, 2);
+    el.progTestZyciaWartosc.textContent = formatuj(el.progTestZycia.value, 2);
   }
 
   function aktualizujWskazowkeZbierania() {
@@ -2759,6 +2934,15 @@
     });
     el.progZycia.addEventListener('change', ustawProgZycia);
     el.btnOcenZycie.addEventListener('click', ocenZbiorZycia);
+
+    el.progTestZycia.addEventListener('input', () => {
+      el.progTestZyciaWartosc.textContent = formatuj(
+        Number.parseFloat(el.progTestZycia.value),
+        2,
+      );
+    });
+    el.progTestZycia.addEventListener('change', ustawProgTestZycia);
+    el.btnResetTestZycia.addEventListener('click', resetujTestZycia);
 
     el.btnOdswiezKamery.addEventListener('click', odswiezKamery);
     el.btnOdswiezKameryModal.addEventListener('click', odswiezKamery);

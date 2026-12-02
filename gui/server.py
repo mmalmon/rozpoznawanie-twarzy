@@ -61,6 +61,8 @@ Endpointy:
   POST /api/antyspoofing/ocen       oceń cały zbiór (raport + wykresy)
   GET  /api/antyspoofing/raport     ostatni raport JSON
   GET  /api/antyspoofing/wykres/<n> wykres PNG z models/antyspoofing
+
+  POST /api/test-zycia/reset         zacznij aktywny test życia od nowa
 """
 
 from __future__ import annotations
@@ -889,6 +891,23 @@ def utworz_aplikacje(
         if sciezka is None:
             return jsonify({"ok": False, "komunikat": "Nie ma takiego wykresu."}), 404
         return send_file(sciezka, max_age=0)
+
+    # ------------------------------------------------- aktywny test życia
+    @aplikacja.post("/api/test-zycia/reset")
+    def test_zycia_reset():
+        try:
+            status = strumien.resetuj_test_zycia()
+        except Exception as blad:  # noqa: BLE001 - komunikat trafia do panelu
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": f"Nie udało się zresetować testu: {blad}",
+                    }
+                ),
+                500,
+            )
+        return jsonify({"ok": True, "status": status})
 
     # ----------------------------------------------------------------- xai
     @aplikacja.post("/api/xai/wyjasnij")

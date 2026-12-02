@@ -455,3 +455,11 @@ body.sidebar-zwiniety .app-main {
 .zycie-wynik.podejrzana {
   color: #dc3545;
 }
+
+/* -------------------------------------------------- aktywny test życia */
+.test-zycia-instrukcja {
+  min-height: 2.6rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+}

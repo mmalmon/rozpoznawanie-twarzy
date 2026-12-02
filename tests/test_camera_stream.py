@@ -13,6 +13,8 @@ from gui.camera_stream import (
     STAN_ZATRZYMANY,
     TRYB_ANTYSPOOFING,
     TRYB_DETEKCJA,
+    TRYB_TEST_ZYCIE,
+    TRYBY,
     StrumienKamery,
 )
 
@@ -62,3 +64,39 @@ def test_zapis_proby_wymaga_trybu_antyspoofingu(strumien):
 def test_wyjasnianie_wymaga_trybu_rozpoznawania(strumien):
     with pytest.raises(RuntimeError, match="tylko w trybie Rozpoznawanie"):
         strumien.wyjasnij(0)
+
+
+def test_aktywny_test_zycia_jest_dostepnym_trybem():
+    assert TRYB_TEST_ZYCIE in TRYBY
+
+
+def test_status_zawiera_stan_aktywnego_testu(strumien):
+    status = strumien.status()
+
+    assert "test_zycia" in status
+    assert status["test_zycia"] is None
+    assert "test_zycia_dostepny" in status
+    assert status["test_zycia_blad"] is None
+
+
+def test_aktywny_test_wymaga_modelu(strumien, monkeypatch):
+    import gui.camera_stream as mod
+
+    monkeypatch.setattr(
+        mod.DetektorLandmarkow,
+        "dostepny",
+        staticmethod(lambda sciezka=None: False),
+    )
+
+    with pytest.raises(RuntimeError, match="Brak modelu Face Landmarker"):
+        strumien.start(0, 0.6, 0.5, tryb=TRYB_TEST_ZYCIE)
+
+
+def test_reset_aktywnego_testu_czysci_wynik(strumien):
+    strumien._aktywne_zycie = {"stan": "gotowe"}
+    strumien._blad_aktywnego = "test"
+
+    status = strumien.resetuj_test_zycia()
+
+    assert status["test_zycia"] is None
+    assert status["test_zycia_blad"] is None
