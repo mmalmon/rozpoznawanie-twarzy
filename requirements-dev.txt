@@ -1,0 +1,10 @@
+# Zaleznosci potrzebne TYLKO do uruchamiania testow automatycznych.
+#
+# Uzyj ich w swoim srodowisku po instalacji requirements.txt:
+#   pip install -r requirements-dev.txt
+#   python -m pytest
+#
+# GitHub Actions instaluje osobno lekkie wersje bibliotek (m.in. PyTorch CPU
+# i opencv-python-headless), zeby testy nie pobieraly paczek CUDA ani GUI.
+pytest>=8.0
+pytest-cov>=5.0

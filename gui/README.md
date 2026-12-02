@@ -398,6 +398,23 @@ zawiera dane osobowe — traktuj go jak każdy inny dokument z listą uczniów.
 
 Ten sam rejestr obsługuje konsola: `python 10_rejestr_obecnosci.py --help`.
 
+## Testy panelu
+
+Endpointy panelu mają testy w `tests/test_api.py`. Nie otwierają kamery ani
+nie wczytują modelu: podstawiają `FakeStrumien` i `FakeSilnik`, a rejestr
+działa na tymczasowej bazie SQLite. Sprawdzane są m.in. walidacja parametrów
+(`/api/start`, `/api/model/korekta`, `/api/antyspoofing/prog`), potwierdzenia
+przy usuwaniu danych oraz eksport CSV.
+
+```powershell
+pip install -r requirements-dev.txt
+python -m pytest tests/test_api.py -v
+```
+
+Cały zestaw (ponad 90 testów) uruchamia się przez `python -m pytest`.
+Szczegóły i opis CI znajdziesz w głównym
+[`README.md`](../README.md#testy-automatyczne-i-ci).
+
 ## Pliki Bootstrapa
 
 `gui/static/vendor/` zawiera `bootstrap.min.css` i `bootstrap.bundle.min.js`

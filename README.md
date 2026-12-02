@@ -1,5 +1,7 @@
 # Rozpoznawanie twarzy — projekt edukacyjny (uczenie maszynowe)
 
+[![Testy](https://github.com/mmalmon/rozpoznawanie-twarzy/actions/workflows/testy.yml/badge.svg)](https://github.com/mmalmon/rozpoznawanie-twarzy/actions/workflows/testy.yml)
+
 Pokazowy, w pełni działający system rozpoznawania twarzy przygotowany na
 zajęcia w technikum. W odróżnieniu od gotowych bibliotek typu
 `face_recognition` (które tylko *wywołują* gotowy model), tutaj uczniowie
@@ -28,6 +30,7 @@ w czasie rzeczywistym.
 16. [Krok 9 — wyjaśnianie decyzji (XAI)](#krok-9--wyjaśnianie-decyzji-xai)
 17. [Krok 10 — antyspoofing: czy twarz jest żywa?](#krok-10--antyspoofing-czy-twarz-jest-żywa)
 18. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
+19. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -190,6 +193,22 @@ rozpoznawanie twarzy/
 │   ├── xai/                     # raport_xai.json i wizualizacje mapy okluzji (po 11)
 │   └── antyspoofing/            # raport_antyspoofing.json i wykresy (po 12)
 ├── materialy_dla_nauczyciela/   # scenariusze lekcji, karty pracy, quizy, rubryka oceny
+├── tests/                       # testy automatyczne (pytest), bez kamery i GPU
+│   ├── conftest.py              # wspólna konfiguracja i ścieżka projektu
+│   ├── test_api.py              # endpointy panelu na udawanym strumieniu
+│   ├── test_camera_stream.py    # status strumienia bez otwierania kamery
+│   ├── test_dane_osob.py        # nazwy osób, numeracja i usuwanie danych
+│   ├── test_dokumentacja.py     # kontrola linków względnych w plikach .md
+│   ├── test_imgio.py            # zapis/odczyt zdjęć z polskimi znakami
+│   ├── test_liveness.py         # antyspoofing na sztucznych obrazach
+│   ├── test_metryki.py          # FAR/FRR/EER/AUC i przedziały ufności
+│   ├── test_obraz_i_detekcja.py # wycinanie twarzy i skala podglądu
+│   ├── test_rejestr.py          # rejestr obecności w tymczasowej bazie SQLite
+│   ├── test_rozpoznawanie.py    # wzorce, progi i przygotowanie obrazu
+│   └── test_xai.py              # podobieństwo prototypów i mapa okluzji
+├── .github/workflows/testy.yml  # CI: testy przy każdym push i pull request
+├── pytest.ini                   # konfiguracja pytest
+├── requirements-dev.txt         # zależności tylko do testów
 ├── requirements.txt
 └── README.md
 ```
@@ -373,6 +392,77 @@ python gui/tkinter_app.py
 Emocje są w panelu **domyślnie wyłączone** — włączasz je przełącznikiem w
 zakładce Rozpoznawanie. W szkole ich nie używaj (AI Act, art. 5 ust. 1
 lit. f); patrz uwagi o prywatności wyżej.
+
+## Testy automatyczne i CI
+
+Projekt ma ponad 90 testów `pytest`, które nie potrzebują kamery, GPU ani
+prawdziwych zdjęć uczniów. To pierwsza linia obrony przed sytuacją, w której
+poprawka jednego kroku po cichu psuje inny — np. zmiana progu w rejestrze
+albo formatu pliku wzorców.
+
+### Co jest sprawdzane
+
+- **Metryki** (`tests/test_metryki.py`) — FAR, FRR, EER, AUC, accuracy,
+  przedziały ufności Wilsona i bootstrapu oraz decyzje progowe.
+- **Rejestr obecności** (`tests/test_rejestr.py`) — zapis, odstęp 5 minut,
+  ręczne dopisywanie, retencja, usuwanie dnia, eksport CSV i trwałość
+  ustawienia „zapis włączony”. Każdy test dostaje tymczasową bazę SQLite.
+- **Antyspoofing** (`tests/test_liveness.py`) — zakresy cech, decyzja
+  „żywa/podejrzana”, zapis próbek i raport z oceny zbioru na sztucznych
+  obrazach.
+- **Rozpoznawanie i model** (`tests/test_rozpoznawanie.py`) — wczytywanie
+  wzorców, walidacja wersji pliku, wybór najlepszego kandydata, korekta progu
+  i przygotowanie obrazu do sieci.
+- **XAI** (`tests/test_xai.py`) — podobieństwo do prototypów, sortowanie
+  najbliższych wzorców i mapa okluzji na małym sztucznym obrazie.
+- **API panelu** (`tests/test_api.py`) — walidacja parametrów i przepływ
+  rejestru na udawanym strumieniu kamery (bez otwierania sprzętu).
+- **Dokumentacja** (`tests/test_dokumentacja.py`) — każdy link względny w
+  plikach `.md` musi prowadzić do istniejącego pliku lub folderu.
+
+### Jak uruchomić testy
+
+```powershell
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Przydatne warianty:
+
+```powershell
+# tylko jeden plik, z nazwami testów
+python -m pytest tests/test_metryki.py -v
+
+# pokrycie kodu (co testy naprawdę uruchamiają)
+python -m pytest --cov=common --cov=gui --cov-report=term-missing
+
+# zatrzymaj się na pierwszym błędzie
+python -m pytest -x
+```
+
+Testy nie zapisują nic w `data/` ani `models/`: używają katalogów
+tymczasowych (`tmp_path`), a strumień kamery i silnik modelu są podstawiane
+przez proste obiekty testowe. Dzięki temu cały zestaw trwa kilka sekund i nie
+wymaga GPU.
+
+### CI na GitHubie
+
+Plik [`.github/workflows/testy.yml`](.github/workflows/testy.yml) uruchamia
+`pytest` po każdym pushu do `main` i przy każdym pull requeście. CI używa
+Ubuntu, Pythona 3.12, lekkiego PyTorcha CPU oraz `opencv-python-headless` —
+czyli środowiska bez karty graficznej i bez kamery. Zielony znaczek przy
+commicie oznacza, że testy przeszły.
+
+### Jak dodać własny test
+
+1. Utwórz plik `tests/test_nazwa.py`.
+2. Nazwij funkcję `test_...` i użyj zwykłych `assert`.
+3. Dane tymczasowe twórz w `tmp_path`, a nie w `data/`.
+4. Uruchom `python -m pytest tests/test_nazwa.py -v`.
+
+Dobre pytanie na start: „co może się zepsuć, gdy zmienię tę funkcję?”. Test
+powinien odpowiedzieć na to pytanie konkretnym przykładem, a nie kopiować
+implementacji.
 
 ## Tutorial krok po kroku
 

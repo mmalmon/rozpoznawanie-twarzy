@@ -27,6 +27,12 @@ env/
 .vscode/
 .idea/
 
+# Testy i pokrycie kodu
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
 # System
 .DS_Store
 Thumbs.db

@@ -1,0 +1,275 @@
+"""Testy API panelu (gui/server.py) bez kamery i bez modeli.
+
+Podstawiamy "udawany" strumień kamery i silnik rozpoznawania. Dzięki temu
+sprawdzamy walidację parametrów i przepływ rejestru obecności w kilka
+sekund, bez otwierania sprzętu ani GPU.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+import gui.server as serwer
+from common.rejestr import RejestrObecnosci
+from gui.camera_stream import TRYB_ZBIERANIE
+from gui.server import utworz_aplikacje
+
+
+class FakeStrumien:
+    """Minimalny interfejs StrumienKamery używany przez endpointy."""
+
+    def __init__(self) -> None:
+        self.rejestr = None
+        self.prog_zycia = 0.6
+        self.uruchomienia: list[dict] = []
+        self.zapisane_proby: list[str] = []
+
+    def ustaw_rejestr(self, rejestr):
+        self.rejestr = rejestr
+
+    def status(self) -> dict:
+        return {
+            "dziala": False,
+            "tryb": "detekcja",
+            "prog_zycia": self.prog_zycia,
+            "twarze": 0,
+        }
+
+    def kamery(self) -> dict:
+        return {"gotowe": True, "kamery": []}
+
+    def odswiez_kamery_w_tle(self) -> None:
+        pass
+
+    def start(self, indeks, prog, proporcja, **opcje) -> None:
+        self.uruchomienia.append(
+            {
+                "indeks": indeks,
+                "prog": prog,
+                "proporcja": proporcja,
+                **opcje,
+            }
+        )
+
+    def stop(self) -> None:
+        pass
+
+    def ustaw_emocje(self, wlaczone: bool) -> None:
+        pass
+
+    def ustaw_prog_zycia(self, prog: float) -> float:
+        if not 0.0 <= prog <= 1.0:
+            raise ValueError("Próg życia musi być liczbą od 0 do 1.")
+        self.prog_zycia = float(prog)
+        return self.prog_zycia
+
+    def zapisz_probowke(self, klasa: str) -> dict:
+        self.zapisane_proby.append(klasa)
+        return {"klasa": klasa, "plik": "data/liveness/zywe/zywa_0000.jpg", "numer": 0}
+
+    def wyjasnij(self, indeks: int, top: int = 5, siatka: int = 6) -> dict:
+        return {"ok": True, "indeks": indeks}
+
+
+class FakeSilnik:
+    """Minimalny interfejs SilnikRozpoznawania używany przez endpointy."""
+
+    def __init__(self) -> None:
+        self.korekta = 0.0
+
+    def status(self) -> dict:
+        return {
+            "gotowy": False,
+            "osoby": [],
+            "emocje_wlaczone": False,
+            "korekta_progu": self.korekta,
+        }
+
+    def przygotuj_w_tle(self) -> bool:
+        return False
+
+    def ustaw_emocje(self, wlaczone: bool) -> None:
+        pass
+
+    def ustaw_korekte_progu(self, korekta: float) -> None:
+        self.korekta = korekta
+
+    def przeladuj_wzorce(self) -> int:
+        return 0
+
+
+@pytest.fixture
+def klient(tmp_path):
+    rejestr = RejestrObecnosci(sciezka=tmp_path / "rejestr.db")
+    aplikacja = utworz_aplikacje(FakeStrumien(), FakeSilnik(), rejestr)
+    aplikacja.config.update(TESTING=True)
+    return aplikacja.test_client()
+
+
+def test_index_i_podstawowe_endpointy(klient):
+    strona = klient.get("/")
+    assert strona.status_code == 200
+    assert strona.mimetype == "text/html"
+
+    status = klient.get("/api/status")
+    assert status.status_code == 200
+    assert status.get_json()["tryb"] == "detekcja"
+
+    kamery = klient.get("/api/kamery")
+    assert kamery.status_code == 200
+    assert kamery.get_json()["gotowe"] is True
+
+    model = klient.get("/api/model")
+    assert model.status_code == 200
+    assert model.get_json()["gotowy"] is False
+
+
+def test_start_waliduje_parametry_i_tryb(klient):
+    zle_liczby = klient.post("/api/start", json={"kamera": "pierwsza"})
+    assert zle_liczby.status_code == 400
+
+    zly_tryb = klient.post("/api/start", json={"tryb": "nie-ma-takiego"})
+    assert zly_tryb.status_code == 400
+
+    dobry = klient.post(
+        "/api/start",
+        json={"kamera": 1, "tryb": "detekcja", "prog": 0.7, "prog_zycia": 0.55},
+    )
+    assert dobry.status_code == 200
+    assert dobry.get_json()["ok"] is True
+
+    stop = klient.post("/api/stop")
+    assert stop.status_code == 200
+    assert stop.get_json()["ok"] is True
+
+
+def test_zbieranie_waliduje_nazwe_osoby(klient):
+    zla = klient.post("/api/zbieranie/start", json={"osoba": "Ala Nowak"})
+    assert zla.status_code == 400
+
+    dobra = klient.post("/api/zbieranie/start", json={"osoba": "Ala"})
+    assert dobra.status_code == 200
+    assert dobra.get_json()["ok"] is True
+
+
+def test_model_emocje_i_korekta_progu(klient):
+    assert klient.post("/api/model/przygotuj").status_code == 200
+    assert klient.post("/api/model/emocje", json={"wlaczone": True}).status_code == 200
+
+    zla = klient.post("/api/model/korekta", json={"korekta": "duzo"})
+    assert zla.status_code == 400
+
+    poza_zakresem = klient.post("/api/model/korekta", json={"korekta": 0.9})
+    assert poza_zakresem.status_code == 400
+
+    dobra = klient.post("/api/model/korekta", json={"korekta": -0.2})
+    assert dobra.status_code == 200
+    assert dobra.get_json()["ok"] is True
+
+
+def test_rejestr_pelny_przeplyw(klient):
+    dzis = date.today().isoformat()
+
+    status = klient.get("/api/rejestr/status")
+    assert status.status_code == 200
+    assert status.get_json()["liczba_wpisow"] == 0
+
+    dopisanie = klient.post("/api/rejestr/dopisz", json={"osoba": "Ala"})
+    assert dopisanie.status_code == 200
+    assert dopisanie.get_json()["wpis"]["osoba"] == "Ala"
+
+    zla_nazwa = klient.post("/api/rejestr/dopisz", json={"osoba": "Ala Nowak"})
+    assert zla_nazwa.status_code == 400
+
+    dzien = klient.get("/api/rejestr/dzien", query_string={"data": dzis})
+    assert dzien.status_code == 200
+    assert dzien.get_json()["obecni"][0]["osoba"] == "Ala"
+
+    zly_limit = klient.get("/api/rejestr/ostatnie", query_string={"limit": "abc"})
+    assert zly_limit.status_code == 400
+
+    ostatnie = klient.get("/api/rejestr/ostatnie", query_string={"limit": 5})
+    assert ostatnie.status_code == 200
+    assert len(ostatnie.get_json()["wpisy"]) == 1
+
+    eksport = klient.get("/api/rejestr/eksport", query_string={"data": dzis})
+    assert eksport.status_code == 200
+    assert eksport.mimetype == "text/csv"
+    assert eksport.data.startswith(b"\xef\xbb\xbf")
+
+    brak_potwierdzenia = klient.post(
+        "/api/rejestr/usun-dzien", json={"data": dzis, "potwierdzenie": "nie"}
+    )
+    assert brak_potwierdzenia.status_code == 400
+
+    usuniecie = klient.post(
+        "/api/rejestr/usun-dzien", json={"data": dzis, "potwierdzenie": dzis}
+    )
+    assert usuniecie.status_code == 200
+    assert usuniecie.get_json()["usunieto"] == 1
+
+    zle_potwierdzenie = klient.post(
+        "/api/rejestr/wyczysc", json={"potwierdzenie": "TAK"}
+    )
+    assert zle_potwierdzenie.status_code == 400
+
+    wyczyszczenie = klient.post(
+        "/api/rejestr/wyczysc", json={"potwierdzenie": "WYCZYSC"}
+    )
+    assert wyczyszczenie.status_code == 200
+
+
+def test_antyspoofing_prog_i_zapis_proby(klient):
+    zly_prog = klient.post("/api/antyspoofing/prog", json={"prog": "duzo"})
+    assert zly_prog.status_code == 400
+
+    poza_zakresem = klient.post("/api/antyspoofing/prog", json={"prog": 1.5})
+    assert poza_zakresem.status_code == 400
+
+    dobry_prog = klient.post("/api/antyspoofing/prog", json={"prog": 0.7})
+    assert dobry_prog.status_code == 200
+    assert dobry_prog.get_json()["prog_zycia"] == 0.7
+
+    zla_klasa = klient.post("/api/antyspoofing/zapisz", json={"klasa": "cos"})
+    assert zla_klasa.status_code == 400
+
+    zapis = klient.post("/api/antyspoofing/zapisz", json={"klasa": "zywe"})
+    assert zapis.status_code == 200
+    assert zapis.get_json()["probka"]["klasa"] == "zywe"
+
+
+def test_antyspoofing_zbior_raport_i_ocena(klient, monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        serwer,
+        "policz_zbior_zycia",
+        lambda: {"zywe": 4, "atak": 3, "razem": 7, "gotowe": True},
+    )
+    zbior = klient.get("/api/antyspoofing/zbior")
+    assert zbior.status_code == 200
+    assert zbior.get_json()["razem"] == 7
+    assert zbior.get_json()["prog_zycia"] == 0.6
+
+    monkeypatch.setattr(serwer, "PLIK_RAPORTU_ZYCIE", tmp_path / "brak.json")
+    raport = klient.get("/api/antyspoofing/raport")
+    assert raport.status_code == 200
+    assert raport.get_json()["dostepny"] is False
+
+    monkeypatch.setattr(
+        serwer,
+        "ocen_zbior_zycia",
+        lambda prog, zapisz, n_bootstrap: {"prog": prog, "accuracy": 1.0},
+    )
+    zly_prog = klient.post("/api/antyspoofing/ocen", json={"prog": "zly"})
+    assert zly_prog.status_code == 400
+
+    ocena = klient.post("/api/antyspoofing/ocen", json={"prog": 0.65})
+    assert ocena.status_code == 200
+    assert ocena.get_json()["raport"]["prog"] == 0.65
+
+
+def test_wyjasnianie_wymaga_trybu_rozpoznawania(klient):
+    # FakeStrumien.wyjasnij zawsze odpowiada, ale endpoint sprawdza parametry.
+    zle = klient.post("/api/xai/wyjasnij", json={"indeks": "pierwszy"})
+    assert zle.status_code == 400

@@ -56,3 +56,19 @@ Ocena: [`ocenianie/rubryka_oceny.md`](ocenianie/rubryka_oceny.md).
 - **Próg to decyzja człowieka.** Zmiana progu zmienia kompromis FAR/FRR.
 - **Wyjaśnienie nie jest dowodem.** XAI pokazuje korelacje, nie przyczyny.
 - **Bezpieczeństwo to proces.** Antyspoofing to jeden z wielu elementów.
+
+## Testy jako element projektu
+
+Etapy 0–10 pokazują działanie systemu. Warto pokazać uczniom także zaplecze
+inżynierskie: testy automatyczne w `tests/` i CI w
+`.github/workflows/testy.yml`. To dobry moment, by porozmawiać o tym, że
+„działa u mnie” to za mało — kod powinien działać również po zmianie i na
+innym komputerze. Uruchomienie:
+
+```powershell
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Opis testów i CI znajduje się w głównym
+[`README.md`](../README.md#testy-automatyczne-i-ci).
