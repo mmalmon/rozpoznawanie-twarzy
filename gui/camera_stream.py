@@ -56,6 +56,12 @@ from common.liveness import (
 )
 from common.rejestr import ZRODLO_KAMERA, RejestrObecnosci
 from common.rozpoznawanie import NAZWA_NIEZNANEJ
+from common.uczony_antyspoofing import (
+    BrakModeluUczonego,
+    ocen_zycie_uczony,
+    status_modelu as status_modelu_uczonego,
+    wczytaj_model,
+)
 from gui.rozpoznawanie import SilnikRozpoznawania
 
 SZEROKOSC_KAMERY = 1280
@@ -80,6 +86,12 @@ TRYBY = (
     TRYB_ANTYSPOOFING,
     TRYB_TEST_ZYCIE,
 )
+
+# Dwie metody oceny życia: ręczna heurystyka z kroku 10 i model uczony
+# w kroku 12. Panel pozwala przełączać je bez restartu kamery.
+METODA_HEURYSTYKA = "heurystyka"
+METODA_UCZONY = "uczony"
+METODY_ZYCIE = (METODA_HEURYSTYKA, METODA_UCZONY)
 
 GRANICA_FPS = 1.0
 
@@ -158,6 +170,9 @@ class StrumienKamery:
         self._zycie: dict | None = None
         self._czas_zycia = 0.0
         self._wycinek_zycia = None
+        # Metoda oceny życia: heurystyka (krok 10) albo model uczony (krok 12).
+        self._metoda_zycia = METODA_HEURYSTYKA
+        self._model_uczony: dict | None = None
         # Aktywny test życia: model landmarków, maszyna stanów i ostatni
         # wynik (wraz z oceną pasywną i decyzją łączną).
         self._detektor_landmarkow: DetektorLandmarkow | None = None
@@ -236,6 +251,7 @@ class StrumienKamery:
         cel: int = 0,
         test_trudny: bool = False,
         prog_zycia: float = DOMYSLNY_PROG_ZYCIE,
+        metoda_zycia: str = METODA_HEURYSTYKA,
     ) -> None:
         """Otwiera kamerę i zaczyna przesyłać klatki.
 
@@ -250,6 +266,8 @@ class StrumienKamery:
             raise ValueError("Minimalna proporcja musi być w przedziale 0,1-1,0.")
         if not 0.0 <= prog_zycia <= 1.0:
             raise ValueError("Próg życia musi być liczbą od 0 do 1.")
+        if metoda_zycia not in METODY_ZYCIE:
+            raise ValueError(f"Nieznana metoda oceny życia: {metoda_zycia}.")
         if tryb not in TRYBY:
             raise ValueError(f"Nieznany tryb pracy: {tryb}.")
 
@@ -278,6 +296,19 @@ class StrumienKamery:
 
         # Restart: zatrzymujemy poprzedni podgląd, jeśli jeszcze działa.
         self.stop()
+
+        # Model uczony ładujemy PRZED otwarciem kamery. Gdy pliku brak,
+        # użytkownik dostaje czytelny komunikat, a urządzenie zostaje wolne.
+        model_uczony = None
+        if metoda_zycia == METODA_UCZONY:
+            try:
+                model_uczony = wczytaj_model()
+            except BrakModeluUczonego as blad:
+                raise RuntimeError(str(blad)) from blad
+            except (OSError, ValueError) as blad:
+                raise RuntimeError(
+                    f"Nie można wczytać modelu uczonego: {blad}"
+                ) from blad
 
         try:
             kamera = otworz_kamere(
@@ -312,6 +343,11 @@ class StrumienKamery:
             self._osoba = osoba.strip()
             self._cel = int(cel)
             self._prog_zycia = float(prog_zycia)
+            self._metoda_zycia = metoda_zycia
+            self._model_uczony = model_uczony
+            self._zycie = None
+            self._czas_zycia = 0.0
+            self._wycinek_zycia = None
             self._zapisane = 0
             self._ostatni_zapis = 0.0
             self._folder_zapisu = FOLDER_RAW_TEST if test_trudny else FOLDER_RAW
@@ -603,6 +639,8 @@ class StrumienKamery:
             detektor = self._detektor
             proporcja = self._proporcja
             prog = self._prog_zycia
+            metoda = self._metoda_zycia
+            model = self._model_uczony
             poprzednie = self._zycie
             czas_poprzedniego = self._czas_zycia
 
@@ -625,7 +663,16 @@ class StrumienKamery:
             return
 
         try:
-            ocena = ocen_zycie(wycinek, prog)
+            if metoda == METODA_UCZONY and model is not None:
+                ocena = ocen_zycie_uczony(wycinek, prog, model)
+                ocena["podejrzenia"] = {}
+                ocena["powody"] = [
+                    "Model uczony łączy 14 cech obrazu (ostrość, widmo, "
+                    "kolor, kontrast). Wynik to prawdopodobieństwo klasy „żywa”."
+                ]
+            else:
+                ocena = ocen_zycie(wycinek, prog)
+                ocena["metoda"] = METODA_HEURYSTYKA
         except ValueError:
             # Zbyt mała twarz - pomijamy tę klatkę, podgląd działa dalej.
             return
@@ -642,7 +689,8 @@ class StrumienKamery:
         ocena["wynik"] = round(wynik, 4)
         ocena["zywa"] = wynik >= prog
         ocena["decyzja"] = "zywa" if ocena["zywa"] else "podejrzana"
-        ocena["powody"] = powody_decyzji(ocena["podejrzenia"], ocena["zywa"])
+        if ocena.get("metoda") != METODA_UCZONY:
+            ocena["powody"] = powody_decyzji(ocena["podejrzenia"], ocena["zywa"])
         ocena["x"] = int(twarz.x)
         ocena["y"] = int(twarz.y)
         ocena["szerokosc"] = int(twarz.w)
@@ -844,6 +892,31 @@ class StrumienKamery:
             self._czas_zycia = 0.0
         return float(prog)
 
+    def ustaw_metode_zycia(self, metoda: str) -> str:
+        """Przełącza metodę oceny życia bez restartu kamery.
+
+        ``heurystyka`` korzysta z reguł z kroku 10, a ``uczony`` z modelu
+        zapisanego przez skrypt 14. Gdy modelu brak, rzucamy czytelny błąd.
+        """
+        if metoda not in METODY_ZYCIE:
+            raise ValueError(f"Nieznana metoda oceny życia: {metoda}.")
+        model = None
+        if metoda == METODA_UCZONY:
+            try:
+                model = wczytaj_model()
+            except BrakModeluUczonego as blad:
+                raise RuntimeError(str(blad)) from blad
+            except (OSError, ValueError) as blad:
+                raise RuntimeError(
+                    f"Nie można wczytać modelu uczonego: {blad}"
+                ) from blad
+        with self._zamek:
+            self._metoda_zycia = metoda
+            self._model_uczony = model
+            self._zycie = None
+            self._czas_zycia = 0.0
+        return metoda
+
     def resetuj_test_zycia(self) -> dict:
         """Zeruje aktywny test bez restartu kamery.
 
@@ -961,6 +1034,8 @@ class StrumienKamery:
             return self._klatka
 
     def status(self) -> dict:
+        # Status modelu czytamy poza zamkiem - to operacja na pliku.
+        model_status = status_modelu_uczonego()
         with self._zamek:
             teraz = time.monotonic()
             if self._stan in (STAN_ZATRZYMANY, STAN_BLAD):
@@ -994,6 +1069,9 @@ class StrumienKamery:
                 "wyniki_aktualne": bool(self._wyniki)
                 and (teraz - self._czas_wynikow <= WAZNOSC_WYNIKOW),
                 "prog_zycia": self._prog_zycia,
+                "metoda_zycia": self._metoda_zycia,
+                "metody_zycia": list(METODY_ZYCIE),
+                "model_uczony": model_status,
                 "zycie": self._zycie,
                 "zycie_aktualne": self._zycie is not None
                 and (teraz - self._czas_zycia <= WAZNOSC_WYNIKOW),

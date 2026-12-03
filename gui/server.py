@@ -118,6 +118,10 @@ from gui.test_trudny import (
     MenedzerTestuTrudnego,
 )
 from gui.trening import MenedzerTreningu
+from gui.uczony_antyspoofing import (
+    MenedzerUczonegoAntyspoofingu,
+    status_modelu_uczonego,
+)
 
 ROZSZERZENIA_ZDJEC = {".jpg", ".jpeg", ".png"}
 ROZSZERZENIA_GRAFIK = {".png", ".jpg", ".jpeg", ".webp"}
@@ -255,6 +259,9 @@ def utworz_aplikacje(
     menedzer_testu_trudnego = MenedzerTestuTrudnego()
     aplikacja.menedzer_testu_trudnego = menedzer_testu_trudnego  # type: ignore[attr-defined]
 
+    menedzer_uczonego = MenedzerUczonegoAntyspoofingu()
+    aplikacja.menedzer_uczonego = menedzer_uczonego  # type: ignore[attr-defined]
+
     @aplikacja.after_request
     def _naglowki(odpowiedz):
         odpowiedz.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -335,6 +342,7 @@ def utworz_aplikacje(
             )
         osoba = str(dane.get("osoba", "")).strip()
         emocje = bool(dane.get("emocje", False))
+        metoda_zycia = str(dane.get("metoda_zycia", "heurystyka")).strip()
 
         try:
             strumien.start(
@@ -346,6 +354,7 @@ def utworz_aplikacje(
                 osoba=osoba,
                 cel=cel,
                 prog_zycia=prog_zycia,
+                metoda_zycia=metoda_zycia,
             )
         except ValueError as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 400
@@ -832,6 +841,43 @@ def utworz_aplikacje(
         except ValueError as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 400
         return jsonify({"ok": True, "prog_zycia": prog})
+
+    @aplikacja.post("/api/zycie/metoda")
+    def zycie_metoda():
+        dane = request.get_json(silent=True) or {}
+        metoda = str(dane.get("metoda", "")).strip()
+        try:
+            metoda = strumien.ustaw_metode_zycia(metoda)
+        except ValueError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        except RuntimeError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 409
+        return jsonify({"ok": True, "metoda_zycia": metoda})
+
+    @aplikacja.get("/api/antyspoofing/model")
+    def antyspoofing_model():
+        dane = status_modelu_uczonego()
+        dane["ok"] = True
+        return jsonify(dane)
+
+    @aplikacja.get("/api/antyspoofing/trening/status")
+    def antyspoofing_trening_status():
+        return jsonify(menedzer_uczonego.status())
+
+    @aplikacja.post("/api/antyspoofing/trening/start")
+    def antyspoofing_trening_start():
+        dane = request.get_json(silent=True) or {}
+        demo = bool(dane.get("demo"))
+        try:
+            menedzer_uczonego.start(demo=demo)
+        except RuntimeError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 409
+        return jsonify({"ok": True, "status": menedzer_uczonego.status()})
+
+    @aplikacja.post("/api/antyspoofing/trening/stop")
+    def antyspoofing_trening_stop():
+        przerwano = menedzer_uczonego.zatrzymaj()
+        return jsonify({"ok": True, "przerwano": przerwano})
 
     @aplikacja.post("/api/antyspoofing/ocen")
     def antyspoofing_ocen():

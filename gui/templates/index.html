@@ -507,16 +507,76 @@
               </div>
             </div>
 
+            <div class="card app-card mb-3">
+              <div class="card-header d-flex align-items-center">
+                Metoda oceny
+                <span class="badge text-bg-secondary ms-auto" id="badgeMetodyZycia">Heurystyka</span>
+              </div>
+              <div class="card-body">
+                <div class="btn-group w-100 mb-2" role="group" aria-label="Metoda oceny życia">
+                  <input type="radio" class="btn-check" name="metodaZycia" id="metodaHeurystyka" value="heurystyka" checked>
+                  <label class="btn btn-outline-primary" for="metodaHeurystyka">Heurystyka</label>
+                  <input type="radio" class="btn-check" name="metodaZycia" id="metodaUczony" value="uczony">
+                  <label class="btn btn-outline-primary" for="metodaUczony">Model uczony</label>
+                </div>
+                <div class="small text-muted mb-2" id="opisMetodyZycia">
+                  Reguły z kroku 10: ostrość i piki widma. Działa bez treningu.
+                </div>
+                <div class="small" id="statusModeluUczonego">—</div>
+                <div class="alert alert-warning d-none small mt-2 mb-0" id="alertMetodyZycia" role="alert"></div>
+              </div>
+            </div>
+
+            <div class="card app-card mb-3">
+              <div class="card-header d-flex align-items-center">
+                Trening modelu uczonego
+                <span class="badge text-bg-secondary ms-auto" id="badgeTreninguUczonego">Bezczynny</span>
+              </div>
+              <div class="card-body">
+                <p class="small text-muted mb-2">
+                  Model uczy się na próbkach z <code>data/liveness</code>. Bez próbek
+                  możesz uruchomić jawnie oznaczony tryb demo — syntetyczne ataki
+                  z gotowych zdjęć.
+                </p>
+                <div class="d-flex justify-content-between mb-1">
+                  <span class="small fw-semibold" id="etapTreninguUczonego">Gotowy do uruchomienia</span>
+                  <span class="small text-mono" id="procentTreninguUczonego">0%</span>
+                </div>
+                <div class="progress mb-3" style="height: 0.6rem;" role="progressbar" aria-label="Postęp treningu antyspoofingu">
+                  <div class="progress-bar bg-primary" id="pasekTreninguUczonego" style="width: 0%"></div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                  <button class="btn btn-sm btn-primary" id="btnTreningUczonyStart" type="button">
+                    Trenuj na próbkach
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" id="btnTreningUczonyDemo" type="button">
+                    Trenuj demo
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" id="btnTreningUczonyStop" type="button" disabled>
+                    Przerwij
+                  </button>
+                </div>
+                <div class="alert alert-danger d-none small mb-2" id="alertTreninguUczonego" role="alert"></div>
+                <pre class="log-treningu mb-0" id="logTreninguUczonego" style="max-height: 10rem;">Trening nie został jeszcze uruchomiony.</pre>
+              </div>
+            </div>
+
             <div class="card app-card">
               <div class="card-header">Jak to działa?</div>
               <div class="card-body small text-muted">
                 <p class="mb-2">
-                  Heurystyka patrzy na <strong>ostrość</strong> (wydruk traci detal)
-                  i na <strong>piki widma FFT</strong> (ekran zostawia regularną siatkę).
+                  <strong>Heurystyka</strong> patrzy na ostrość (wydruk traci detal)
+                  i na piki widma FFT (ekran zostawia regularną siatkę).
+                </p>
+                <p class="mb-2">
+                  <strong>Model uczony</strong> dostaje przykłady obu klas i sam
+                  dobiera wagi 14 cech (regresja logistyczna). Próg wybieramy na
+                  walidacji, a wynik mierzymy na osobnym teście.
                 </p>
                 <p class="mb-0">
-                  To nie jest wytrenowany model ani zabezpieczenie. Wynik można oszukać —
-                  właśnie dlatego prawdziwe systemy łączą kilka metod.
+                  To nie jest zabezpieczenie produkcyjne. Wynik demo bywa zawyżony,
+                  bo ataki są syntetyczne. Prawdziwe wnioski wymagają próbek
+                  zebranych kamerą.
                 </p>
               </div>
             </div>

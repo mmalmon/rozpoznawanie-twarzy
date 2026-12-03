@@ -50,7 +50,7 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Ewaluacja** | Uruchamia `07_ewaluacja.py --postep` w osobnym procesie. Pokazuje accuracy, FAR/FRR, EER, AUC, **95% przedziały ufności**, metryki na osobę, porównanie metod, wykresy PNG i galerię pomyłek. |
 | **Eksperymenty** | Uruchamia `08_eksperymenty.py --postep` w osobnym procesie. Pokazuje wpływ liczby zdjęć, jasności, `k` w k-NN i progu decyzyjnego: tabelę wyników (z kolumną CI accuracy), cztery wykresy i automatyczne wnioski. |
 | **Test trudny** | Uruchamia `09_test_trudny.py --postep --folder data/raw_test`. Pokazuje wynik na zdjęciach z innych warunków, porównanie z łatwym testem z `07`, metryki na osobę, CI i wykresy. |
-| **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
+| **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala wybrać **heurystykę** albo **model uczony**, zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg, trenować model (na próbkach lub demo) i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
 | **Test życia** | Tryb **Test życia**: aktywny test z MediaPipe Face Landmarker — kalibracja, mrugnięcie i obrót głowy. Panel pokazuje polecenie, postęp, EAR, obrót, ocenę pasywną i decyzję łączną oraz pozwala zacząć od nowa. |
 | **Baza twarzy** | Miniatury, liczba zdjęć, usuwanie osoby (opcjonalnie z ponownym treningiem). |
 | **Frekwencja** | Rejestr rozpoznań w SQLite (`data/rejestr/rejestr.db`): obecni i nieobecni wybranego dnia, pierwsze/ostatnie pojawienie się, liczba rozpoznań, ostatnie wpisy, ręczne dopisywanie obecności, eksport CSV, przełącznik zapisu oraz czyszczenie dnia/całego rejestru. |
@@ -64,8 +64,9 @@ Dodatkowo:
 - po udanym treningu silnik **przeładowuje wzorce bez restartu** panelu,
 - TOP-3 kandydatów w rozpoznawaniu (bez zmiany logiki decyzyjnej `04`),
 - XAI na żądanie: najbliższe wzorce, mapa okluzji i zapis wizualizacji,
-- antyspoofing na żywo (tryb **Antyspoofing**), zbieranie próbek i ocena
-  zbioru z metrykami FAR/FRR/EER/AUC,
+- antyspoofing na żywo (tryb **Antyspoofing**), zbieranie próbek, wybór metody
+  (heurystyka / model uczony), trening modelu i ocena zbioru z metrykami
+  FAR/FRR/EER/AUC,
 - aktywny test życia (tryb **Test życia**): mrugnięcie + obrót głowy
   z MediaPipe, połączone z oceną pasywną w jedną decyzję.
 
@@ -86,7 +87,9 @@ common/rozpoznawanie.py wspólna logika dopasowania używana też przez 04
 common/rejestr.py      rejestr obecności w SQLite (zapis, frekwencja, CSV, retencja)
 common/xai.py          najbliższe prototypy, mapa okluzji i wizualizacja PNG
 common/liveness.py     antyspoofing: cechy obrazu, ocena, próbki, raport i wykresy
+common/uczony_antyspoofing.py  krok 12: cechy, podział grup, regresja logistyczna i model
 common/active_liveness.py  aktywny test życia: EAR, obrót głowy i maszyna stanów
+gui/uczony_antyspoofing.py  subprocess 14, parser [postep], log i przerwanie
 ```
 
 - Klatki nie przechodzą przez mostek JS↔Python — serwer wystawia je jako
@@ -164,6 +167,11 @@ GET  /api/xai/wzorzec?plik=...  zdjęcie treningowe użyte jako wzorzec
 GET  /api/antyspoofing/zbior       liczba próbek i aktualny próg życia
 POST /api/antyspoofing/zapisz      zapisz próbkę (klasa: zywe / atak)
 POST /api/antyspoofing/prog        zmień próg życia (0–1)
+POST /api/zycie/metoda             przełącz metodę oceny (heurystyka / uczony)
+GET  /api/antyspoofing/model       status modelu uczonego i metryki testu
+GET  /api/antyspoofing/trening/status   stan treningu 14 (etap, %, log)
+POST /api/antyspoofing/trening/start    uruchom 14 (opcjonalnie {"demo": true})
+POST /api/antyspoofing/trening/stop     przerwij trening 14
 POST /api/antyspoofing/ocen        oceń zbiór i zapisz raport
 GET  /api/antyspoofing/raport      ostatni raport JSON
 GET  /api/antyspoofing/wykres/<n>  wykres PNG z models/antyspoofing
@@ -375,6 +383,35 @@ i raporty są w `.gitignore`. Ten sam mechanizm uruchomisz z konsoli:
 oświetleniem. To materiał edukacyjny pokazujący ideę, a nie system
 bezpieczeństwa. Prawdziwe rozwiązania łączą teksturę, odbicia, ruch, głębię
 i modele uczone na wielu atakach.
+
+### Uczony antyspoofing (Krok 12)
+
+Ta sama zakładka pozwala przełączyć metodę oceny na **model uczony**. Panel
+uruchamia wtedy `14_uczony_antyspoofing.py` w osobnym procesie i pokazuje:
+
+- wybór **Heurystyka / Model uczony** (przełączenie działa bez restartu kamery,
+  endpoint `POST /api/zycie/metoda`),
+- status modelu: źródło danych (`demo` / rzeczywiste), accuracy, FAR, AUC,
+  próg i datę treningu,
+- trening **na próbkach** z `data/liveness` albo **demo** (syntetyczne wydruki
+  i ekrany z `data/processed`), z paskiem postępu, logiem i przyciskiem
+  **Przerwij**,
+- przy metodzie uczonej zamiast cech heurystyki panel pokazuje **wkład cech**
+  w decyzję (dodatni = „żywa”, ujemny = „atak”).
+
+Model zapisujemy jako czytelny JSON w
+`models/antyspoofing_uczony/model.json`, a raport i wykresy obok. Panel
+uruchamia dokładnie ten sam skrypt co konsola, więc wyniki są identyczne:
+
+```bash
+python 14_uczony_antyspoofing.py --trening
+python 14_uczony_antyspoofing.py --demo
+```
+
+**Uwaga o demo:** ataki w trybie demo są syntetyczne (rozmycie, JPEG, moiré).
+Model uczy się śladów, które sami wygenerowaliśmy, więc wynik bywa zawyżony.
+Raport zawsze dodaje ostrzeżenie, a prawdziwe wnioski wymagają próbek
+zebranych kamerą w panelu.
 
 ## Aktywny test życia
 

@@ -67,6 +67,21 @@
     probkiAtak: document.getElementById('probkiAtak'),
     btnZapiszZywa: document.getElementById('btnZapiszZywa'),
     btnZapiszAtak: document.getElementById('btnZapiszAtak'),
+    badgeMetodyZycia: document.getElementById('badgeMetodyZycia'),
+    metodaHeurystyka: document.getElementById('metodaHeurystyka'),
+    metodaUczony: document.getElementById('metodaUczony'),
+    opisMetodyZycia: document.getElementById('opisMetodyZycia'),
+    statusModeluUczonego: document.getElementById('statusModeluUczonego'),
+    alertMetodyZycia: document.getElementById('alertMetodyZycia'),
+    badgeTreninguUczonego: document.getElementById('badgeTreninguUczonego'),
+    etapTreninguUczonego: document.getElementById('etapTreninguUczonego'),
+    procentTreninguUczonego: document.getElementById('procentTreninguUczonego'),
+    pasekTreninguUczonego: document.getElementById('pasekTreninguUczonego'),
+    btnTreningUczonyStart: document.getElementById('btnTreningUczonyStart'),
+    btnTreningUczonyDemo: document.getElementById('btnTreningUczonyDemo'),
+    btnTreningUczonyStop: document.getElementById('btnTreningUczonyStop'),
+    alertTreninguUczonego: document.getElementById('alertTreninguUczonego'),
+    logTreninguUczonego: document.getElementById('logTreninguUczonego'),
 
     panelTestZycia: document.getElementById('panelTestZycia'),
     badgeTestZycia: document.getElementById('badgeTestZycia'),
@@ -399,6 +414,11 @@
     probkiZycia: null,
     ostatniWynikZycia: '',
     ostatniTestZycia: '',
+    metodaZycia: 'heurystyka',
+    statusModeluUczonego: null,
+    treningUczony: null,
+    odswiezanieTreninguUczonego: false,
+    ostatniStanTreninguUczonego: '',
   };
 
   // ------------------------------------------------------------- pomocnicze
@@ -621,6 +641,7 @@
       stan.ostatniWynikZycia = 'reset';
       await odswiezProbkiZycia();
       await odswiezRaportZycia();
+      await odswiezTreningUczony();
     } else if (nazwa === 'test-zycia') {
       stan.ostatniTestZycia = 'reset';
     }
@@ -764,15 +785,22 @@
         el.progZyciaWartosc.textContent = formatuj(progZycia, 2);
       }
     }
-    if (
-      dane.prog_zycia != null &&
-      document.activeElement !== el.progTestZycia
-    ) {
+    if (dane.prog_zycia != null && document.activeElement !== el.progTestZycia) {
       const progTest = Number(dane.prog_zycia);
       if (Math.abs(Number(el.progTestZycia.value) - progTest) > 0.0001) {
         el.progTestZycia.value = String(progTest);
         el.progTestZyciaWartosc.textContent = formatuj(progTest, 2);
       }
+    }
+
+    if (dane.metoda_zycia) {
+      stan.metodaZycia = dane.metoda_zycia;
+      const radio =
+        dane.metoda_zycia === 'uczony' ? el.metodaUczony : el.metodaHeurystyka;
+      if (radio && !radio.checked) {
+        radio.checked = true;
+      }
+      renderMetodeZycia(dane);
     }
 
     if (dziala && !el.video.hasAttribute('src')) {
@@ -1048,6 +1076,184 @@
     }
   }
 
+  function renderMetodeZycia(dane) {
+    const metoda = (dane && dane.metoda_zycia) || 'heurystyka';
+    const model = (dane && dane.model_uczony) || {};
+    stan.statusModeluUczonego = model;
+
+    el.badgeMetodyZycia.textContent =
+      metoda === 'uczony' ? 'Model uczony' : 'Heurystyka';
+    el.badgeMetodyZycia.className = `badge ms-auto ${
+      metoda === 'uczony' ? 'text-bg-primary' : 'text-bg-secondary'
+    }`;
+
+    el.opisMetodyZycia.textContent =
+      metoda === 'uczony'
+        ? 'Regresja logistyczna na 14 cechach. Próg i wagi pochodzą z treningu.'
+        : 'Reguły z kroku 10: ostrość i piki widma. Działa bez treningu.';
+
+    if (!model || model.dostepny === false) {
+      el.statusModeluUczonego.innerHTML =
+        '<span class="text-warning-emphasis">Brak modelu uczonego.</span> ' +
+        'Uruchom trening poniżej (na próbkach albo demo), aby go utworzyć.';
+      return;
+    }
+
+    const metryki = model.metryki_test || {};
+    const opis = [];
+    if (model.zrodlo) {
+      opis.push(
+        model.zrodlo === 'demo'
+          ? '<span class="badge text-bg-warning">dane demo</span>'
+          : '<span class="badge text-bg-success">dane rzeczywiste</span>',
+      );
+    }
+    if (metryki.accuracy != null) {
+      opis.push(`accuracy ${formatujProcent(metryki.accuracy)}`);
+    }
+    if (metryki.far != null) {
+      opis.push(`FAR ${formatujProcent(metryki.far)}`);
+    }
+    if (metryki.auc != null) {
+      opis.push(`AUC ${formatuj(metryki.auc, 3)}`);
+    }
+    const kiedy = model.wytrenowano
+      ? model.wytrenowano.replace('T', ' ')
+      : '—';
+    el.statusModeluUczonego.innerHTML =
+      `<div>Model: ${opis.join(' · ') || 'brak metryk'}</div>` +
+      `<div class="text-muted">Wytrenowano: ${escapeHtml(kiedy)}` +
+      (model.prog != null ? ` · próg ${formatuj(model.prog, 2)}` : '') +
+      '</div>';
+  }
+
+  async function zmienMetodeZycia(metoda) {
+    try {
+      const dane = await wyslij('/api/zycie/metoda', { metoda });
+      stan.metodaZycia = dane.metoda_zycia;
+      el.alertMetodyZycia.classList.add('d-none');
+      pokazInfo(
+        dane.metoda_zycia === 'uczony'
+          ? 'Włączono model uczony.'
+          : 'Włączono heurystykę z kroku 10.',
+      );
+    } catch (blad) {
+      const poprzednia =
+        stan.metodaZycia === 'uczony' ? el.metodaUczony : el.metodaHeurystyka;
+      if (poprzednia) {
+        poprzednia.checked = true;
+      }
+      el.alertMetodyZycia.textContent = blad.message;
+      el.alertMetodyZycia.classList.remove('d-none');
+    }
+  }
+
+  function renderTreningUczony(dane) {
+    stan.treningUczony = dane;
+    const stanTreningu = (dane && dane.stan) || 'bezczynny';
+    const dziala = stanTreningu === 'dziala';
+    const gotowe = stanTreningu === 'gotowe';
+    const blad = stanTreningu === 'blad';
+    const przerwany = stanTreningu === 'przerwany';
+
+    const etykiety = {
+      bezczynny: 'Bezczynny',
+      dziala: 'Trwa trening',
+      gotowe: 'Gotowe',
+      blad: 'Błąd',
+      przerwany: 'Przerwano',
+    };
+    const klasy = {
+      bezczynny: 'text-bg-secondary',
+      dziala: 'text-bg-warning',
+      gotowe: 'text-bg-success',
+      blad: 'text-bg-danger',
+      przerwany: 'text-bg-secondary',
+    };
+    el.badgeTreninguUczonego.textContent =
+      etykiety[stanTreningu] || stanTreningu;
+    el.badgeTreninguUczonego.className = `badge ms-auto ${
+      klasy[stanTreningu] || 'text-bg-secondary'
+    }`;
+
+    const postep = ogranicz(Number(dane && dane.postep) || 0, 0, 100);
+    el.procentTreninguUczonego.textContent = `${formatuj(postep, 0)}%`;
+    el.pasekTreninguUczonego.style.width = `${postep}%`;
+    el.pasekTreninguUczonego.className = `progress-bar ${
+      blad ? 'bg-danger' : gotowe ? 'bg-success' : 'bg-primary'
+    }`;
+
+    el.etapTreninguUczonego.textContent =
+      (dane && dane.etap) ||
+      (dziala ? 'Przygotowanie…' : 'Gotowy do uruchomienia');
+
+    el.btnTreningUczonyStart.disabled = dziala;
+    el.btnTreningUczonyDemo.disabled = dziala;
+    el.btnTreningUczonyStop.disabled = !dziala;
+
+    if (dane && dane.blad) {
+      el.alertTreninguUczonego.textContent = dane.blad;
+      el.alertTreninguUczonego.classList.remove('d-none');
+    } else {
+      el.alertTreninguUczonego.classList.add('d-none');
+    }
+
+    const log = (dane && dane.log) || [];
+    el.logTreninguUczonego.textContent = log.length
+      ? log.join('\n')
+      : 'Trening nie został jeszcze uruchomiony.';
+    el.logTreninguUczonego.scrollTop = el.logTreninguUczonego.scrollHeight;
+
+    // Po udanym treningu odświeżamy status, żeby nowy model pojawił się
+    // w wyborze metody bez restartu panelu.
+    if (
+      gotowe &&
+      stan.ostatniStanTreninguUczonego !== 'gotowe'
+    ) {
+      odswiezStatus();
+    }
+    stan.ostatniStanTreninguUczonego = stanTreningu;
+  }
+
+  async function odswiezTreningUczony() {
+    if (stan.odswiezanieTreninguUczonego) {
+      return;
+    }
+    stan.odswiezanieTreninguUczonego = true;
+    try {
+      renderTreningUczony(
+        await pobierz('/api/antyspoofing/trening/status'),
+      );
+    } catch (_) {
+      /* pojedyncze nieudane odświeżenie ignorujemy */
+    } finally {
+      stan.odswiezanieTreninguUczonego = false;
+    }
+  }
+
+  async function startTreninguUczonego(demo) {
+    try {
+      const dane = await wyslij('/api/antyspoofing/trening/start', { demo });
+      renderTreningUczony(dane.status);
+      pokazInfo(
+        demo
+          ? 'Uruchomiono trening demo. Ataki są syntetyczne — to nauka procesu.'
+          : 'Uruchomiono trening na próbkach z data/liveness.',
+      );
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function stopTreninguUczonego() {
+    try {
+      await wyslij('/api/antyspoofing/trening/stop');
+      await odswiezTreningUczony();
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
   function renderZycie(dane) {
     const aktywne = Boolean(dane && dane.dziala && dane.tryb === 'antyspoofing');
     const ocena = aktywne && dane.zycie_aktualne && dane.zycie ? dane.zycie : null;
@@ -1091,10 +1297,11 @@
     el.pasekZycia.className = `progress-bar ${zywa ? 'bg-success' : 'bg-danger'}`;
 
     const surowy = ocena.wynik_surowy;
+    const metoda = ocena.metoda === 'uczony' ? 'model uczony' : 'heurystyka';
     el.decyzjaZycia.textContent =
       `Wynik ${formatuj(wynik)}% przy progu ${formatuj(Number(ocena.prog) * 100)}%` +
       (surowy != null ? ` · ostatnia klatka: ${formatuj(surowy * 100)}%` : '') +
-      ` · ${ocena.czas_ms} ms`;
+      ` · ${metoda} · ${ocena.czas_ms} ms`;
 
     el.powodyZycia.innerHTML = (ocena.powody || [])
       .map((powod) => `<div class="mb-1">• ${escapeHtml(powod)}</div>`)
@@ -1104,14 +1311,29 @@
     const podejrzenia = ocena.podejrzenia || {};
     const wartosc = (liczba, miejsca = 1) =>
       liczba == null ? '—' : formatuj(liczba, miejsca);
-    const pola = [
-      ['Ostrość', wartosc(cechy.ostrosc, 1)],
-      ['Piki widma', wartosc(cechy.piki, 2)],
-      ['Najwyższy pik', wartosc(cechy.piki_max, 2)],
-      ['Wysokie częst.', wartosc(cechy.szczegoly, 3)],
-      ['Podejrzenie rozmycia', formatujProcent(podejrzenia.rozmycie)],
-      ['Podejrzenie siatki', formatujProcent(podejrzenia.siatka)],
-    ];
+
+    let pola;
+    if (
+      ocena.metoda === 'uczony' &&
+      Array.isArray(ocena.wklady) &&
+      ocena.wklady.length
+    ) {
+      // Model uczony pokazuje wkład cech: dodatni działa na „żywa”,
+      // ujemny na „atak”. To prosty, czytelny odpowiednik XAI.
+      pola = ocena.wklady.slice(0, 6).map((wpis) => [
+        wpis.cecha,
+        `${wpis.wklad >= 0 ? '+' : ''}${formatuj(wpis.wklad, 3)}`,
+      ]);
+    } else {
+      pola = [
+        ['Ostrość', wartosc(cechy.ostrosc, 1)],
+        ['Piki widma', wartosc(cechy.piki, 2)],
+        ['Najwyższy pik', wartosc(cechy.piki_max, 2)],
+        ['Wysokie częst.', wartosc(cechy.szczegoly, 3)],
+        ['Podejrzenie rozmycia', formatujProcent(podejrzenia.rozmycie)],
+        ['Podejrzenie siatki', formatujProcent(podejrzenia.siatka)],
+      ];
+    }
     el.cechyZycia.innerHTML = pola
       .map(
         ([nazwa, wartoscPola]) =>
@@ -1587,6 +1809,10 @@
     } else if (widok.tryb === 'antyspoofing') {
       daneStartu.tryb = 'antyspoofing';
       daneStartu.prog_zycia = Number.parseFloat(el.progZycia.value);
+      const wybrana = document.querySelector(
+        'input[name="metodaZycia"]:checked',
+      );
+      daneStartu.metoda_zycia = wybrana ? wybrana.value : 'heurystyka';
     } else if (widok.tryb === 'test_zycia') {
       daneStartu.tryb = 'test_zycia';
       daneStartu.prog_zycia = Number.parseFloat(el.progTestZycia.value);
@@ -2934,6 +3160,23 @@
     });
     el.progZycia.addEventListener('change', ustawProgZycia);
     el.btnOcenZycie.addEventListener('click', ocenZbiorZycia);
+    el.metodaHeurystyka.addEventListener('change', () => {
+      if (el.metodaHeurystyka.checked) {
+        zmienMetodeZycia('heurystyka');
+      }
+    });
+    el.metodaUczony.addEventListener('change', () => {
+      if (el.metodaUczony.checked) {
+        zmienMetodeZycia('uczony');
+      }
+    });
+    el.btnTreningUczonyStart.addEventListener('click', () =>
+      startTreninguUczonego(false),
+    );
+    el.btnTreningUczonyDemo.addEventListener('click', () =>
+      startTreninguUczonego(true),
+    );
+    el.btnTreningUczonyStop.addEventListener('click', stopTreninguUczonego);
 
     el.progTestZycia.addEventListener('input', () => {
       el.progTestZyciaWartosc.textContent = formatuj(
@@ -3069,12 +3312,24 @@
       }
     }, 5000);
 
+    // Trening antyspoofingu: gdy trwa, odświeżamy pasek co sekundę.
+    setInterval(() => {
+      if (
+        stan.widok === 'zywa-twarz' &&
+        stan.treningUczony &&
+        stan.treningUczony.stan === 'dziala'
+      ) {
+        odswiezTreningUczony();
+      }
+    }, 1000);
+
     // Żywa twarz: próbki mogą się zmienić po zapisie (obsłużonym od razu),
     // ale raport warto sprawdzić też po ręcznym uruchomieniu skryptu 12.
     setInterval(() => {
       if (stan.widok === 'zywa-twarz') {
         odswiezProbkiZycia();
         odswiezRaportZycia();
+        odswiezTreningUczony();
       }
     }, 5000);
   }

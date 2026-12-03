@@ -30,8 +30,9 @@ w czasie rzeczywistym.
 16. [Krok 9 — wyjaśnianie decyzji (XAI)](#krok-9--wyjaśnianie-decyzji-xai)
 17. [Krok 10 — antyspoofing: czy twarz jest żywa?](#krok-10--antyspoofing-czy-twarz-jest-żywa)
 18. [Krok 11 — aktywny test życia (mrugnięcie i obrót głowy)](#krok-11--aktywny-test-życia-mrugnięcie-i-obrót-głowy)
-19. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
-20. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
+19. [Krok 12 — uczony antyspoofing](#krok-12--uczony-antyspoofing)
+20. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
+21. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -144,6 +145,7 @@ rozpoznawanie twarzy/
 ├── 11_wyjasnij.py               # krok 9: wyjaśnianie decyzji (XAI) dla zapisanego zdjęcia
 ├── 12_antyspoofing.py           # krok 10: analiza zdjęcia i ocena zbioru próbek (żywa twarz?)
 ├── 13_aktywny_test_zycia.py     # krok 11: mrugnięcie + obrót głowy (MediaPipe Face Landmarker)
+├── 14_uczony_antyspoofing.py    # krok 12: trening i ocena modelu uczonego (heurystyka vs model)
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -157,6 +159,7 @@ rozpoznawanie twarzy/
 │   ├── imgio.py                 # zapis/odczyt zdjęć odporny na polskie znaki w ścieżce
 │   ├── active_liveness.py       # aktywny test życia: EAR, obrót głowy i maszyna stanów (MediaPipe)
 │   ├── liveness.py              # antyspoofing: cechy obrazu, ocena życia, próbki, raport i wykresy
+│   ├── uczony_antyspoofing.py   # krok 12: cechy, podział grup, regresja logistyczna, model i raport
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
 │   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose i Face; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
@@ -403,7 +406,7 @@ lit. f); patrz uwagi o prywatności wyżej.
 
 ## Testy automatyczne i CI
 
-Projekt ma ponad 110 testów `pytest`, które nie potrzebują kamery, GPU ani
+Projekt ma ponad 120 testów `pytest`, które nie potrzebują kamery, GPU ani
 prawdziwych zdjęć uczniów. To pierwsza linia obrony przed sytuacją, w której
 poprawka jednego kroku po cichu psuje inny — np. zmiana progu w rejestrze
 albo formatu pliku wzorców.
@@ -422,6 +425,9 @@ albo formatu pliku wzorców.
   głowy na sztucznych landmarkach, pełna maszyna stanów (sukces, brak
   mrugnięcia, brak obrotu, zniknięcie twarzy) i decyzja łączna z oceną
   pasywną. Testy nie wymagają MediaPipe ani modelu.
+- **Uczony antyspoofing** (`tests/test_uczony_antyspoofing.py`) — cechy,
+  podział całymi grupami bez przecieku, regresja logistyczna, metryki,
+  zapis/odczyt modelu JSON oraz trening na syntetycznym zbiorze demo.
 - **Rozpoznawanie i model** (`tests/test_rozpoznawanie.py`) — wczytywanie
   wzorców, walidacja wersji pliku, wybór najlepszego kandydata, korekta progu
   i przygotowanie obrazu do sieci.
@@ -1287,6 +1293,102 @@ W zakładce **Bezpieczeństwo → Test życia** wybierz kamerę i kliknij
 3. Zmień w kodzie `PROG_OBROTU` i sprawdź, jak wpływa to na trudność zadania.
 4. Porównaj wynik aktywny z pasywnym dla tego samego nagrania. Który test
    częściej się myli i dlaczego?
+
+## Krok 12 — uczony antyspoofing
+
+Heurystyka z kroku 10 działa od razu, ale jej progi i cechy wybraliśmy ręcznie.
+W tym kroku pokazujemy, jak zrobić krok dalej: **nauczyć model na przykładach**.
+Używamy regresji logistycznej — najprostszego klasyfikatora, którego wagi
+można odczytać i narysować.
+
+### Po co model, jeśli heurystyka już działa?
+
+- Heurystyka nie uczy się na błędach. Jeśli przepuści wydruk, dalej będzie go
+  przepuszczać.
+- Model dostaje **przykłady obu klas** i sam dobiera wagi 14 cech (ostrość,
+  piki widma, jasność, entropia, gradient, kolor).
+- Ten sam zbiór testowy oceniamy **heurystyką i modelem** — dopiero wtedy widać,
+  czy uczenie naprawdę coś dało.
+
+### Najważniejsze zasady (i częste błędy)
+
+1. **Podział całymi grupami.** Oryginał, wydruk i ekran tego samego zdjęcia
+   muszą trafić do tego samego zbioru. Inaczej model „zapamiętuje” konkretną
+   twarz, a nie uczy się różnicy żywa/atak.
+2. **Trening / walidacja / test.** Próg decyzyjny wybieramy na walidacji,
+   a wynik końcowy mierzymy tylko na teście. Testu nie dotykamy podczas treningu.
+3. **Augmentacja tylko na treningu.** Jasność, szum i kompresja JPEG uczą
+   odporności, ale nie mogą zmieniać danych walidacyjnych ani testowych.
+4. **Uczciwe porównanie.** Heurystyka i model dostają ten sam próg? Nie —
+   każda metoda ma próg dobrany na walidacji, inaczej porównanie byłoby
+   przypadkowe.
+
+### Uruchomienie
+
+```bash
+# trening na własnych próbkach z data/liveness
+python 14_uczony_antyspoofing.py --trening
+
+# brak próbek? jawnie oznaczony tryb demo (syntetyczne wydruki i ekrany)
+python 14_uczony_antyspoofing.py --demo
+
+# ocena zapisanego modelu na folderze z podfolderami zywe/atak
+python 14_uczony_antyspoofing.py --ocen --folder data/liveness
+
+# pojedyncze zdjęcie (dla porównania pokaże też heurystykę)
+python 14_uczony_antyspoofing.py --zdjecie twarz.jpg
+
+# bez zapisu modelu — tylko wynik w konsoli
+python 14_uczony_antyspoofing.py --trening --bez-zapisu
+```
+
+Ważne flagi: `--seed` (powtarzalny podział), `--iteracje`, `--alfa`
+(regularyzacja), `--augmentacja` (liczba dodatkowych wariantów na zdjęcie),
+`--n-bootstrap` (przedziały ufności), `--prog` (nadpisuje próg z modelu).
+
+### Co powstaje?
+
+- `models/antyspoofing_uczony/model.json` — czytelny JSON: średnie, odchylenia,
+  wagi, bias i próg. Można go otworzyć i sprawdzić, czego model się nauczył.
+- `models/antyspoofing_uczony/raport_uczony_antyspoofing.json` — metryki,
+  przebieg progów, pomyłki, ostrzeżenia i porównanie z heurystyką.
+- Cztery wykresy: rozkład wyników, kompromis FAR/FRR, wagi cech oraz
+  porównanie model vs heurystyka.
+
+### Tryb demo — uczciwie oznaczony
+
+W repozytorium nie ma prawdziwych próbek `data/liveness` (to dane osobowe).
+`--demo` bierze gotowe zdjęcia twarzy i tworzy z nich:
+
+- oryginał → klasa „żywa”,
+- symulowany wydruk (rozmycie, JPEG, niższe nasycenie) → „atak”,
+- symulowany ekran (siatka pikseli, moiré, JPEG) → „atak”.
+
+To pozwala przejść cały proces bez danych osobowych, ale **wynik demo nie jest
+dowodem skuteczności**. Model uczy się sztucznych śladów, które sami
+wygenerowaliśmy. Raport zawsze dodaje ostrzeżenie o danych syntetycznych.
+
+### Panel GUI
+
+W zakładce **Bezpieczeństwo → Żywa twarz** możesz:
+
+- przełączać metodę oceny: **Heurystyka** albo **Model uczony**,
+- uruchomić trening **na próbkach** albo **demo** i śledzić log oraz postęp,
+- zobaczyć status modelu (accuracy, FAR, AUC, próg, data treningu),
+- przy metodzie uczonej panel pokazuje **wkład cech** w decyzję: dodatni
+  działa na „żywa”, ujemny na „atak”.
+
+### Ćwiczenie
+
+1. Uruchom `--demo` i zapisz metryki. Powtórz z `--seed 7` oraz `--seed 99`.
+   Czy wynik na teście bardzo się zmienia? Co to mówi o małym zbiorze?
+2. Wyłącz augmentację (`--augmentacja 0`) i porównaj AUC. Czy augmentacja
+   pomaga, czy tylko spowalnia trening?
+3. Zmień `--alfa` na `0` i na `1`. Kiedy model zaczyna się przeuczać?
+4. Zbierz prawdziwe próbki w panelu i powtórz trening. Porównaj wynik demo
+   z wynikiem na danych rzeczywistych — który jest bardziej wiarygodny?
+5. Otwórz `model.json` i znajdź cechę o największej wartości bezwzględnej
+   wagi. Czy zgadza się z tym, co podpowiada intuicja z kroku 10?
 
 ## Jak przygotować dobre materiały treningowe
 

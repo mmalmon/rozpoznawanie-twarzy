@@ -160,6 +160,10 @@ class MenedzerEwaluacji:
         with self._zamek:
             return self._stan == STAN_PRZERWANY
 
+    def _argumenty_skryptu(self) -> tuple[str, ...]:
+        """Dodatkowe argumenty procesu; podklasy mogą je zmieniać."""
+        return self.DODATKOWE_ARGUMENTY
+
     def _uruchom_skrypt(self) -> bool:
         """Uruchamia 07 i czyta jego wyjście linia po linii."""
         if self._przerwano():
@@ -180,7 +184,7 @@ class MenedzerEwaluacji:
                     sys.executable,
                     str(self.SKRYPT),
                     "--postep",
-                    *self.DODATKOWE_ARGUMENTY,
+                    *self._argumenty_skryptu(),
                 ],
                 cwd=str(KORZEN_PROJEKTU),
                 stdout=subprocess.PIPE,
