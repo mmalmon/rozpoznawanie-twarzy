@@ -193,11 +193,41 @@ def test_zapisz_probowke_i_policz_zbior(tmp_path):
     assert zbior["gotowe"] is True
 
 
+def test_zapisz_probowke_z_grupa_numeruje_osobno(tmp_path):
+    pierwsza = zapisz_probowke(obraz_ostry(), "zywe", folder=tmp_path, grupa="Osoba 1")
+    druga = zapisz_probowke(obraz_ostry(seed=2), "zywe", folder=tmp_path, grupa="osoba_1")
+    atak = zapisz_probowke(obraz_rozmyty(), "atak", folder=tmp_path, grupa="osoba_1")
+
+    assert pierwsza["grupa"] == "osoba_1"
+    assert pierwsza["numer"] == 0
+    assert druga["numer"] == 1
+    assert atak["numer"] == 0
+    assert (tmp_path / "zywe" / "osoba_1__zywa_0000.jpg").is_file()
+    assert (tmp_path / "zywe" / "osoba_1__zywa_0001.jpg").is_file()
+    assert (tmp_path / "atak" / "osoba_1__atak_0000.jpg").is_file()
+
+
 def test_zapisz_probowke_waliduje_klase_i_obraz(tmp_path):
     with pytest.raises(ValueError, match="Klasa próbki"):
         zapisz_probowke(obraz_ostry(), "nieznana", folder=tmp_path)
     with pytest.raises(ValueError, match="trzy kanały"):
         zapisz_probowke(np.zeros((64, 64), dtype=np.uint8), "zywe", folder=tmp_path)
+    with pytest.raises(ValueError, match="Nazwa grupy"):
+        zapisz_probowke(obraz_ostry(), "zywe", folder=tmp_path, grupa="!!!")
+
+
+def test_policz_zbior_liczy_grupy(tmp_path):
+    zapisz_probowke(obraz_ostry(), "zywe", folder=tmp_path, grupa="osoba_1")
+    zapisz_probowke(obraz_rozmyty(), "atak", folder=tmp_path, grupa="osoba_1")
+    zapisz_probowke(obraz_ostry(seed=2), "zywe", folder=tmp_path, grupa="osoba_2")
+    zapisz_probowke(obraz_ostry(seed=3), "zywe", folder=tmp_path)
+
+    zbior = policz_zbior(tmp_path)
+    assert zbior["grupy"] == 3
+    assert zbior["grupy_mieszane"] == 1
+    assert zbior["grupy_zywe"] == 3
+    assert zbior["grupy_atak"] == 1
+    assert zbior["bez_grup"] == 1
 
 
 def test_policz_zbior_dla_pustego_folderu(tmp_path):

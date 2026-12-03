@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -58,6 +59,14 @@ PLIK_RAPORTU = FOLDER_RAPORTU / "raport_antyspoofing.json"
 KLASY = ("zywe", "atak")
 PREFIKSY = {"zywe": "zywa", "atak": "atak"}
 ROZSZERZENIA = {".jpg", ".jpeg", ".png"}
+
+# Grupa to nazwa źródła próbek (np. osoba albo jedna sesja ataku).
+# Zapisujemy ją w nazwie pliku przed separatorem ``__``, żeby podział na
+# trening/walidację/test mógł trzymać całą grupę razem i nie przeciekać.
+_POLSKIE_LITERY = str.maketrans(
+    "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ",
+    "acelnoszzACELNOSZZ",
+)
 
 # Rozmiar, na jakim liczymy cechy. Stały rozmiar sprawia, że wynik nie zależy
 # od tego, jak blisko kamery stoi osoba (wszystko sprowadzamy do 224x224).
@@ -232,15 +241,54 @@ def ocen_zycie(twarz_bgr: np.ndarray, prog: float = DOMYSLNY_PROG) -> dict:
     }
 
 
+def _nazwa_grupy(grupa: str | None) -> str | None:
+    """Czyści nazwę grupy, żeby była bezpieczna w nazwie pliku.
+
+    Puste pole oznacza brak grupy (stare próbki). Polskie litery zamieniamy
+    na ASCII, a spacje i znaki specjalne na podkreślenia.
+    """
+    if grupa is None:
+        return None
+    tekst = str(grupa).strip()
+    if not tekst:
+        return None
+    tekst = tekst.translate(_POLSKIE_LITERY).lower()
+    tekst = re.sub(r"[^a-z0-9]+", "_", tekst).strip("_")
+    tekst = tekst[:40].strip("_")
+    if not tekst:
+        raise ValueError(
+            "Nazwa grupy musi zawierać co najmniej jedną literę lub cyfrę."
+        )
+    return tekst
+
+
+def _nastepny_numer_grupy(katalog: Path, grupa: str, prefiks: str) -> int:
+    """Numeruje próbki osobno w każdej grupie (np. ``osoba_01__zywa_0003``)."""
+    wzorzec = re.compile(
+        rf"^{re.escape(grupa)}__{re.escape(prefiks)}_(\d+)\.jpg$",
+        re.IGNORECASE,
+    )
+    numery = [
+        int(dopasowanie.group(1))
+        for plik in katalog.glob(f"{grupa}__{prefiks}_*.jpg")
+        if (dopasowanie := wzorzec.match(plik.name)) is not None
+    ]
+    return max(numery, default=-1) + 1
+
+
 def zapisz_probowke(
     twarz_bgr: np.ndarray,
     klasa: str,
     folder: Path | None = None,
+    grupa: str | None = None,
 ) -> dict:
     """Zapisuje wycinek twarzy 224x224 do zbioru próbek.
 
     ``klasa`` to "zywe" (prawdziwa twarz) albo "atak" (zdjęcie, ekran).
-    Numeracja rośnie, więc kolejne próbki nigdy nie nadpisują poprzednich.
+    ``grupa`` to nazwa źródła (np. ``osoba_01``); wszystkie warianty tej samej
+    osoby lub tego samego wydruku powinny mieć tę samą grupę. Dzięki temu
+    podział na trening/walidację/test nie rozdziela wariantów jednego źródła.
+    Numeracja rośnie w obrębie grupy, więc kolejne próbki nie nadpisują się.
     """
     if klasa not in KLASY:
         raise ValueError(f"Klasa próbki musi być jedną z: {', '.join(KLASY)}.")
@@ -250,11 +298,16 @@ def zapisz_probowke(
         raise ValueError("Próbka musi być obrazem kolorowym (trzy kanały BGR).")
     obraz = cv2.resize(obraz, (ROZMIAR_ANALIZY, ROZMIAR_ANALIZY), interpolation=cv2.INTER_AREA)
 
+    grupa = _nazwa_grupy(grupa)
     katalog = (folder or FOLDER_PROBEK) / klasa
     katalog.mkdir(parents=True, exist_ok=True)
     prefiks = PREFIKSY[klasa]
-    numer = nastepny_numer_zdjecia(katalog, prefiks)
-    sciezka = katalog / f"{prefiks}_{numer:04d}.jpg"
+    if grupa:
+        numer = _nastepny_numer_grupy(katalog, grupa, prefiks)
+        sciezka = katalog / f"{grupa}__{prefiks}_{numer:04d}.jpg"
+    else:
+        numer = nastepny_numer_zdjecia(katalog, prefiks)
+        sciezka = katalog / f"{prefiks}_{numer:04d}.jpg"
     if not zapisz_obraz(sciezka, obraz):
         raise RuntimeError(f"Nie udało się zapisać próbki: {sciezka}")
     return {
@@ -263,24 +316,27 @@ def zapisz_probowke(
         if _wewnatrz(sciezka, KORZEN)
         else str(sciezka),
         "numer": numer,
+        "grupa": grupa or sciezka.stem,
     }
 
 
 def policz_zbior(folder: Path | None = None) -> dict:
-    """Liczy, ile jest próbek w podfolderach ``zywe`` i ``atak``."""
+    """Liczy próbki i grupy w podfolderach ``zywe`` i ``atak``.
+
+    Liczba grup jest ważna dla treningu: podział idzie całymi grupami, więc
+    zbyt mało grup oznacza, że nie da się uczciwie wydzielić testu.
+    """
     baza = folder or FOLDER_PROBEK
-    liczby = {}
-    for klasa in KLASY:
-        katalog = baza / klasa
-        liczby[klasa] = (
-            sum(
-                1
-                for plik in katalog.iterdir()
-                if plik.is_file() and plik.suffix.lower() in ROZSZERZENIA
-            )
-            if katalog.is_dir()
-            else 0
-        )
+    pliki = {klasa: _lista_plikow(baza / klasa) for klasa in KLASY}
+    grupy: dict[str, set[str]] = {}
+    bez_grup = 0
+    for klasa, lista in pliki.items():
+        for plik in lista:
+            if "__" not in plik.stem:
+                bez_grup += 1
+            grupa = plik.stem.split("__")[0]
+            grupy.setdefault(grupa, set()).add(klasa)
+    liczby = {klasa: len(lista) for klasa, lista in pliki.items()}
     return {
         "folder": baza.relative_to(KORZEN).as_posix()
         if _wewnatrz(baza, KORZEN)
@@ -289,6 +345,13 @@ def policz_zbior(folder: Path | None = None) -> dict:
         "atak": liczby["atak"],
         "razem": liczby["zywe"] + liczby["atak"],
         "gotowe": liczby["zywe"] > 0 and liczby["atak"] > 0,
+        "grupy": len(grupy),
+        "grupy_mieszane": sum(
+            1 for klasy in grupy.values() if klasy == set(KLASY)
+        ),
+        "grupy_zywe": sum(1 for klasy in grupy.values() if "zywe" in klasy),
+        "grupy_atak": sum(1 for klasy in grupy.values() if "atak" in klasy),
+        "bez_grup": bez_grup,
     }
 
 

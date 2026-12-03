@@ -65,9 +65,14 @@ class FakeStrumien:
         self.prog_zycia = float(prog)
         return self.prog_zycia
 
-    def zapisz_probowke(self, klasa: str) -> dict:
+    def zapisz_probowke(self, klasa: str, grupa: str | None = None) -> dict:
         self.zapisane_proby.append(klasa)
-        return {"klasa": klasa, "plik": "data/liveness/zywe/zywa_0000.jpg", "numer": 0}
+        return {
+            "klasa": klasa,
+            "grupa": grupa or "zywa_0000",
+            "plik": "data/liveness/zywe/zywa_0000.jpg",
+            "numer": 0,
+        }
 
     def wyjasnij(self, indeks: int, top: int = 5, siatka: int = 6) -> dict:
         return {"ok": True, "indeks": indeks}

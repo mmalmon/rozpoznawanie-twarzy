@@ -58,6 +58,7 @@ from common.uczony_antyspoofing import (
     PLIK_RAPORTU,
     BrakDanych,
     BrakModeluUczonego,
+    audyt_zbioru,
     ocen_zycie_uczony,
     policz_probki,
     przygotuj_dane_demo,
@@ -91,6 +92,11 @@ def parsuj_argumenty() -> argparse.Namespace:
         "--zdjecie",
         metavar="PLIK",
         help="Ocen pojedyncze zdjecie zapisanym modelem.",
+    )
+    tryb.add_argument(
+        "--sprawdz",
+        action="store_true",
+        help="Sprawdz zbior probek: liczby, grupy, duplikaty i ostrzezenia.",
     )
     parser.add_argument(
         "--folder",
@@ -278,7 +284,7 @@ def _wypisz_metryki(raport: dict) -> None:
     if raport["ostrzezenia"]:
         print("[uwaga] Ostrzezenia:")
         for ostrzezenie in raport["ostrzezenia"]:
-            print(f"  - {ostrzezenie}")
+            print(f"  - {_ascii(ostrzezenie)}")
 
 
 def heur_wartosc(metryki: dict, klucz: str) -> str:
@@ -469,8 +475,56 @@ def _ocen_folder(folder: Path, argumenty: argparse.Namespace) -> int:
     return 0
 
 
+def _ascii(tekst: str) -> str:
+    """Zamienia polskie litery na ASCII - konsola Windows bywa zawodna."""
+    mapa = str.maketrans(
+        "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ",
+        "acelnoszzACELNOSZZ",
+    )
+    return str(tekst).translate(mapa)
+
+
+def _sprawdz_zbior(argumenty: argparse.Namespace) -> int:
+    folder = Path(argumenty.folder) if argumenty.folder else FOLDER_PROBEK
+    audyt = audyt_zbioru(folder)
+
+    print(f"[zbior] Folder: {_ascii(audyt['folder'])}")
+    print(
+        f"[zbior] Zywe: {audyt['zywe']}, ataki: {audyt['atak']}, "
+        f"razem: {audyt['razem']}"
+    )
+    print(
+        f"[zbior] Grupy: {audyt['grupy']} "
+        f"(mieszane: {audyt['grupy_mieszane']}, "
+        f"z nazwa: {audyt['z_grupami']}/{audyt['razem']})"
+    )
+    print(f"[zbior] Duplikaty: {audyt['duplikaty']}")
+
+    if audyt["grupy_szczegoly"]:
+        print("[grupy]")
+        for wpis in audyt["grupy_szczegoly"]:
+            print(
+                f"  {_ascii(wpis['grupa']):<28} zywe={wpis['zywe']:<4} "
+                f"atak={wpis['atak']:<4}"
+            )
+
+    if audyt["ostrzezenia"]:
+        print("[uwaga]")
+        for ostrzezenie in audyt["ostrzezenia"]:
+            print(f"  - {_ascii(ostrzezenie)}")
+    else:
+        print("[ok] Zbior wyglada dobrze.")
+
+    gotowe = "tak" if audyt["gotowe_do_treningu"] else "nie"
+    print(f"[wynik] Gotowe do treningu: {gotowe}")
+    return 0
+
+
 def main() -> None:
     argumenty = parsuj_argumenty()
+
+    if argumenty.sprawdz:
+        raise SystemExit(_sprawdz_zbior(argumenty))
 
     if argumenty.zdjecie:
         raise SystemExit(_ocen_zdjecie(Path(argumenty.zdjecie), argumenty))

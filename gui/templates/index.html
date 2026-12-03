@@ -492,6 +492,19 @@
                   <span class="text-muted">Ataki (zdjęcie / ekran)</span>
                   <span class="text-mono" id="probkiAtak">0</span>
                 </div>
+                <label class="form-label small mb-1" for="grupaProbek">Grupa / sesja</label>
+                <input
+                  class="form-control form-control-sm mb-2"
+                  id="grupaProbek"
+                  type="text"
+                  maxlength="40"
+                  placeholder="np. osoba_01"
+                  autocomplete="off"
+                >
+                <div class="d-flex justify-content-between small mb-3">
+                  <span class="text-muted">Wykryte grupy</span>
+                  <span class="text-mono" id="grupyProbek">0</span>
+                </div>
                 <div class="d-flex flex-wrap gap-2">
                   <button class="btn btn-outline-success flex-fill" id="btnZapiszZywa" type="button" disabled>
                     Zapisz żywą
@@ -501,9 +514,12 @@
                   </button>
                 </div>
                 <div class="form-text mt-2">
-                  Zapisujemy sam wycinek twarzy 224×224. Próbki „atak” zrób
-                  tym samym sprzętem: wydrukuj zdjęcie albo pokaż je na ekranie telefonu.
+                  Zapisujemy sam wycinek twarzy 224×224. Wszystkie próbki jednej
+                  osoby (żywe i ataki) zapisuj pod tą samą grupą — trening nie
+                  przecieknie wtedy między zbiory. Próbki „atak” zrób tym samym
+                  sprzętem: wydrukuj zdjęcie albo pokaż je na ekranie telefonu.
                 </div>
+                <div class="alert alert-warning d-none small mt-2 mb-0" id="alertGrupProbek" role="alert"></div>
               </div>
             </div>
 

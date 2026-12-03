@@ -65,6 +65,9 @@
     razemProbekZycia: document.getElementById('razemProbekZycia'),
     probkiZywe: document.getElementById('probkiZywe'),
     probkiAtak: document.getElementById('probkiAtak'),
+    grupaProbek: document.getElementById('grupaProbek'),
+    grupyProbek: document.getElementById('grupyProbek'),
+    alertGrupProbek: document.getElementById('alertGrupProbek'),
     btnZapiszZywa: document.getElementById('btnZapiszZywa'),
     btnZapiszAtak: document.getElementById('btnZapiszAtak'),
     badgeMetodyZycia: document.getElementById('badgeMetodyZycia'),
@@ -1057,9 +1060,31 @@
     const atak = Number(dane && dane.atak) || 0;
     const razem = Number(dane && dane.razem) || 0;
 
+    const grupy = Number(dane && dane.grupy) || 0;
+    const bezGrup = Number(dane && dane.bez_grup) || 0;
+
     el.probkiZywe.textContent = String(zywe);
     el.probkiAtak.textContent = String(atak);
+    el.grupyProbek.textContent = String(grupy);
     el.razemProbekZycia.textContent = String(razem);
+
+    const ostrzezenia = [];
+    if (razem > 0 && grupy < 5) {
+      ostrzezenia.push(
+        `Za mało grup (${grupy}). Do uczciwego podziału potrzebne co najmniej 5, a najlepiej 10+.`,
+      );
+    }
+    if (bezGrup > 0) {
+      ostrzezenia.push(
+        `${bezGrup} próbek nie ma nazwy grupy. Zapisuj je z polem „Grupa”, żeby ten sam atak nie trafił jednocześnie do treningu i testu.`,
+      );
+    }
+    if (ostrzezenia.length) {
+      el.alertGrupProbek.textContent = ostrzezenia.join(' ');
+      el.alertGrupProbek.classList.remove('d-none');
+    } else {
+      el.alertGrupProbek.classList.add('d-none');
+    }
 
     const gotowe = Boolean(dane && dane.gotowe);
     el.statusOcenyZycia.textContent = gotowe
@@ -1462,13 +1487,24 @@
   }
 
   async function zapiszProbowkeZycia(klasa) {
+    const grupa = el.grupaProbek ? el.grupaProbek.value.trim() : '';
+    if (grupa) {
+      try {
+        localStorage.setItem('grupaProbek', grupa);
+      } catch (blad) {
+        // Prywatny tryb przeglądarki może blokować localStorage - nie szkodzi.
+      }
+    }
     try {
-      const dane = await wyslij('/api/antyspoofing/zapisz', { klasa });
+      const dane = await wyslij('/api/antyspoofing/zapisz', { klasa, grupa });
       renderProbkiZycia(dane.zbior);
+      const opisGrupy = dane.probka && dane.probka.grupa
+        ? ` (grupa: ${dane.probka.grupa})`
+        : '';
       pokazInfo(
         klasa === 'zywe'
-          ? 'Zapisano próbkę żywej twarzy.'
-          : 'Zapisano próbkę ataku (zdjęcie lub ekran).',
+          ? `Zapisano próbkę żywej twarzy${opisGrupy}.`
+          : `Zapisano próbkę ataku${opisGrupy}.`,
       );
     } catch (blad) {
       pokazBlad(blad.message);
@@ -3141,6 +3177,15 @@
 
   // ----------------------------------------------------------------- init
   function init() {
+    try {
+      const zapisanaGrupa = localStorage.getItem('grupaProbek');
+      if (zapisanaGrupa && el.grupaProbek) {
+        el.grupaProbek.value = zapisanaGrupa;
+      }
+    } catch (blad) {
+      // Brak dostępu do localStorage nie blokuje panelu.
+    }
+
     el.btnStart.addEventListener('click', start);
     el.btnStop.addEventListener('click', () => stop());
 

@@ -801,6 +801,7 @@ def utworz_aplikacje(
     def antyspoofing_zapisz():
         dane = request.get_json(silent=True) or {}
         klasa = str(dane.get("klasa", "")).strip()
+        grupa = str(dane.get("grupa", "")).strip() or None
         if klasa not in ("zywe", "atak"):
             return (
                 jsonify(
@@ -812,7 +813,7 @@ def utworz_aplikacje(
                 400,
             )
         try:
-            probka = strumien.zapisz_probowke(klasa)
+            probka = strumien.zapisz_probowke(klasa, grupa=grupa)
         except ValueError as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 400
         except RuntimeError as blad:

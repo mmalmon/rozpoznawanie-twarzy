@@ -44,6 +44,7 @@ się nauczył.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from datetime import datetime
@@ -214,6 +215,110 @@ def policz_probki(folder: Path | None = None) -> dict:
         "atak": liczby["atak"],
         "razem": liczby["zywe"] + liczby["atak"],
         "gotowe": liczby["zywe"] > 0 and liczby["atak"] > 0,
+    }
+
+
+def audyt_zbioru(folder: Path | None = None) -> dict:
+    """Sprawdza, czy zebrane próbki nadają się do uczciwego treningu.
+
+    Zwraca liczby, listę grup i ostrzeżenia. Najważniejsze pytania:
+    - czy są obie klasy,
+    - czy jest dość różnych grup (podział idzie całymi grupami),
+    - czy próbki mają nazwę grupy (inaczej ten sam atak może przeciec),
+    - czy nie ma identycznych plików i dużej przewagi jednej klasy.
+    """
+    baza = Path(folder or FOLDER_PROBEK)
+    try:
+        probki = wczytaj_probki(baza)
+    except BrakDanych:
+        probki = []
+
+    grupy: dict[str, dict[str, int]] = {}
+    z_grupami = 0
+    for probka in probki:
+        if "__" in probka["sciezka"].stem:
+            z_grupami += 1
+        wpis = grupy.setdefault(probka["grupa"], {"zywe": 0, "atak": 0})
+        wpis[probka["klasa"]] += 1
+
+    liczby = {klasa: sum(1 for p in probki if p["klasa"] == klasa) for klasa in KLASY}
+    razem = len(probki)
+    grupy_mieszane = sum(
+        1 for wpis in grupy.values() if wpis["zywe"] > 0 and wpis["atak"] > 0
+    )
+
+    # Dokładne duplikaty plików. Nie łapiemy tego samego zdjęcia po innym
+    # kodowaniu JPEG, ale najczęstszy błąd (skopiowany plik) wykryjemy.
+    skroty: dict[str, list[str]] = {}
+    for probka in probki:
+        try:
+            skrot = hashlib.sha1(probka["sciezka"].read_bytes()).hexdigest()
+        except OSError:
+            continue
+        skroty.setdefault(skrot, []).append(probka["sciezka"].name)
+    duplikaty = sum(len(lista) - 1 for lista in skroty.values() if len(lista) > 1)
+
+    ostrzezenia: list[str] = []
+    if razem == 0:
+        ostrzezenia.append(
+            "Brak próbek. Zbierz je w panelu „Żywa twarz” albo uruchom tryb demo."
+        )
+    else:
+        if liczby["zywe"] == 0 or liczby["atak"] == 0:
+            brak = "żywych" if liczby["zywe"] == 0 else "ataków"
+            ostrzezenia.append(f"Brak próbek klasy: {brak}.")
+        if len(grupy) < 5:
+            ostrzezenia.append(
+                f"Za mało różnych grup ({len(grupy)}). Podział całymi grupami "
+                "wymaga co najmniej 5, a najlepiej 10+."
+            )
+        if z_grupami < razem:
+            ostrzezenia.append(
+                f"{razem - z_grupami} próbek nie ma nazwy grupy. Każde takie "
+                "zdjęcie jest osobną grupą, więc ten sam atak może trafić "
+                "jednocześnie do treningu i testu. Zapisuj próbki z polem „Grupa”."
+            )
+        if duplikaty:
+            ostrzezenia.append(
+                f"Wykryto {duplikaty} identycznych plików. Usuń duplikaty, "
+                "bo zawyżają wynik."
+            )
+        if liczby["zywe"] and liczby["atak"]:
+            wieksza = max(liczby.values())
+            mniejsza = min(liczby.values())
+            if wieksza >= 2 * mniejsza:
+                ostrzezenia.append(
+                    f"Klasy są niezbalansowane (żywe={liczby['zywe']}, "
+                    f"atak={liczby['atak']}). Model może faworyzować liczniejszą klasę."
+                )
+
+    szczegoly = [
+        {
+            "grupa": nazwa,
+            "zywe": wpis["zywe"],
+            "atak": wpis["atak"],
+            "razem": wpis["zywe"] + wpis["atak"],
+        }
+        for nazwa, wpis in sorted(grupy.items())
+    ]
+
+    return {
+        "folder": str(baza),
+        "zywe": liczby["zywe"],
+        "atak": liczby["atak"],
+        "razem": razem,
+        "grupy": len(grupy),
+        "grupy_mieszane": grupy_mieszane,
+        "grupy_zywe": sum(1 for wpis in grupy.values() if wpis["zywe"] > 0),
+        "grupy_atak": sum(1 for wpis in grupy.values() if wpis["atak"] > 0),
+        "z_grupami": z_grupami,
+        "duplikaty": duplikaty,
+        "gotowe": liczby["zywe"] > 0 and liczby["atak"] > 0,
+        "gotowe_do_treningu": (
+            liczby["zywe"] > 0 and liczby["atak"] > 0 and len(grupy) >= 5
+        ),
+        "ostrzezenia": ostrzezenia,
+        "grupy_szczegoly": szczegoly,
     }
 
 

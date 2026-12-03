@@ -15,7 +15,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from common.uczony_antyspoofing import FOLDER_MODELU, PLIK_RAPORTU, policz_probki
+from common.uczony_antyspoofing import (
+    FOLDER_MODELU,
+    PLIK_RAPORTU,
+    audyt_zbioru,
+)
 from gui.ewaluacja import KORZEN_PROJEKTU, MenedzerEwaluacji
 
 PLIK_MODELU = FOLDER_MODELU / "model.json"
@@ -56,12 +60,17 @@ class MenedzerUczonegoAntyspoofingu(MenedzerEwaluacji):
         if self._demo:
             # Tryb demo sam zbuduje dane z data/processed.
             return None
-        liczby = policz_probki()
-        if not liczby["gotowe"]:
+        audyt = audyt_zbioru()
+        if not audyt["gotowe"]:
             return (
                 "Brak próbek w data/liveness (potrzebne obie klasy: zywe i atak). "
                 "Zbierz je w panelu „Żywa twarz” albo uruchom trening demo."
             )
+        if not audyt["gotowe_do_treningu"]:
+            powody = audyt["ostrzezenia"] or [
+                "Za mało różnych grup do uczciwego podziału danych."
+            ]
+            return " ".join(powody) + " Zbierz więcej zróżnicowanych próbek."
         return None
 
 

@@ -930,12 +930,13 @@ class StrumienKamery:
             self._blad_aktywnego = None
         return self.status()
 
-    def zapisz_probowke(self, klasa: str) -> dict:
+    def zapisz_probowke(self, klasa: str, grupa: str | None = None) -> dict:
         """Zapisuje ostatnią wykrytą twarz do zbioru próbek antyspoofingu.
 
-        ``klasa`` to "zywe" albo "atak". Używamy CZYSTEGO wycinka twarzy
-        (sprzed narysowania ramek), żeby do zbioru nie trafiły zielone/czerwone
-        prostokąty - inaczej heurystyka uczyłaby się własnych podpisów.
+        ``klasa`` to "zywe" albo "atak", a ``grupa`` to nazwa źródła (np.
+        ``osoba_01``). Używamy CZYSTEGO wycinka twarzy (sprzed narysowania
+        ramek), żeby do zbioru nie trafiły zielone/czerwone prostokąty -
+        inaczej heurystyka uczyłaby się własnych podpisów.
         """
         with self._zamek:
             tryb = self._tryb
@@ -952,7 +953,7 @@ class StrumienKamery:
                 "wyraźnie widoczna, i spróbuj ponownie."
             )
 
-        return zapisz_probowke_zbioru(wycinek, klasa)
+        return zapisz_probowke_zbioru(wycinek, klasa, grupa=grupa)
 
     def ustaw_rejestr(self, rejestr: RejestrObecnosci | None) -> None:
         """Podłącza albo odpina rejestr obecności używany przy rozpoznawaniu."""

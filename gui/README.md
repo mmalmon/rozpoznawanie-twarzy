@@ -164,7 +164,7 @@ POST /api/xai/wyjasnij          wyjaśnij decyzję (JSON: indeks, top, siatka)
 GET  /api/xai/obraz/<nazwa>     wizualizacja mapy okluzji (PNG)
 GET  /api/xai/wzorzec?plik=...  zdjęcie treningowe użyte jako wzorzec
 
-GET  /api/antyspoofing/zbior       liczba próbek i aktualny próg życia
+GET  /api/antyspoofing/zbior       liczba próbek, grup i aktualny próg życia
 POST /api/antyspoofing/zapisz      zapisz próbkę (klasa: zywe / atak)
 POST /api/antyspoofing/prog        zmień próg życia (0–1)
 POST /api/zycie/metoda             przełącz metodę oceny (heurystyka / uczony)
@@ -368,8 +368,11 @@ zmienia go natychmiast (bez restartu podglądu).
 
 Panel pozwala:
 
-- zapisywać próbki 224×224 do `data/liveness/zywe/` (`zywa_0000.jpg`, ...)
-  i `data/liveness/atak/` (`atak_0000.jpg`, ...) — przyciskami na karcie,
+- zapisywać próbki 224×224 do `data/liveness/zywe/` i `data/liveness/atak/`
+  — przyciskami na karcie. Pole **Grupa / sesja** dodaje nazwę źródła do pliku
+  (`osoba_01__zywa_0000.jpg`); wszystkie warianty jednej osoby zapisuj pod tą
+  samą grupą, żeby podział trening/test nie przeciekał. Bez nazwy grupy
+  powstają stare nazwy `zywa_0000.jpg`, a panel ostrzega o ryzyku,
 - ocenić cały zbiór jednym kliknięciem (**Oceń zbiór**): raport zawiera
   accuracy, FAR, FRR, EER, AUC z przedziałami ufności, tabelę progów,
   listę pomyłek i ostrzeżenia o zbyt małej liczbie próbek,
@@ -404,9 +407,15 @@ Model zapisujemy jako czytelny JSON w
 uruchamia dokładnie ten sam skrypt co konsola, więc wyniki są identyczne:
 
 ```bash
+python 14_uczony_antyspoofing.py --sprawdz
 python 14_uczony_antyspoofing.py --trening
 python 14_uczony_antyspoofing.py --demo
 ```
+
+**Przed treningiem** uruchom `--sprawdz` (albo patrz na ostrzeżenia pod
+licznikiem próbek). Audyt pokazuje liczbę grup, duplikaty i to, czy każda
+próbka ma nazwę grupy. Bez grup ten sam atak może trafić jednocześnie do
+treningu i testu, a wynik będzie zawyżony.
 
 **Uwaga o demo:** ataki w trybie demo są syntetyczne (rozmycie, JPEG, moiré).
 Model uczy się śladów, które sami wygenerowaliśmy, więc wynik bywa zawyżony.

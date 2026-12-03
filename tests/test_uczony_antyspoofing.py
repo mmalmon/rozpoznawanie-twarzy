@@ -17,6 +17,7 @@ from common.uczony_antyspoofing import (
     CECHY,
     BrakDanych,
     BrakModeluUczonego,
+    audyt_zbioru,
     cechy_uczone,
     grupa_z_nazwy,
     metryki_binarne,
@@ -71,6 +72,7 @@ def test_cechy_uczone_odrzucaja_zly_obraz():
 def test_grupa_z_nazwy_laczy_warianty():
     assert grupa_z_nazwy("ala__live.jpg") == "ala"
     assert grupa_z_nazwy("ala__print.jpg") == "ala"
+    assert grupa_z_nazwy("osoba_01__zywa_0001.jpg") == "osoba_01"
     assert grupa_z_nazwy("zywa_0001.jpg") == "zywa_0001"
 
 
@@ -110,6 +112,53 @@ def test_policz_probki_na_pustym_folderze(tmp_path):
     assert stan["zywe"] == 0
     assert stan["atak"] == 0
     assert stan["gotowe"] is False
+
+
+# --------------------------------------------------------------- audyt zbioru
+def _zapisz_grupe(folder, grupa: str, ile: int = 2, seed_baza: int = 0) -> None:
+    for numer in range(ile):
+        zapisz_sciezke(
+            folder / "zywe",
+            f"{grupa}__zywa_{numer:04d}.jpg",
+            obraz_twarzy(seed_baza + numer),
+        )
+        zapisz_sciezke(
+            folder / "atak",
+            f"{grupa}__atak_{numer:04d}.jpg",
+            obraz_twarzy(seed_baza + numer + 50),
+        )
+
+
+def test_audyt_zbioru_wykrywa_brak_grup_i_duplikaty(tmp_path):
+    zapisz_sciezke(tmp_path / "zywe", "zywa_0000.jpg", obraz_twarzy(0))
+    zapisz_sciezke(tmp_path / "zywe", "zywa_0001.jpg", obraz_twarzy(1))
+    zapisz_sciezke(tmp_path / "atak", "atak_0000.jpg", obraz_twarzy(2))
+    zapisz_sciezke(tmp_path / "atak", "atak_0001.jpg", obraz_twarzy(2))
+
+    audyt = audyt_zbioru(tmp_path)
+
+    assert audyt["gotowe"] is True
+    assert audyt["gotowe_do_treningu"] is False
+    assert audyt["grupy"] == 4
+    assert audyt["z_grupami"] == 0
+    assert audyt["duplikaty"] == 1
+    assert any("nazwy grupy" in tekst for tekst in audyt["ostrzezenia"])
+    assert any("Za mało różnych grup" in tekst for tekst in audyt["ostrzezenia"])
+
+
+def test_audyt_zbioru_gotowy_do_treningu(tmp_path):
+    for numer in range(6):
+        _zapisz_grupe(tmp_path, f"osoba_{numer:02d}", seed_baza=numer * 100)
+
+    audyt = audyt_zbioru(tmp_path)
+
+    assert audyt["gotowe"] is True
+    assert audyt["gotowe_do_treningu"] is True
+    assert audyt["grupy"] == 6
+    assert audyt["grupy_mieszane"] == 6
+    assert audyt["z_grupami"] == audyt["razem"]
+    assert audyt["duplikaty"] == 0
+    assert audyt["ostrzezenia"] == []
 
 
 # --------------------------------------------------------------- matematyka

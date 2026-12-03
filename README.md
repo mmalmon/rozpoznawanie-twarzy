@@ -145,7 +145,7 @@ rozpoznawanie twarzy/
 ├── 11_wyjasnij.py               # krok 9: wyjaśnianie decyzji (XAI) dla zapisanego zdjęcia
 ├── 12_antyspoofing.py           # krok 10: analiza zdjęcia i ocena zbioru próbek (żywa twarz?)
 ├── 13_aktywny_test_zycia.py     # krok 11: mrugnięcie + obrót głowy (MediaPipe Face Landmarker)
-├── 14_uczony_antyspoofing.py    # krok 12: trening i ocena modelu uczonego (heurystyka vs model)
+├── 14_uczony_antyspoofing.py    # krok 12: audyt zbioru, trening i ocena modelu uczonego
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -1323,9 +1323,40 @@ można odczytać i narysować.
    każda metoda ma próg dobrany na walidacji, inaczej porównanie byłoby
    przypadkowe.
 
+### Jak zebrać dobre próbki
+
+Najważniejsza decyzja to **grupa**. Grupa to jedno źródło: jedna osoba, jeden
+wydruk albo jedna sesja przed kamerą. W panelu wpisz ją w polu
+**Grupa / sesja** przed zapisem próbek. Wszystkie zdjęcia tej samej osoby —
+żywe, wydruk i ekran — zapisuj pod tą samą nazwą, np. `osoba_01`. Dzięki temu
+podział na trening/walidację/test nie rozdzieli wariantów jednego źródła.
+
+Praktyczny plan:
+
+- **Minimum 5 grup, najlepiej 10–20.** Przy 5 grupach podział jest bardzo
+  kruchy; przy 10+ wynik na teście zaczyna być sensowną estymacją.
+- **W każdej grupie zapisz obie klasy:** 10–20 klatek żywej twarzy, a potem
+  10–20 klatek wydruku i ekranu tej samej osoby.
+- **Różnicuj warunki:** inne osoby, oświetlenie, odległość od kamery, kąty,
+  różne wydruki i telefony. Model ma uczyć się różnicy żywa/atak, a nie
+  konkretnego zdjęcia.
+- **Nie kopiuj tych samych plików** i nie zapisuj serii identycznych klatek —
+  to zawyża wynik.
+- **Przed treningiem sprawdź zbiór:**
+
+```bash
+python 14_uczony_antyspoofing.py --sprawdz
+```
+
+Audyt pokaże liczby, grupy, duplikaty i ostrzeżenia (np. za mało grup albo
+próbki bez nazwy grupy). Dopiero potem uruchom trening.
+
 ### Uruchomienie
 
 ```bash
+# sprawdzenie zbioru przed treningiem
+python 14_uczony_antyspoofing.py --sprawdz
+
 # trening na własnych próbkach z data/liveness
 python 14_uczony_antyspoofing.py --trening
 
@@ -1571,11 +1602,11 @@ wynik zależy od losowania.
   dla każdej pary metod sprawdzacie, czy ich przedziały accuracy zachodzą
   na siebie. Wnioski zapisać słowami „nie widać różnicy” albo „różnica
   większa niż niepewność pomiaru”.
-- **Rozbudować antyspoofing z kroku 10:** dodać nową cechę (np. analizę
-  odbić światła, ruchu między klatkami albo spójności koloru skóry) i
-  sprawdzić, czy poprawia FAR/FRR. Porównajcie heurystykę z małym modelem
-  uczonym na próbkach z `data/liveness` — to dobre wprowadzenie do uczenia
-  nadzorowanego na własnych danych.
+- **Rozbudować antyspoofing z kroków 10 i 12:** dodać nową cechę (np. analizę
+  odbić światła, ruchu między klatkami albo spójności koloru skóry) do
+  heurystyki i do modelu uczonego, a potem sprawdzić, czy poprawia FAR/FRR.
+  Model z kroku 12 jest punktem wyjścia — porównajcie wersję z nową cechą
+  i bez niej na tym samym teście.
 
 ## Materiały dla nauczyciela
 
