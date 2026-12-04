@@ -31,8 +31,9 @@ w czasie rzeczywistym.
 17. [Krok 10 — antyspoofing: czy twarz jest żywa?](#krok-10--antyspoofing-czy-twarz-jest-żywa)
 18. [Krok 11 — aktywny test życia (mrugnięcie i obrót głowy)](#krok-11--aktywny-test-życia-mrugnięcie-i-obrót-głowy)
 19. [Krok 12 — uczony antyspoofing](#krok-12--uczony-antyspoofing)
-20. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
-21. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
+20. [Krok 13 — fuzja heurystyki i modelu](#krok-13--fuzja-heurystyki-i-modelu)
+21. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
+22. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -146,6 +147,7 @@ rozpoznawanie twarzy/
 ├── 12_antyspoofing.py           # krok 10: analiza zdjęcia i ocena zbioru próbek (żywa twarz?)
 ├── 13_aktywny_test_zycia.py     # krok 11: mrugnięcie + obrót głowy (MediaPipe Face Landmarker)
 ├── 14_uczony_antyspoofing.py    # krok 12: audyt zbioru, trening i ocena modelu uczonego
+├── 15_fuzja_zycia.py            # krok 13: kalibracja fuzji heurystyki i modelu
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -160,6 +162,7 @@ rozpoznawanie twarzy/
 │   ├── active_liveness.py       # aktywny test życia: EAR, obrót głowy i maszyna stanów (MediaPipe)
 │   ├── liveness.py              # antyspoofing: cechy obrazu, ocena życia, próbki, raport i wykresy
 │   ├── uczony_antyspoofing.py   # krok 12: cechy, podział grup, regresja logistyczna, model i raport
+│   ├── fuzja_zycia.py           # krok 13: łączenie heurystyki i modelu, kalibracja wagi i raport
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
 │   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose i Face; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
@@ -176,6 +179,8 @@ rozpoznawanie twarzy/
 │   ├── ewaluacja.py             # uruchamianie 07 z paskiem postępu i logiem
 │   ├── eksperymenty.py          # uruchamianie 08 z paskiem postępu i logiem
 │   ├── test_trudny.py           # uruchamianie 09 z paskiem postępu i logiem
+│   ├── uczony_antyspoofing.py   # uruchamianie 14 (trening antyspoofingu)
+│   ├── fuzja_zycia.py           # uruchamianie 15 (kalibracja fuzji)
 │   ├── tkinter_app.py           # awaryjne GUI w Tkinterze
 │   ├── templates/index.html     # widok panelu
 │   ├── static/                  # Bootstrap 5 (lokalnie), własny CSS i JS
@@ -197,7 +202,9 @@ rozpoznawanie twarzy/
 │   ├── eksperymenty/            # raport_eksperymentow.json, wyniki.csv, wykresy/*.png (po 08)
 │   ├── test_trudny/             # raport_test_trudny.json, wykresy/*.png (po 09)
 │   ├── xai/                     # raport_xai.json i wizualizacje mapy okluzji (po 11)
-│   └── antyspoofing/            # raport_antyspoofing.json i wykresy (po 12)
+│   ├── antyspoofing/            # raport_antyspoofing.json i wykresy (po 12)
+│   ├── antyspoofing_uczony/     # model.json, raport i wykresy (po 14)
+│   └── fuzja_zycia/             # regula.json, raport i wykresy fuzji (po 15)
 ├── materialy_dla_nauczyciela/   # scenariusze lekcji, karty pracy, quizy, rubryka oceny
 ├── tests/                       # testy automatyczne (pytest), bez kamery i GPU
 │   ├── conftest.py              # wspólna konfiguracja i ścieżka projektu
@@ -208,6 +215,8 @@ rozpoznawanie twarzy/
 │   ├── test_dokumentacja.py     # kontrola linków względnych w plikach .md
 │   ├── test_imgio.py            # zapis/odczyt zdjęć z polskimi znakami
 │   ├── test_liveness.py         # antyspoofing na sztucznych obrazach
+│   ├── test_uczony_antyspoofing.py  # cechy, podział grup, regresja i model
+│   ├── test_fuzja_zycia.py      # łączenie sygnałów i kalibracja fuzji
 │   ├── test_metryki.py          # FAR/FRR/EER/AUC i przedziały ufności
 │   ├── test_obraz_i_detekcja.py # wycinanie twarzy i skala podglądu
 │   ├── test_rejestr.py          # rejestr obecności w tymczasowej bazie SQLite
@@ -406,7 +415,7 @@ lit. f); patrz uwagi o prywatności wyżej.
 
 ## Testy automatyczne i CI
 
-Projekt ma ponad 120 testów `pytest`, które nie potrzebują kamery, GPU ani
+Projekt ma ponad 130 testów `pytest`, które nie potrzebują kamery, GPU ani
 prawdziwych zdjęć uczniów. To pierwsza linia obrony przed sytuacją, w której
 poprawka jednego kroku po cichu psuje inny — np. zmiana progu w rejestrze
 albo formatu pliku wzorców.
@@ -428,6 +437,9 @@ albo formatu pliku wzorców.
 - **Uczony antyspoofing** (`tests/test_uczony_antyspoofing.py`) — cechy,
   podział całymi grupami bez przecieku, regresja logistyczna, metryki,
   zapis/odczyt modelu JSON oraz trening na syntetycznym zbiorze demo.
+- **Fuzja metod** (`tests/test_fuzja_zycia.py`) — dobór wagi na walidacji,
+  łączenie składników, użycie zapisanego podziału grup i kalibracja na
+  małym, sztucznym zbiorze.
 - **Rozpoznawanie i model** (`tests/test_rozpoznawanie.py`) — wczytywanie
   wzorców, walidacja wersji pliku, wybór najlepszego kandydata, korekta progu
   i przygotowanie obrazu do sieci.
@@ -1420,6 +1432,99 @@ W zakładce **Bezpieczeństwo → Żywa twarz** możesz:
    z wynikiem na danych rzeczywistych — który jest bardziej wiarygodny?
 5. Otwórz `model.json` i znajdź cechę o największej wartości bezwzględnej
    wagi. Czy zgadza się z tym, co podpowiada intuicja z kroku 10?
+
+## Krok 13 — fuzja heurystyki i modelu
+
+W kroku 10 mieliśmy heurystykę, a w kroku 12 model uczony. Ten krok pokazuje,
+co zrobić, gdy **obie metody mają swoje mocne i słabe strony**. Zamiast
+wybierać „na oko”, łączymy ich wyniki i decydujemy na podstawie walidacji.
+
+### Po co łączyć dwie metody?
+
+- Heurystyka jest przejrzysta, ale jej progi wybraliśmy ręcznie.
+- Model uczony lepiej wykorzystuje dane, ale przy małym zbiorze bywa niestabilny.
+- Jeśli metody patrzą na obraz trochę inaczej, jedna może łapać błędy drugiej.
+
+Fuzja jest celowo prosta:
+
+```text
+wynik = waga * heurystyka + (1 - waga) * model
+```
+
+Szukamy takiej wagi, przy której na **walidacji** EER jest najmniejszy. Potem
+wybieramy próg decyzyjny również na walidacji, a wynik mierzymy **tylko na
+teście**. To ta sama zasada co w kroku 12: danych testowych nie używamy do
+podejmowania decyzji.
+
+### Co ten krok pokazuje o uczeniu?
+
+1. **Fuzja nie zawsze wygrywa.** Jeśli oba sygnały są bardzo podobne (wysoka
+   korelacja), łączenie nic nie da. Raport pokazuje korelację i tabelę metod.
+2. **Więcej sygnałów ≠ lepszy wynik.** Czasem najlepsza jest pojedyncza metoda.
+   To ważna lekcja: nie dokładaj metod bez sprawdzenia.
+3. **Podział danych nadal obowiązuje.** Model z kroku 12 zapisuje, które grupy
+   trafiły do treningu, walidacji i testu. Fuzja używa dokładnie tego podziału,
+   żeby nie oceniać modelu na zdjęciach, które widział.
+4. **Próg jest decyzją.** W zabezpieczeniach zwykle wolimy odrzucić swojego
+   użytkownika niż wpuścić atak (mniejszy FAR kosztem większego FRR).
+
+### Uruchomienie
+
+Najpierw wytrenuj model z kroku 12, potem skalibruj fuzję:
+
+```bash
+# kalibracja na tych samych próbkach co model
+python 15_fuzja_zycia.py --kalibruj
+
+# brak prawdziwych próbek? jawnie oznaczony tryb demo
+python 15_fuzja_zycia.py --demo
+
+# ocena zapisanej reguły na folderze z podfolderami zywe/atak
+python 15_fuzja_zycia.py --ocen --folder data/liveness
+
+# pojedyncze zdjęcie
+python 15_fuzja_zycia.py --zdjecie twarz.jpg
+
+# sam status zapisanej reguły (bez liczenia)
+python 15_fuzja_zycia.py --status
+```
+
+Ważne flagi: `--seed`, `--n-bootstrap`, `--model`, `--regula`, `--wyjscie`,
+`--prog` (nadpisuje próg z reguły), `--bez-zapisu`.
+
+### Co powstaje?
+
+- `models/fuzja_zycia/regula.json` — waga heurystyki i modelu, próg, metryki
+  testu i korelacja. Czytelny JSON, można otworzyć i sprawdzić.
+- `models/fuzja_zycia/raport_fuzja_zycia.json` — pełne porównanie: heurystyka,
+  model, fuzja oraz proste reguły `min`, `max`, `średnia`, `iloczyn`.
+- Cztery wykresy: rozkład wyników fuzji, dobór wagi na walidacji, porównanie
+  metod i korelacja heurystyki z modelem.
+
+### Panel GUI
+
+W zakładce **Bezpieczeństwo → Żywa twarz** doszła trzecia metoda: **Fuzja**.
+Możesz ją włączyć bez restartu kamery. Karta **Fuzja metod (Krok 13)** pozwala:
+
+- skalibrować fuzję na próbkach albo w trybie demo,
+- śledzić postęp i log,
+- zobaczyć wagę obu metod, próg, accuracy, FAR i AUC.
+
+Przy metodzie **Fuzja** panel pokazuje oba składniki wyniku i ich wagi, więc
+widać, skąd wzięła się decyzja.
+
+### Ćwiczenie
+
+1. Porównaj na tym samym teście: heurystykę, model i fuzję. Która metoda ma
+   najmniejszy FAR? Która najmniejszy FRR? Czy to ten sam wybór?
+2. Sprawdź korelację sygnałów. Czy przy wysokiej korelacji fuzja poprawiła
+   wynik? Dlaczego nie musi?
+3. Zmień `--seed` i uruchom kalibrację ponownie. Czy wybrana waga bardzo się
+   zmienia? Co to mówi o małym zbiorze?
+4. Porównaj `min`, `max`, `średnia` i `iloczyn` w tabeli. Czy prosta reguła
+   bywa lepsza od uczonej wagi? Jak byś to wyjaśnił?
+5. Zbierz więcej grup próbek i powtórz cały proces. Czy fuzja zaczyna wygrywać
+   dopiero przy większym zbiorze?
 
 ## Jak przygotować dobre materiały treningowe
 

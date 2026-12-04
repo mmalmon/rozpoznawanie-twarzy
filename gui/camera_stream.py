@@ -47,6 +47,11 @@ from common.dane_osob import (
     poprawna_nazwa,
 )
 from common.face_detector import DetektorTwarzy, WykrytaTwarz
+from common.fuzja_zycia import (
+    ocen_fuzje,
+    status_reguly as status_fuzji,
+    wczytaj_regule,
+)
 from common.imgio import zapisz_obraz
 from common.liveness import (
     DOMYSLNY_PROG as DOMYSLNY_PROG_ZYCIE,
@@ -87,11 +92,13 @@ TRYBY = (
     TRYB_TEST_ZYCIE,
 )
 
-# Dwie metody oceny życia: ręczna heurystyka z kroku 10 i model uczony
-# w kroku 12. Panel pozwala przełączać je bez restartu kamery.
+# Trzy metody oceny życia: ręczna heurystyka z kroku 10, model uczony
+# z kroku 12 i fuzja obu sygnałów z kroku 13. Panel pozwala przełączać je
+# bez restartu kamery.
 METODA_HEURYSTYKA = "heurystyka"
 METODA_UCZONY = "uczony"
-METODY_ZYCIE = (METODA_HEURYSTYKA, METODA_UCZONY)
+METODA_FUZJA = "fuzja"
+METODY_ZYCIE = (METODA_HEURYSTYKA, METODA_UCZONY, METODA_FUZJA)
 
 GRANICA_FPS = 1.0
 
@@ -170,9 +177,11 @@ class StrumienKamery:
         self._zycie: dict | None = None
         self._czas_zycia = 0.0
         self._wycinek_zycia = None
-        # Metoda oceny życia: heurystyka (krok 10) albo model uczony (krok 12).
+        # Metoda oceny życia: heurystyka (krok 10), model uczony (krok 12)
+        # albo fuzja obu sygnałów (krok 13).
         self._metoda_zycia = METODA_HEURYSTYKA
         self._model_uczony: dict | None = None
+        self._regula_fuzji: dict | None = None
         # Aktywny test życia: model landmarków, maszyna stanów i ostatni
         # wynik (wraz z oceną pasywną i decyzją łączną).
         self._detektor_landmarkow: DetektorLandmarkow | None = None
@@ -297,10 +306,12 @@ class StrumienKamery:
         # Restart: zatrzymujemy poprzedni podgląd, jeśli jeszcze działa.
         self.stop()
 
-        # Model uczony ładujemy PRZED otwarciem kamery. Gdy pliku brak,
-        # użytkownik dostaje czytelny komunikat, a urządzenie zostaje wolne.
+        # Model uczony i regułę fuzji ładujemy PRZED otwarciem kamery. Gdy
+        # pliku brak, użytkownik dostaje czytelny komunikat, a urządzenie
+        # zostaje wolne.
         model_uczony = None
-        if metoda_zycia == METODA_UCZONY:
+        regula_fuzji = None
+        if metoda_zycia in (METODA_UCZONY, METODA_FUZJA):
             try:
                 model_uczony = wczytaj_model()
             except BrakModeluUczonego as blad:
@@ -308,6 +319,15 @@ class StrumienKamery:
             except (OSError, ValueError) as blad:
                 raise RuntimeError(
                     f"Nie można wczytać modelu uczonego: {blad}"
+                ) from blad
+        if metoda_zycia == METODA_FUZJA:
+            try:
+                regula_fuzji = wczytaj_regule()
+            except BrakModeluUczonego as blad:
+                raise RuntimeError(str(blad)) from blad
+            except (OSError, ValueError) as blad:
+                raise RuntimeError(
+                    f"Nie można wczytać reguły fuzji: {blad}"
                 ) from blad
 
         try:
@@ -345,6 +365,7 @@ class StrumienKamery:
             self._prog_zycia = float(prog_zycia)
             self._metoda_zycia = metoda_zycia
             self._model_uczony = model_uczony
+            self._regula_fuzji = regula_fuzji
             self._zycie = None
             self._czas_zycia = 0.0
             self._wycinek_zycia = None
@@ -641,6 +662,7 @@ class StrumienKamery:
             prog = self._prog_zycia
             metoda = self._metoda_zycia
             model = self._model_uczony
+            regula = self._regula_fuzji
             poprzednie = self._zycie
             czas_poprzedniego = self._czas_zycia
 
@@ -663,7 +685,17 @@ class StrumienKamery:
             return
 
         try:
-            if metoda == METODA_UCZONY and model is not None:
+            if metoda == METODA_FUZJA and model is not None and regula is not None:
+                # Fuzja ma własny próg zapisany w regule, bo był dobrany na
+                # walidacji właśnie dla połączonego wyniku.
+                ocena = ocen_fuzje(wycinek, model=model, regula=regula)
+                ocena["podejrzenia"] = {}
+                ocena["powody"] = [
+                    "Fuzja łączy heurystykę (ostrość, piki widma) z modelem "
+                    "uczonym (14 cech). Waga obu sygnałów została dobrana na "
+                    "walidacji, a próg na tym samym zbiorze."
+                ]
+            elif metoda == METODA_UCZONY and model is not None:
                 ocena = ocen_zycie_uczony(wycinek, prog, model)
                 ocena["podejrzenia"] = {}
                 ocena["powody"] = [
@@ -685,11 +717,12 @@ class StrumienKamery:
                 WYGLADZANIE_ZYCIE * surowy
                 + (1.0 - WYGLADZANIE_ZYCIE) * float(poprzednie["wynik"])
             )
+        prog_oceny = float(ocena.get("prog", prog))
         ocena["wynik_surowy"] = ocena["wynik"]
         ocena["wynik"] = round(wynik, 4)
-        ocena["zywa"] = wynik >= prog
+        ocena["zywa"] = wynik >= prog_oceny
         ocena["decyzja"] = "zywa" if ocena["zywa"] else "podejrzana"
-        if ocena.get("metoda") != METODA_UCZONY:
+        if ocena.get("metoda") == METODA_HEURYSTYKA:
             ocena["powody"] = powody_decyzji(ocena["podejrzenia"], ocena["zywa"])
         ocena["x"] = int(twarz.x)
         ocena["y"] = int(twarz.y)
@@ -895,13 +928,15 @@ class StrumienKamery:
     def ustaw_metode_zycia(self, metoda: str) -> str:
         """Przełącza metodę oceny życia bez restartu kamery.
 
-        ``heurystyka`` korzysta z reguł z kroku 10, a ``uczony`` z modelu
-        zapisanego przez skrypt 14. Gdy modelu brak, rzucamy czytelny błąd.
+        ``heurystyka`` korzysta z reguł z kroku 10, ``uczony`` z modelu
+        zapisanego przez skrypt 14, a ``fuzja`` łączy oba sygnały według
+        reguły z kroku 13. Gdy brakuje pliku, rzucamy czytelny błąd.
         """
         if metoda not in METODY_ZYCIE:
             raise ValueError(f"Nieznana metoda oceny życia: {metoda}.")
         model = None
-        if metoda == METODA_UCZONY:
+        regula = None
+        if metoda in (METODA_UCZONY, METODA_FUZJA):
             try:
                 model = wczytaj_model()
             except BrakModeluUczonego as blad:
@@ -910,9 +945,19 @@ class StrumienKamery:
                 raise RuntimeError(
                     f"Nie można wczytać modelu uczonego: {blad}"
                 ) from blad
+        if metoda == METODA_FUZJA:
+            try:
+                regula = wczytaj_regule()
+            except BrakModeluUczonego as blad:
+                raise RuntimeError(str(blad)) from blad
+            except (OSError, ValueError) as blad:
+                raise RuntimeError(
+                    f"Nie można wczytać reguły fuzji: {blad}"
+                ) from blad
         with self._zamek:
             self._metoda_zycia = metoda
             self._model_uczony = model
+            self._regula_fuzji = regula
             self._zycie = None
             self._czas_zycia = 0.0
         return metoda
@@ -1035,8 +1080,10 @@ class StrumienKamery:
             return self._klatka
 
     def status(self) -> dict:
-        # Status modelu czytamy poza zamkiem - to operacja na pliku.
+        # Status modelu i reguły fuzji czytamy poza zamkiem - to operacje
+        # na plikach.
         model_status = status_modelu_uczonego()
+        fuzja_status = status_fuzji()
         with self._zamek:
             teraz = time.monotonic()
             if self._stan in (STAN_ZATRZYMANY, STAN_BLAD):
@@ -1073,6 +1120,7 @@ class StrumienKamery:
                 "metoda_zycia": self._metoda_zycia,
                 "metody_zycia": list(METODY_ZYCIE),
                 "model_uczony": model_status,
+                "fuzja": fuzja_status,
                 "zycie": self._zycie,
                 "zycie_aktualne": self._zycie is not None
                 and (teraz - self._czas_zycia <= WAZNOSC_WYNIKOW),

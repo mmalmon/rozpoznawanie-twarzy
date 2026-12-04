@@ -50,7 +50,7 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Ewaluacja** | Uruchamia `07_ewaluacja.py --postep` w osobnym procesie. Pokazuje accuracy, FAR/FRR, EER, AUC, **95% przedziały ufności**, metryki na osobę, porównanie metod, wykresy PNG i galerię pomyłek. |
 | **Eksperymenty** | Uruchamia `08_eksperymenty.py --postep` w osobnym procesie. Pokazuje wpływ liczby zdjęć, jasności, `k` w k-NN i progu decyzyjnego: tabelę wyników (z kolumną CI accuracy), cztery wykresy i automatyczne wnioski. |
 | **Test trudny** | Uruchamia `09_test_trudny.py --postep --folder data/raw_test`. Pokazuje wynik na zdjęciach z innych warunków, porównanie z łatwym testem z `07`, metryki na osobę, CI i wykresy. |
-| **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala wybrać **heurystykę** albo **model uczony**, zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg, trenować model (na próbkach lub demo) i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
+| **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala wybrać **heurystykę**, **model uczony** albo **fuzję**, zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg, trenować model (na próbkach lub demo), kalibrować fuzję i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
 | **Test życia** | Tryb **Test życia**: aktywny test z MediaPipe Face Landmarker — kalibracja, mrugnięcie i obrót głowy. Panel pokazuje polecenie, postęp, EAR, obrót, ocenę pasywną i decyzję łączną oraz pozwala zacząć od nowa. |
 | **Baza twarzy** | Miniatury, liczba zdjęć, usuwanie osoby (opcjonalnie z ponownym treningiem). |
 | **Frekwencja** | Rejestr rozpoznań w SQLite (`data/rejestr/rejestr.db`): obecni i nieobecni wybranego dnia, pierwsze/ostatnie pojawienie się, liczba rozpoznań, ostatnie wpisy, ręczne dopisywanie obecności, eksport CSV, przełącznik zapisu oraz czyszczenie dnia/całego rejestru. |
@@ -65,7 +65,8 @@ Dodatkowo:
 - TOP-3 kandydatów w rozpoznawaniu (bez zmiany logiki decyzyjnej `04`),
 - XAI na żądanie: najbliższe wzorce, mapa okluzji i zapis wizualizacji,
 - antyspoofing na żywo (tryb **Antyspoofing**), zbieranie próbek, wybór metody
-  (heurystyka / model uczony), trening modelu i ocena zbioru z metrykami
+  (heurystyka / model uczony / fuzja), trening modelu, kalibracja fuzji i
+  ocena zbioru z metrykami
   FAR/FRR/EER/AUC,
 - aktywny test życia (tryb **Test życia**): mrugnięcie + obrót głowy
   z MediaPipe, połączone z oceną pasywną w jedną decyzję.
@@ -88,8 +89,10 @@ common/rejestr.py      rejestr obecności w SQLite (zapis, frekwencja, CSV, rete
 common/xai.py          najbliższe prototypy, mapa okluzji i wizualizacja PNG
 common/liveness.py     antyspoofing: cechy obrazu, ocena, próbki, raport i wykresy
 common/uczony_antyspoofing.py  krok 12: cechy, podział grup, regresja logistyczna i model
+common/fuzja_zycia.py  krok 13: łączenie heurystyki i modelu, dobór wagi i raport
 common/active_liveness.py  aktywny test życia: EAR, obrót głowy i maszyna stanów
 gui/uczony_antyspoofing.py  subprocess 14, parser [postep], log i przerwanie
+gui/fuzja_zycia.py     subprocess 15, parser [postep], log i przerwanie
 ```
 
 - Klatki nie przechodzą przez mostek JS↔Python — serwer wystawia je jako
@@ -167,8 +170,12 @@ GET  /api/xai/wzorzec?plik=...  zdjęcie treningowe użyte jako wzorzec
 GET  /api/antyspoofing/zbior       liczba próbek, grup i aktualny próg życia
 POST /api/antyspoofing/zapisz      zapisz próbkę (klasa: zywe / atak)
 POST /api/antyspoofing/prog        zmień próg życia (0–1)
-POST /api/zycie/metoda             przełącz metodę oceny (heurystyka / uczony)
+POST /api/zycie/metoda             przełącz metodę oceny (heurystyka / uczony / fuzja)
 GET  /api/antyspoofing/model       status modelu uczonego i metryki testu
+GET  /api/antyspoofing/fuzja       status reguły fuzji i metryki testu
+GET  /api/antyspoofing/fuzja/status    stan kalibracji 15 (etap, %, log)
+POST /api/antyspoofing/fuzja/start     uruchom 15 (opcjonalnie {"demo": true})
+POST /api/antyspoofing/fuzja/stop      przerwij kalibrację 15
 GET  /api/antyspoofing/trening/status   stan treningu 14 (etap, %, log)
 POST /api/antyspoofing/trening/start    uruchom 14 (opcjonalnie {"demo": true})
 POST /api/antyspoofing/trening/stop     przerwij trening 14
@@ -422,6 +429,35 @@ Model uczy się śladów, które sami wygenerowaliśmy, więc wynik bywa zawyżo
 Raport zawsze dodaje ostrzeżenie, a prawdziwe wnioski wymagają próbek
 zebranych kamerą w panelu.
 
+### Fuzja metod (Krok 13)
+
+Trzecia metoda, **Fuzja**, łączy heurystykę z kroku 10 i model uczony z kroku
+12. Panel uruchamia `15_fuzja_zycia.py` w osobnym procesie i pokazuje:
+
+- wybór **Heurystyka / Model uczony / Fuzja** (bez restartu kamery),
+- status reguły fuzji: wagę heurystyki i modelu, próg, accuracy, FAR, AUC,
+- kalibrację **na próbkach** albo **demo**, z paskiem postępu, logiem i
+  przyciskiem **Przerwij**,
+- przy metodzie fuzji oba składniki wyniku i ich wagi — widać, jaka część
+  decyzji pochodzi z heurystyki, a jaka z modelu.
+
+Reguła zapisuje się w `models/fuzja_zycia/regula.json`, a raport i cztery
+wykresy obok. Kalibracja używa **tego samego podziału grup** co model 14:
+model zapisuje nazwy grup w `podzial_grup`, więc fuzja nie ocenia modelu na
+zdjęciach, które widział podczas treningu.
+
+```bash
+python 15_fuzja_zycia.py --kalibruj
+python 15_fuzja_zycia.py --demo
+python 15_fuzja_zycia.py --ocen --folder data/liveness
+python 15_fuzja_zycia.py --status
+```
+
+**Ważne:** fuzja nie zawsze poprawia wynik. Panel i raport pokazują korelację
+obu sygnałów oraz tabelę reguł (`min`, `max`, `średnia`, `iloczyn`). Jeśli
+korelacja jest wysoka, metody mylą się na tych samych zdjęciach i łączenie
+niewiele da.
+
 ## Aktywny test życia
 
 Zakładka **Bezpieczeństwo → Test życia** rozwiązuje ograniczenie
@@ -500,7 +536,7 @@ pip install -r requirements-dev.txt
 python -m pytest tests/test_api.py -v
 ```
 
-Cały zestaw (ponad 110 testów) uruchamia się przez `python -m pytest`.
+Cały zestaw (ponad 130 testów) uruchamia się przez `python -m pytest`.
 Szczegóły i opis CI znajdziesz w głównym
 [`README.md`](../README.md#testy-automatyczne-i-ci).
 

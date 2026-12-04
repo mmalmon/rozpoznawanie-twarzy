@@ -177,6 +177,18 @@ def test_model_emocje_i_korekta_progu(klient):
     assert dobra.get_json()["ok"] is True
 
 
+def test_antyspoofing_fuzja_ma_status(klient):
+    status = klient.get("/api/antyspoofing/fuzja")
+    assert status.status_code == 200
+    dane = status.get_json()
+    assert dane["ok"] is True
+    assert "dostepny" in dane
+
+    kalibracja = klient.get("/api/antyspoofing/fuzja/status")
+    assert kalibracja.status_code == 200
+    assert "stan" in kalibracja.get_json()
+
+
 def test_rejestr_pelny_przeplyw(klient):
     dzis = date.today().isoformat()
 

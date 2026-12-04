@@ -534,6 +534,8 @@
                   <label class="btn btn-outline-primary" for="metodaHeurystyka">Heurystyka</label>
                   <input type="radio" class="btn-check" name="metodaZycia" id="metodaUczony" value="uczony">
                   <label class="btn btn-outline-primary" for="metodaUczony">Model uczony</label>
+                  <input type="radio" class="btn-check" name="metodaZycia" id="metodaFuzja" value="fuzja">
+                  <label class="btn btn-outline-primary" for="metodaFuzja">Fuzja</label>
                 </div>
                 <div class="small text-muted mb-2" id="opisMetodyZycia">
                   Reguły z kroku 10: ostrość i piki widma. Działa bez treningu.
@@ -577,6 +579,41 @@
               </div>
             </div>
 
+            <div class="card app-card mb-3">
+              <div class="card-header d-flex align-items-center">
+                Fuzja metod (Krok 13)
+                <span class="badge text-bg-secondary ms-auto" id="badgeFuzji">Bezczynna</span>
+              </div>
+              <div class="card-body">
+                <p class="small text-muted mb-2">
+                  Fuzja łączy heurystykę i model uczony. Waga obu sygnałów jest
+                  dobierana na walidacji, a wynik sprawdzany na teście — bez
+                  zaglądania do danych testowych.
+                </p>
+                <div class="small mb-2" id="statusFuzji">—</div>
+                <div class="d-flex justify-content-between mb-1">
+                  <span class="small fw-semibold" id="etapFuzji">Gotowa do uruchomienia</span>
+                  <span class="small text-mono" id="procentFuzji">0%</span>
+                </div>
+                <div class="progress mb-3" style="height: 0.6rem;" role="progressbar" aria-label="Postęp kalibracji fuzji">
+                  <div class="progress-bar bg-primary" id="pasekFuzji" style="width: 0%"></div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                  <button class="btn btn-sm btn-primary" id="btnFuzjaStart" type="button">
+                    Skalibruj na próbkach
+                  </button>
+                  <button class="btn btn-sm btn-outline-secondary" id="btnFuzjaDemo" type="button">
+                    Kalibruj demo
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" id="btnFuzjaStop" type="button" disabled>
+                    Przerwij
+                  </button>
+                </div>
+                <div class="alert alert-warning d-none small mb-2" id="alertFuzji" role="alert"></div>
+                <pre class="log-treningu mb-0" id="logFuzji" style="max-height: 10rem;">Kalibracja nie została jeszcze uruchomiona.</pre>
+              </div>
+            </div>
+
             <div class="card app-card">
               <div class="card-header">Jak to działa?</div>
               <div class="card-body small text-muted">
@@ -588,6 +625,11 @@
                   <strong>Model uczony</strong> dostaje przykłady obu klas i sam
                   dobiera wagi 14 cech (regresja logistyczna). Próg wybieramy na
                   walidacji, a wynik mierzymy na osobnym teście.
+                </p>
+                <p class="mb-2">
+                  <strong>Fuzja</strong> łączy oba wyniki liniowo. Waga jest
+                  dobierana na walidacji, więc nie zgadujemy, która metoda jest
+                  lepsza — sprawdzamy to na danych.
                 </p>
                 <p class="mb-0">
                   To nie jest zabezpieczenie produkcyjne. Wynik demo bywa zawyżony,

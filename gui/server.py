@@ -61,6 +61,10 @@ Endpointy:
   POST /api/antyspoofing/ocen       oceń cały zbiór (raport + wykresy)
   GET  /api/antyspoofing/raport     ostatni raport JSON
   GET  /api/antyspoofing/wykres/<n> wykres PNG z models/antyspoofing
+  GET  /api/antyspoofing/fuzja      status reguły fuzji (krok 13)
+  GET  /api/antyspoofing/fuzja/status   stan kalibracji fuzji
+  POST /api/antyspoofing/fuzja/start    uruchom 15 (opcjonalnie {"demo": true})
+  POST /api/antyspoofing/fuzja/stop     przerwij kalibrację fuzji
 
   POST /api/test-zycia/reset         zacznij aktywny test życia od nowa
 """
@@ -111,6 +115,7 @@ from gui.eksperymenty import (
     PLIK_RAPORTU as PLIK_RAPORTU_EKSPERYMENTOW,
     MenedzerEksperymentow,
 )
+from gui.fuzja_zycia import MenedzerFuzjiZycia, status_fuzji
 from gui.rozpoznawanie import SilnikRozpoznawania
 from gui.test_trudny import (
     FOLDER_WYKRESOW as FOLDER_WYKRESOW_TESTU_TRUDNEGO,
@@ -261,6 +266,9 @@ def utworz_aplikacje(
 
     menedzer_uczonego = MenedzerUczonegoAntyspoofingu()
     aplikacja.menedzer_uczonego = menedzer_uczonego  # type: ignore[attr-defined]
+
+    menedzer_fuzji = MenedzerFuzjiZycia()
+    aplikacja.menedzer_fuzji = menedzer_fuzji  # type: ignore[attr-defined]
 
     @aplikacja.after_request
     def _naglowki(odpowiedz):
@@ -860,6 +868,31 @@ def utworz_aplikacje(
         dane = status_modelu_uczonego()
         dane["ok"] = True
         return jsonify(dane)
+
+    @aplikacja.get("/api/antyspoofing/fuzja")
+    def antyspoofing_fuzja():
+        dane = status_fuzji()
+        dane["ok"] = True
+        return jsonify(dane)
+
+    @aplikacja.get("/api/antyspoofing/fuzja/status")
+    def antyspoofing_fuzja_status():
+        return jsonify(menedzer_fuzji.status())
+
+    @aplikacja.post("/api/antyspoofing/fuzja/start")
+    def antyspoofing_fuzja_start():
+        dane = request.get_json(silent=True) or {}
+        demo = bool(dane.get("demo"))
+        try:
+            menedzer_fuzji.start(demo=demo)
+        except RuntimeError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 409
+        return jsonify({"ok": True, "status": menedzer_fuzji.status()})
+
+    @aplikacja.post("/api/antyspoofing/fuzja/stop")
+    def antyspoofing_fuzja_stop():
+        przerwano = menedzer_fuzji.zatrzymaj()
+        return jsonify({"ok": True, "przerwano": przerwano})
 
     @aplikacja.get("/api/antyspoofing/trening/status")
     def antyspoofing_trening_status():

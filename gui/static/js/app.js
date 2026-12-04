@@ -73,6 +73,7 @@
     badgeMetodyZycia: document.getElementById('badgeMetodyZycia'),
     metodaHeurystyka: document.getElementById('metodaHeurystyka'),
     metodaUczony: document.getElementById('metodaUczony'),
+    metodaFuzja: document.getElementById('metodaFuzja'),
     opisMetodyZycia: document.getElementById('opisMetodyZycia'),
     statusModeluUczonego: document.getElementById('statusModeluUczonego'),
     alertMetodyZycia: document.getElementById('alertMetodyZycia'),
@@ -85,6 +86,16 @@
     btnTreningUczonyStop: document.getElementById('btnTreningUczonyStop'),
     alertTreninguUczonego: document.getElementById('alertTreninguUczonego'),
     logTreninguUczonego: document.getElementById('logTreninguUczonego'),
+    badgeFuzji: document.getElementById('badgeFuzji'),
+    statusFuzji: document.getElementById('statusFuzji'),
+    etapFuzji: document.getElementById('etapFuzji'),
+    procentFuzji: document.getElementById('procentFuzji'),
+    pasekFuzji: document.getElementById('pasekFuzji'),
+    btnFuzjaStart: document.getElementById('btnFuzjaStart'),
+    btnFuzjaDemo: document.getElementById('btnFuzjaDemo'),
+    btnFuzjaStop: document.getElementById('btnFuzjaStop'),
+    alertFuzji: document.getElementById('alertFuzji'),
+    logFuzji: document.getElementById('logFuzji'),
 
     panelTestZycia: document.getElementById('panelTestZycia'),
     badgeTestZycia: document.getElementById('badgeTestZycia'),
@@ -419,9 +430,13 @@
     ostatniTestZycia: '',
     metodaZycia: 'heurystyka',
     statusModeluUczonego: null,
+    statusFuzji: null,
     treningUczony: null,
     odswiezanieTreninguUczonego: false,
     ostatniStanTreninguUczonego: '',
+    treningFuzji: null,
+    odswiezanieTreninguFuzji: false,
+    ostatniStanTreninguFuzji: '',
   };
 
   // ------------------------------------------------------------- pomocnicze
@@ -645,6 +660,8 @@
       await odswiezProbkiZycia();
       await odswiezRaportZycia();
       await odswiezTreningUczony();
+      await odswiezTreningFuzji();
+      await odswiezFuzje();
     } else if (nazwa === 'test-zycia') {
       stan.ostatniTestZycia = 'reset';
     }
@@ -799,7 +816,11 @@
     if (dane.metoda_zycia) {
       stan.metodaZycia = dane.metoda_zycia;
       const radio =
-        dane.metoda_zycia === 'uczony' ? el.metodaUczony : el.metodaHeurystyka;
+        dane.metoda_zycia === 'uczony'
+          ? el.metodaUczony
+          : dane.metoda_zycia === 'fuzja'
+            ? el.metodaFuzja
+            : el.metodaHeurystyka;
       if (radio && !radio.checked) {
         radio.checked = true;
       }
@@ -1101,21 +1122,90 @@
     }
   }
 
+  function renderStatusFuzji(fuzja) {
+    if (!fuzja || fuzja.dostepny === false) {
+      el.statusFuzji.innerHTML =
+        '<span class="text-warning-emphasis">Brak reguły fuzji.</span> ' +
+        'Najpierw wytrenuj model uczony, a potem skalibruj fuzję poniżej.';
+      return;
+    }
+    const metryki = fuzja.metryki_test || {};
+    const opis = [];
+    if (metryki.accuracy != null) {
+      opis.push(`accuracy ${formatujProcent(metryki.accuracy)}`);
+    }
+    if (metryki.far != null) {
+      opis.push(`FAR ${formatujProcent(metryki.far)}`);
+    }
+    if (metryki.auc != null) {
+      opis.push(`AUC ${formatuj(metryki.auc, 3)}`);
+    }
+    const kiedy = fuzja.wytrenowano
+      ? fuzja.wytrenowano.replace('T', ' ')
+      : '—';
+    const waga = fuzja.waga_heurystyki;
+    el.statusFuzji.innerHTML =
+      `<div>Fuzja: ${opis.join(' · ') || 'brak metryk'}</div>` +
+      `<div class="text-muted">Wytrenowano: ${escapeHtml(kiedy)}` +
+      (waga != null
+        ? ` · waga heurystyki ${formatuj(waga, 2)}, modelu ${formatuj(
+            1 - waga,
+            2,
+          )}`
+        : '') +
+      (fuzja.prog != null ? ` · próg ${formatuj(fuzja.prog, 2)}` : '') +
+      '</div>';
+  }
+
   function renderMetodeZycia(dane) {
     const metoda = (dane && dane.metoda_zycia) || 'heurystyka';
     const model = (dane && dane.model_uczony) || {};
+    const fuzja = (dane && dane.fuzja) || {};
     stan.statusModeluUczonego = model;
+    stan.statusFuzji = fuzja;
 
-    el.badgeMetodyZycia.textContent =
-      metoda === 'uczony' ? 'Model uczony' : 'Heurystyka';
+    const etykiety = {
+      heurystyka: 'Heurystyka',
+      uczony: 'Model uczony',
+      fuzja: 'Fuzja',
+    };
+    el.badgeMetodyZycia.textContent = etykiety[metoda] || metoda;
     el.badgeMetodyZycia.className = `badge ms-auto ${
-      metoda === 'uczony' ? 'text-bg-primary' : 'text-bg-secondary'
+      metoda === 'uczony'
+        ? 'text-bg-primary'
+        : metoda === 'fuzja'
+          ? 'text-bg-info'
+          : 'text-bg-secondary'
     }`;
 
-    el.opisMetodyZycia.textContent =
-      metoda === 'uczony'
-        ? 'Regresja logistyczna na 14 cechach. Próg i wagi pochodzą z treningu.'
-        : 'Reguły z kroku 10: ostrość i piki widma. Działa bez treningu.';
+    const opisy = {
+      heurystyka:
+        'Reguły z kroku 10: ostrość i piki widma. Działa bez treningu.',
+      uczony:
+        'Regresja logistyczna na 14 cechach. Próg i wagi pochodzą z treningu.',
+      fuzja:
+        'Połączenie heurystyki i modelu. Waga i próg są dobrane na walidacji.',
+    };
+    el.opisMetodyZycia.textContent = opisy[metoda] || opisy.heurystyka;
+
+    renderStatusFuzji(fuzja);
+
+    if (metoda === 'fuzja') {
+      // Karta fuzji ma własny status; nie nadpisujemy go statusem modelu.
+      if (!fuzja || fuzja.dostepny === false) {
+        el.statusModeluUczonego.innerHTML =
+          '<span class="text-warning-emphasis">Brak reguły fuzji.</span> ' +
+          'Skalibruj fuzję poniżej, gdy model uczony jest gotowy.';
+        return;
+      }
+      const metryki = fuzja.metryki_test || {};
+      el.statusModeluUczonego.innerHTML =
+        `<div>Fuzja: accuracy ${formatujProcent(metryki.accuracy)} · ` +
+        `FAR ${formatujProcent(metryki.far)} · ` +
+        `AUC ${formatuj(metryki.auc, 3)}</div>` +
+        '<div class="text-muted">Reguła łączy oba sygnały według wag z walidacji.</div>';
+      return;
+    }
 
     if (!model || model.dostepny === false) {
       el.statusModeluUczonego.innerHTML =
@@ -1157,14 +1247,19 @@
       const dane = await wyslij('/api/zycie/metoda', { metoda });
       stan.metodaZycia = dane.metoda_zycia;
       el.alertMetodyZycia.classList.add('d-none');
-      pokazInfo(
-        dane.metoda_zycia === 'uczony'
-          ? 'Włączono model uczony.'
-          : 'Włączono heurystykę z kroku 10.',
-      );
+      const komunikaty = {
+        uczony: 'Włączono model uczony.',
+        fuzja: 'Włączono fuzję heurystyki i modelu.',
+        heurystyka: 'Włączono heurystykę z kroku 10.',
+      };
+      pokazInfo(komunikaty[dane.metoda_zycia] || 'Zmieniono metodę oceny.');
     } catch (blad) {
       const poprzednia =
-        stan.metodaZycia === 'uczony' ? el.metodaUczony : el.metodaHeurystyka;
+        stan.metodaZycia === 'uczony'
+          ? el.metodaUczony
+          : stan.metodaZycia === 'fuzja'
+            ? el.metodaFuzja
+            : el.metodaHeurystyka;
       if (poprzednia) {
         poprzednia.checked = true;
       }
@@ -1279,6 +1374,115 @@
     }
   }
 
+  function renderTreningFuzji(dane) {
+    stan.treningFuzji = dane;
+    const stanTreningu = (dane && dane.stan) || 'bezczynny';
+    const dziala = stanTreningu === 'dziala';
+    const gotowe = stanTreningu === 'gotowe';
+    const blad = stanTreningu === 'blad';
+    const przerwany = stanTreningu === 'przerwany';
+
+    const etykiety = {
+      bezczynny: 'Bezczynna',
+      dziala: 'Trwa kalibracja',
+      gotowe: 'Gotowe',
+      blad: 'Błąd',
+      przerwany: 'Przerwano',
+    };
+    const klasy = {
+      bezczynny: 'text-bg-secondary',
+      dziala: 'text-bg-warning',
+      gotowe: 'text-bg-success',
+      blad: 'text-bg-danger',
+      przerwany: 'text-bg-secondary',
+    };
+    el.badgeFuzji.textContent = etykiety[stanTreningu] || stanTreningu;
+    el.badgeFuzji.className = `badge ms-auto ${
+      klasy[stanTreningu] || 'text-bg-secondary'
+    }`;
+
+    const postep = ogranicz(Number(dane && dane.postep) || 0, 0, 100);
+    el.procentFuzji.textContent = `${formatuj(postep, 0)}%`;
+    el.pasekFuzji.style.width = `${postep}%`;
+    el.pasekFuzji.className = `progress-bar ${
+      blad ? 'bg-danger' : gotowe ? 'bg-success' : 'bg-primary'
+    }`;
+
+    el.etapFuzji.textContent =
+      (dane && dane.etap) ||
+      (dziala ? 'Przygotowanie…' : 'Gotowa do uruchomienia');
+
+    el.btnFuzjaStart.disabled = dziala;
+    el.btnFuzjaDemo.disabled = dziala;
+    el.btnFuzjaStop.disabled = !dziala;
+
+    if (dane && dane.blad) {
+      el.alertFuzji.textContent = dane.blad;
+      el.alertFuzji.classList.remove('d-none');
+    } else {
+      el.alertFuzji.classList.add('d-none');
+    }
+
+    const log = (dane && dane.log) || [];
+    el.logFuzji.textContent = log.length
+      ? log.join('\n')
+      : 'Kalibracja nie została jeszcze uruchomiona.';
+    el.logFuzji.scrollTop = el.logFuzji.scrollHeight;
+
+    if (gotowe && stan.ostatniStanTreninguFuzji !== 'gotowe') {
+      odswiezStatus();
+      odswiezFuzje();
+    }
+    stan.ostatniStanTreninguFuzji = stanTreningu;
+  }
+
+  async function odswiezTreningFuzji() {
+    if (stan.odswiezanieTreninguFuzji) {
+      return;
+    }
+    stan.odswiezanieTreninguFuzji = true;
+    try {
+      renderTreningFuzji(
+        await pobierz('/api/antyspoofing/fuzja/status'),
+      );
+    } catch (_) {
+      /* pojedyncze nieudane odświeżenie ignorujemy */
+    } finally {
+      stan.odswiezanieTreninguFuzji = false;
+    }
+  }
+
+  async function odswiezFuzje() {
+    try {
+      renderStatusFuzji(await pobierz('/api/antyspoofing/fuzja'));
+    } catch (_) {
+      /* status fuzji pojawi się przy następnym odświeżeniu */
+    }
+  }
+
+  async function startTreninguFuzji(demo) {
+    try {
+      const dane = await wyslij('/api/antyspoofing/fuzja/start', { demo });
+      renderTreningFuzji(dane.status);
+      pokazInfo(
+        demo
+          ? 'Uruchomiono kalibrację fuzji na danych demo. To tylko ćwiczenie procesu.'
+          : 'Uruchomiono kalibrację fuzji na próbkach z data/liveness.',
+      );
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function stopTreninguFuzji() {
+    try {
+      await wyslij('/api/antyspoofing/fuzja/stop');
+      await odswiezTreningFuzji();
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
   function renderZycie(dane) {
     const aktywne = Boolean(dane && dane.dziala && dane.tryb === 'antyspoofing');
     const ocena = aktywne && dane.zycie_aktualne && dane.zycie ? dane.zycie : null;
@@ -1322,7 +1526,12 @@
     el.pasekZycia.className = `progress-bar ${zywa ? 'bg-success' : 'bg-danger'}`;
 
     const surowy = ocena.wynik_surowy;
-    const metoda = ocena.metoda === 'uczony' ? 'model uczony' : 'heurystyka';
+    const metoda =
+      ocena.metoda === 'uczony'
+        ? 'model uczony'
+        : ocena.metoda === 'fuzja'
+          ? 'fuzja'
+          : 'heurystyka';
     el.decyzjaZycia.textContent =
       `Wynik ${formatuj(wynik)}% przy progu ${formatuj(Number(ocena.prog) * 100)}%` +
       (surowy != null ? ` · ostatnia klatka: ${formatuj(surowy * 100)}%` : '') +
@@ -1338,7 +1547,18 @@
       liczba == null ? '—' : formatuj(liczba, miejsca);
 
     let pola;
-    if (
+    if (ocena.metoda === 'fuzja' && ocena.skladniki) {
+      // Fuzja pokazuje oba składniki i wagi, żeby było widać, skąd wziął
+      // się wynik końcowy.
+      pola = [
+        ['Heurystyka', formatujProcent(ocena.skladniki.heurystyka)],
+        ['Model uczony', formatujProcent(ocena.skladniki.uczony)],
+        ['Waga heurystyki', formatuj(ocena.waga_heurystyki, 2)],
+        ['Waga modelu', formatuj(ocena.waga_uczonego, 2)],
+        ['Wynik fuzji', formatujProcent(ocena.wynik_surowy)],
+        ['Próg decyzji', formatujProcent(ocena.prog)],
+      ];
+    } else if (
       ocena.metoda === 'uczony' &&
       Array.isArray(ocena.wklady) &&
       ocena.wklady.length
@@ -3215,6 +3435,11 @@
         zmienMetodeZycia('uczony');
       }
     });
+    el.metodaFuzja.addEventListener('change', () => {
+      if (el.metodaFuzja.checked) {
+        zmienMetodeZycia('fuzja');
+      }
+    });
     el.btnTreningUczonyStart.addEventListener('click', () =>
       startTreninguUczonego(false),
     );
@@ -3222,6 +3447,9 @@
       startTreninguUczonego(true),
     );
     el.btnTreningUczonyStop.addEventListener('click', stopTreninguUczonego);
+    el.btnFuzjaStart.addEventListener('click', () => startTreninguFuzji(false));
+    el.btnFuzjaDemo.addEventListener('click', () => startTreninguFuzji(true));
+    el.btnFuzjaStop.addEventListener('click', stopTreninguFuzji);
 
     el.progTestZycia.addEventListener('input', () => {
       el.progTestZyciaWartosc.textContent = formatuj(
@@ -3368,6 +3596,17 @@
       }
     }, 1000);
 
+    // Kalibracja fuzji: tak samo, tylko osobny menedżer i endpoint.
+    setInterval(() => {
+      if (
+        stan.widok === 'zywa-twarz' &&
+        stan.treningFuzji &&
+        stan.treningFuzji.stan === 'dziala'
+      ) {
+        odswiezTreningFuzji();
+      }
+    }, 1000);
+
     // Żywa twarz: próbki mogą się zmienić po zapisie (obsłużonym od razu),
     // ale raport warto sprawdzić też po ręcznym uruchomieniu skryptu 12.
     setInterval(() => {
@@ -3375,6 +3614,8 @@
         odswiezProbkiZycia();
         odswiezRaportZycia();
         odswiezTreningUczony();
+        odswiezTreningFuzji();
+        odswiezFuzje();
       }
     }, 5000);
   }

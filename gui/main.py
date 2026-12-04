@@ -94,6 +94,7 @@ def main() -> None:
     menedzer_eksperymentow = getattr(aplikacja, "menedzer_eksperymentow", None)
     menedzer_testu_trudnego = getattr(aplikacja, "menedzer_testu_trudnego", None)
     menedzer_uczonego = getattr(aplikacja, "menedzer_uczonego", None)
+    menedzer_fuzji = getattr(aplikacja, "menedzer_fuzji", None)
     port = _wolny_port()
     serwer = make_server("127.0.0.1", port, aplikacja, threaded=True)
     watek_serwera = threading.Thread(
@@ -135,6 +136,8 @@ def main() -> None:
             menedzer_testu_trudnego.zatrzymaj()
         if menedzer_uczonego is not None:
             menedzer_uczonego.zatrzymaj()
+        if menedzer_fuzji is not None:
+            menedzer_fuzji.zatrzymaj()
         serwer.shutdown()
 
     okno.events.closed += _posprzataj

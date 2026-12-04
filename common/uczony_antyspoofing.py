@@ -847,6 +847,17 @@ def trenuj(
         "wagi": [round(float(x), 6) for x in wagi],
         "bias": round(float(bias), 6),
         "prog": prog,
+        # Próg heurystyki dobrany na tej samej walidacji. Fuzja (krok 13)
+        # używa go, żeby porównywać obie metody w tych samych warunkach.
+        "prog_heurystyki": round(float(prog_heurystyki), 4),
+        "seed": seed,
+        # Zapisujemy, które grupy trafiły do treningu, walidacji i testu.
+        # Dzięki temu późniejsza kalibracja fuzji (krok 13) użyje DOKŁADNIE
+        # tego samego podziału i nie oceni modelu na danych, które widział.
+        "podzial_grup": {
+            nazwa: sorted({probka["grupa"] for probka in lista})
+            for nazwa, lista in podzial.items()
+        },
         "dane": dane,
         "metryki_test": metryki,
     }
