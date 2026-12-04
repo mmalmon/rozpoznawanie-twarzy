@@ -33,8 +33,9 @@ w czasie rzeczywistym.
 19. [Krok 12 — uczony antyspoofing](#krok-12--uczony-antyspoofing)
 20. [Krok 13 — fuzja heurystyki i modelu](#krok-13--fuzja-heurystyki-i-modelu)
 21. [Krok 14 — kontrola dostępu](#krok-14--kontrola-dostępu)
-22. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
-23. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
+22. [Krok 15 — test odporności](#krok-15--test-odporności)
+23. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
+24. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -150,6 +151,7 @@ rozpoznawanie twarzy/
 ├── 14_uczony_antyspoofing.py    # krok 12: audyt zbioru, trening i ocena modelu uczonego
 ├── 15_fuzja_zycia.py            # krok 13: kalibracja fuzji heurystyki i modelu
 ├── 16_kontrola_dostepu.py       # krok 14: decyzja dostępu (rozpoznanie + życie) i audyt
+├── 17_odpornosc.py              # krok 15: stres-test na ciemność, rozmycie, JPEG, szum itd.
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -167,6 +169,7 @@ rozpoznawanie twarzy/
 │   ├── fuzja_zycia.py           # krok 13: łączenie heurystyki i modelu, kalibracja wagi i raport
 │   ├── kontrola_dostepu.py      # krok 14: polityka, łączenie rozpoznania z życiem, decyzja
 │   ├── audyt_dostepu.py         # krok 14: osobny audyt decyzji w SQLite (bez zdjęć)
+│   ├── odpornosc.py             # krok 15: zniekształcenia obrazu i metryki spadku jakości
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
 │   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose i Face; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
@@ -183,6 +186,7 @@ rozpoznawanie twarzy/
 │   ├── ewaluacja.py             # uruchamianie 07 z paskiem postępu i logiem
 │   ├── eksperymenty.py          # uruchamianie 08 z paskiem postępu i logiem
 │   ├── test_trudny.py           # uruchamianie 09 z paskiem postępu i logiem
+│   ├── odpornosc.py             # uruchamianie 17 z paskiem postępu i logiem
 │   ├── uczony_antyspoofing.py   # uruchamianie 14 (trening antyspoofingu)
 │   ├── fuzja_zycia.py           # uruchamianie 15 (kalibracja fuzji)
 │   ├── tkinter_app.py           # awaryjne GUI w Tkinterze
@@ -1670,6 +1674,111 @@ Prawdziwa kontrola dostępu to znacznie więcej niż ten projekt: kamery IR,
 czynnik „coś, co masz”, limity prób, ochrona przed replay i regularny
 przegląd progów. Ten etap ma pokazać **architekturę decyzji**, nie gotowy
 produkt.
+
+## Krok 15 — test odporności
+
+Ewaluacja (krok 7) mówi, **jak dobrze** model działa na czystych zdjęciach.
+Ten krok zadaje inne pytanie: **jak szybko jakość spada**, gdy obraz przestaje
+być idealny? W prawdziwej klasie kamera bywa ciemna, rozmazana albo zdjęcie
+jest mocno skompresowane. Model, który działa tylko na idealnych kadrach, nie
+nadaje się do użycia.
+
+### Jakie zniekształcenia sprawdzamy?
+
+Wszystkie są nakładane programowo na zdjęcia z `data/processed/test` — tylko
+numpy, Pillow i OpenCV, bez nowych bibliotek i bez GPU:
+
+| Wariant | Co robimy | Co to symuluje |
+| --- | --- | --- |
+| `oryginal` | brak zmian | punkt odniesienia |
+| `ciemno` | jasność × 0,55 | słabe oświetlenie |
+| `jasno` | jasność × 1,55 | okno lub lampa w kadrze |
+| `rozmycie` | rozmycie Gaussa | poruszenie ręki, nieostra kamera |
+| `jpeg` | JPEG jakość 25 | kompresja zdjęć wysyłanych online |
+| `szum` | szum Gaussa | tani czujnik, słabe światło |
+| `niska_rozdzielczosc` | 48×48 px i z powrotem | stara kamerka internetowa |
+| `obrot` | obrót o 8° | twarz nieidealnie prosto |
+| `kadr` | przycięcie 78% i powiększenie | twarz bliżej krawędzi kadru |
+
+Dla każdego wariantu liczymy **te same metryki co w ewaluacji**: accuracy
+zamkniętą i otwartą, FAR, FRR, EER i AUC. Progi podobieństwa pochodzą z
+`models/wzorce_osob.json` i **nie są zmieniane** — mierzymy gotowy model, a nie
+dopasowujemy go do testu. Najważniejsza kolumna to **Δ accuracy**: różnica
+względem wariantu `oryginal`.
+
+### Uruchomienie
+
+```bash
+# pełny test (wszystkie zdjęcia testowe, wszystkie warianty)
+python 17_odpornosc.py
+
+# szybki test na 10 zdjęciach z każdej klasy
+python 17_odpornosc.py --limit 10 --n-bootstrap 200
+
+# bez części dotyczącej testu życia
+python 17_odpornosc.py --bez-zycia
+
+# wersja dla panelu GUI (maszynowe linie postępu)
+python 17_odpornosc.py --postep
+```
+
+Wynik:
+
+- `models/odpornosc/raport_odpornosc.json` — metryki, delty, wnioski i ostrzeżenia,
+- `models/odpornosc/wykresy/odpornosc_metryki.png` — accuracy/FAR/FRR na wariant,
+- `models/odpornosc/wykresy/odpornosc_spadek.png` — który wariant szkodzi najbardziej,
+- opcjonalnie `odpornosc_zycie.png` — odporność heurystyki życia.
+
+### Test życia też przechodzi stres-test
+
+Jeśli w `data/liveness/zywe` i `data/liveness/atak` są próbki, ten sam zestaw
+zniekształceń przechodzi heurystyka z kroku 10. Liczymy TPR (żywe twarze
+zaakceptowane), TNR (ataki odrzucone) i accuracy. Gdy prawdziwych próbek
+brakuje, skrypt używa **zestawu demo** i wyraźnie oznacza to w raporcie oraz
+panelu. Demo pokazuje mechanizm, ale **nie jest wnioskiem z prawdziwych danych**.
+
+### Panel GUI
+
+Zakładka **Test odporności** uruchamia `17_odpornosc.py --postep` w osobnym
+procesie. Pokazuje:
+
+- pasek postępu i log,
+- tabelę metryk dla każdego wariantu wraz z Δ accuracy,
+- tabelę odporności testu życia (albo informację, że brakuje próbek),
+- wnioski i ostrzeżenia,
+- wykresy PNG.
+
+### Jak czytać wynik?
+
+- Duży spadek accuracy przy **rozmyciu** i **niskiej rozdzielczości** oznacza,
+  że model opiera się na drobnych szczegółach — to typowe dla sieci CNN.
+- Wzrost **FAR** przy zniekształceniu jest groźniejszy niż spadek accuracy:
+  model zaczyna wpuszczać obcych.
+- Spadek **FRR** (mniej odrzuceń swoich) przy jednoczesnym wzroście FAR to
+  klasyczny kompromis — model „zgaduje” częściej.
+- Wynik na wariantach `ciemno`/`jasno` pokazuje, czy augmentacja jasności z
+  kroku 3 naprawdę pomogła.
+
+### Ćwiczenie
+
+1. Uruchom test na wszystkich zdjęciach. Który wariant powoduje największy
+   spadek accuracy? Czy to ten sam, który najbardziej zwiększa FAR?
+2. Porównaj `--limit 10` i pełny test. Czy wnioski się zmieniają? Co mówi to
+   o niepewności małej próby?
+3. Dodaj do `data/liveness/zywe` i `data/liveness/atak` po kilka prawdziwych
+   próbek i uruchom test bez `--bez-zycia`. Czy heurystyka życia jest równie
+   odporna jak rozpoznawanie?
+4. Zmień w `common/odpornosc.py` siłę jednego zniekształcenia (np. jakość JPEG
+   z 25 na 10) i sprawdź, jak przesuwa się wynik. To pokazuje, że „odporność”
+   zależy od przyjętej definicji trudności.
+
+### Ograniczenia
+
+To test **symulowany**: zniekształcenia nakładamy sztucznie, więc nie
+odzwierciedlają w pełni prawdziwych warunków (inne światło, inna kamera, inny
+dzień). Prawdziwą odporność mierzy krok 9 — test trudny na zdjęciach z
+`data/raw_test`. Ten krok najlepiej traktować jako **szybki screening**: mówi,
+na co model jest wrażliwy, i podpowiada, jakie zdjęcia warto zebrać.
 
 ## Jak przygotować dobre materiały treningowe
 

@@ -42,6 +42,12 @@ Endpointy:
   GET  /api/eksperymenty/raport      ostatni raport JSON
   GET  /api/eksperymenty/wykres/<n>  wykres PNG z models/eksperymenty/wykresy
 
+  GET  /api/odpornosc/status         stan testu odporności (etap, %, log)
+  POST /api/odpornosc/start          uruchom 17_odpornosc.py
+  POST /api/odpornosc/stop           przerwij test odporności
+  GET  /api/odpornosc/raport         ostatni raport JSON
+  GET  /api/odpornosc/wykres/<n>     wykres PNG z models/odpornosc/wykresy
+
   GET  /api/rejestr/status           stan rejestru obecności
   GET  /api/rejestr/dzien            frekwencja dnia (?data=RRRR-MM-DD)
   GET  /api/rejestr/ostatnie         ostatnie rozpoznania (?limit=30)
@@ -117,6 +123,11 @@ from gui.eksperymenty import (
     MenedzerEksperymentow,
 )
 from gui.fuzja_zycia import MenedzerFuzjiZycia, status_fuzji
+from gui.odpornosc import (
+    FOLDER_WYKRESOW as FOLDER_WYKRESOW_ODPORNOSCI,
+    PLIK_RAPORTU as PLIK_RAPORTU_ODPORNOSCI,
+    MenedzerOdpornosci,
+)
 from gui.rozpoznawanie import SilnikRozpoznawania
 from gui.test_trudny import (
     FOLDER_WYKRESOW as FOLDER_WYKRESOW_TESTU_TRUDNEGO,
@@ -264,6 +275,9 @@ def utworz_aplikacje(
 
     menedzer_testu_trudnego = MenedzerTestuTrudnego()
     aplikacja.menedzer_testu_trudnego = menedzer_testu_trudnego  # type: ignore[attr-defined]
+
+    menedzer_odpornosci = MenedzerOdpornosci()
+    aplikacja.menedzer_odpornosci = menedzer_odpornosci  # type: ignore[attr-defined]
 
     menedzer_uczonego = MenedzerUczonegoAntyspoofingu()
     aplikacja.menedzer_uczonego = menedzer_uczonego  # type: ignore[attr-defined]
@@ -680,6 +694,67 @@ def utworz_aplikacje(
     @aplikacja.get("/api/test-trudny/wykres/<nazwa>")
     def test_trudny_wykres(nazwa: str):
         sciezka = _plik_ewaluacji(FOLDER_WYKRESOW_TESTU_TRUDNEGO, nazwa)
+        if sciezka is None:
+            return jsonify({"ok": False, "komunikat": "Nie ma takiego wykresu."}), 404
+        return send_file(sciezka, max_age=0)
+
+    # ------------------------------------------------------- odpornosc
+    @aplikacja.get("/api/odpornosc/status")
+    def odpornosc_status():
+        return jsonify(menedzer_odpornosci.status())
+
+    @aplikacja.post("/api/odpornosc/start")
+    def odpornosc_start():
+        try:
+            menedzer_odpornosci.start()
+        except RuntimeError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 409
+        return jsonify({"ok": True, "status": menedzer_odpornosci.status()})
+
+    @aplikacja.post("/api/odpornosc/stop")
+    def odpornosc_stop():
+        przerwano = menedzer_odpornosci.zatrzymaj()
+        return jsonify(
+            {
+                "ok": True,
+                "przerwano": przerwano,
+                "status": menedzer_odpornosci.status(),
+            }
+        )
+
+    @aplikacja.get("/api/odpornosc/raport")
+    def odpornosc_raport():
+        if not PLIK_RAPORTU_ODPORNOSCI.is_file():
+            return jsonify(
+                {
+                    "dostepny": False,
+                    "komunikat": "Brak raportu. Uruchom test odporności.",
+                }
+            )
+        try:
+            dane = json.loads(
+                PLIK_RAPORTU_ODPORNOSCI.read_text(encoding="utf-8")
+            )
+        except (OSError, json.JSONDecodeError) as blad:
+            return (
+                jsonify(
+                    {
+                        "dostepny": False,
+                        "komunikat": f"Raport jest uszkodzony: {blad}",
+                    }
+                ),
+                500,
+            )
+        dane["dostepny"] = True
+        try:
+            dane["mtime"] = int(PLIK_RAPORTU_ODPORNOSCI.stat().st_mtime)
+        except OSError:
+            dane["mtime"] = 0
+        return jsonify(dane)
+
+    @aplikacja.get("/api/odpornosc/wykres/<nazwa>")
+    def odpornosc_wykres(nazwa: str):
+        sciezka = _plik_ewaluacji(FOLDER_WYKRESOW_ODPORNOSCI, nazwa)
         if sciezka is None:
             return jsonify({"ok": False, "komunikat": "Nie ma takiego wykresu."}), 404
         return send_file(sciezka, max_age=0)

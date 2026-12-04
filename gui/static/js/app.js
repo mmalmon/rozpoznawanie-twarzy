@@ -217,6 +217,25 @@
     wykresyTestTrudny: document.getElementById('wykresyTestTrudny'),
     ostrzezeniaTestTrudny: document.getElementById('ostrzezeniaTestTrudny'),
 
+    viewOdpornosc: document.getElementById('viewOdpornosc'),
+    badgeOdpornosci: document.getElementById('badgeOdpornosci'),
+    etapOdpornosci: document.getElementById('etapOdpornosci'),
+    procentOdpornosci: document.getElementById('procentOdpornosci'),
+    pasekOdpornosci: document.getElementById('pasekOdpornosci'),
+    btnOdpornoscStart: document.getElementById('btnOdpornoscStart'),
+    btnOdpornoscStop: document.getElementById('btnOdpornoscStop'),
+    czasOdpornosci: document.getElementById('czasOdpornosci'),
+    alertOdpornosc: document.getElementById('alertOdpornosc'),
+    alertOdpornoscBlad: document.getElementById('alertOdpornoscBlad'),
+    logOdpornosci: document.getElementById('logOdpornosci'),
+    podsumowanieOdpornosci: document.getElementById('podsumowanieOdpornosci'),
+    dataRaportuOdpornosc: document.getElementById('dataRaportuOdpornosc'),
+    tabelaOdpornosci: document.getElementById('tabelaOdpornosci'),
+    tabelaZyciaOdpornosci: document.getElementById('tabelaZyciaOdpornosci'),
+    wnioskiOdpornosci: document.getElementById('wnioskiOdpornosci'),
+    wykresyOdpornosci: document.getElementById('wykresyOdpornosci'),
+    ostrzezeniaOdpornosc: document.getElementById('ostrzezeniaOdpornosc'),
+
     viewBaza: document.getElementById('viewBaza'),
     badgeBazy: document.getElementById('badgeBazy'),
     btnOdswiezBaze: document.getElementById('btnOdswiezBaze'),
@@ -331,6 +350,11 @@
       podtytul: 'Ten sam model na zdjęciach z innych warunków — czy wynik się utrzyma?',
       kamera: false,
     },
+    odpornosc: {
+      tytul: 'Test odporności',
+      podtytul: 'Ciemno, jasno, rozmycie, szum, JPEG — jak szybko spada jakość?',
+      kamera: false,
+    },
     baza: {
       tytul: 'Baza twarzy',
       podtytul: 'Podgląd i usuwanie zapisanych osób',
@@ -403,11 +427,25 @@
     przerwany: ['Przerwano', 'text-bg-secondary'],
   };
 
+  const OPIS_ODPORNOSCI = {
+    bezczynny: ['Bezczynny', 'text-bg-secondary'],
+    dziala: ['Trwa test odporności', 'text-bg-warning'],
+    gotowe: ['Gotowy', 'text-bg-success'],
+    blad: ['Błąd', 'text-bg-danger'],
+    przerwany: ['Przerwano', 'text-bg-secondary'],
+  };
+
   const OPIS_WYKRESOW_EKSPERYMENTOW = {
     wplyw_liczby_zdjec: 'Wpływ liczby zdjęć treningowych',
     wplyw_jasnosci: 'Wpływ augmentacji jasności',
     wplyw_k: 'Wpływ liczby sąsiadów k w k-NN',
     prog_decyzyjny: 'Kompromis FAR / FRR przy różnych progach',
+  };
+
+  const OPIS_WYKRESOW_ODPORNOSCI = {
+    metryki: 'Accuracy, FAR i FRR dla każdego zniekształcenia',
+    spadek_accuracy: 'Spadek accuracy względem oryginału',
+    zycie: 'Odporność testu życia (TPR / TNR)',
   };
 
   const OPIS_WYKRESOW = {
@@ -451,6 +489,8 @@
     czasRaportuEksp: null,
     raportTestuTrudnego: null,
     czasRaportuTestTrudny: null,
+    raportOdpornosci: null,
+    czasRaportuOdpornosci: null,
     ostatnieWyniki: '',
     rejestr: null,
     xaiLiczy: false,
@@ -668,6 +708,7 @@
     el.viewEwaluacja.classList.toggle('d-none', nazwa !== 'ewaluacja');
     el.viewEksperymenty.classList.toggle('d-none', nazwa !== 'eksperymenty');
     el.viewTestTrudny.classList.toggle('d-none', nazwa !== 'test-trudny');
+    el.viewOdpornosc.classList.toggle('d-none', nazwa !== 'odpornosc');
     el.viewBaza.classList.toggle('d-none', nazwa !== 'baza');
     el.viewFrekwencja.classList.toggle('d-none', nazwa !== 'frekwencja');
     el.viewAntyspoofing.classList.toggle('d-none', nazwa !== 'zywa-twarz');
@@ -699,6 +740,9 @@
     } else if (nazwa === 'test-trudny') {
       await odswiezTestTrudny();
       await odswiezRaportTestuTrudnego();
+    } else if (nazwa === 'odpornosc') {
+      await odswiezOdpornosc();
+      await odswiezRaportOdpornosci();
     } else if (nazwa === 'baza') {
       await odswiezBaze();
     } else if (nazwa === 'frekwencja') {
@@ -3087,6 +3131,257 @@
     }
   }
 
+  // -------------------------------------------------------- odpornosc
+  function renderOdpornosc(dane) {
+    const [opis, klasa] = OPIS_ODPORNOSCI[dane.stan] || OPIS_ODPORNOSCI.bezczynny;
+    el.badgeOdpornosci.textContent = opis;
+    el.badgeOdpornosci.className = `badge ms-auto ${klasa}`;
+    el.etapOdpornosci.textContent = dane.etap || 'Gotowy do uruchomienia';
+    el.procentOdpornosci.textContent = `${Math.round(dane.postep || 0)}%`;
+    el.pasekOdpornosci.style.width = `${ogranicz(dane.postep)}%`;
+
+    const trwa = dane.stan === 'dziala';
+    el.btnOdpornoscStart.disabled = trwa;
+    el.btnOdpornoscStop.disabled = !trwa;
+    el.pasekOdpornosci.classList.toggle('progress-bar-animated', trwa);
+    el.pasekOdpornosci.classList.toggle('progress-bar-striped', trwa);
+
+    el.czasOdpornosci.textContent = dane.czas_s
+      ? `Czas: ${opisCzasu(dane.czas_s)}`
+      : '—';
+
+    el.alertOdpornosc.classList.toggle('d-none', dane.stan !== 'gotowe');
+    if (dane.stan === 'gotowe') {
+      el.alertOdpornosc.textContent =
+        'Test odporności zakończony. Raport i wykresy są gotowe.';
+    }
+
+    const bladWidoczny = dane.stan === 'blad' || dane.stan === 'przerwany';
+    el.alertOdpornoscBlad.classList.toggle('d-none', !bladWidoczny);
+    if (bladWidoczny) {
+      el.alertOdpornoscBlad.textContent =
+        dane.blad || 'Test odporności nie został ukończony.';
+    }
+
+    const log = (dane.log || []).join('\n');
+    if (log && el.logOdpornosci.textContent !== log) {
+      el.logOdpornosci.textContent = log;
+      el.logOdpornosci.scrollTop = el.logOdpornosci.scrollHeight;
+    }
+  }
+
+  async function odswiezOdpornosc() {
+    try {
+      const dane = await pobierz('/api/odpornosc/status');
+      renderOdpornosc(dane);
+      if (dane.czas_raportu && dane.czas_raportu !== stan.czasRaportuOdpornosci) {
+        stan.czasRaportuOdpornosci = dane.czas_raportu;
+        await odswiezRaportOdpornosci();
+      }
+      return dane;
+    } catch (blad) {
+      pokazBlad(blad.message);
+      return null;
+    }
+  }
+
+  async function startOdpornosci() {
+    el.btnOdpornoscStart.disabled = true;
+    try {
+      await wyslij('/api/odpornosc/start');
+      el.logOdpornosci.textContent = 'Uruchamianie testu odporności…';
+      pokazInfo('Test odporności uruchomiony.');
+      await odswiezOdpornosc();
+    } catch (blad) {
+      pokazBlad(blad.message);
+      el.btnOdpornoscStart.disabled = false;
+    }
+  }
+
+  async function stopOdpornosci() {
+    el.btnOdpornoscStop.disabled = true;
+    try {
+      await wyslij('/api/odpornosc/stop');
+      await odswiezOdpornosc();
+      pokazInfo('Test odporności przerwany.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function renderRaportOdpornosci(dane) {
+    if (!dane || !dane.dostepny) {
+      el.dataRaportuOdpornosc.textContent = '—';
+      el.podsumowanieOdpornosci.innerHTML =
+        `<span class="text-muted">${escapeHtml(
+          (dane && dane.komunikat) || 'Brak raportu — uruchom test odporności.',
+        )}</span>`;
+      el.tabelaOdpornosci.innerHTML =
+        '<tr><td colspan="8" class="text-muted small">Brak danych.</td></tr>';
+      el.tabelaZyciaOdpornosci.innerHTML =
+        '<tr><td colspan="5" class="text-muted small">Brak danych.</td></tr>';
+      el.wnioskiOdpornosci.innerHTML =
+        '<span class="text-muted">Wnioski pojawią się po teście odporności.</span>';
+      el.wykresyOdpornosci.innerHTML =
+        '<div class="col-12 text-muted small">Wykresy pojawią się po teście odporności.</div>';
+      return;
+    }
+
+    stan.raportOdpornosci = dane;
+    const wersja = dane.mtime || Date.now();
+    const informacje = dane.dane || {};
+    const warianty = dane.warianty || [];
+    const bazowy =
+      warianty.find((wpis) => wpis.nazwa === 'oryginal') || warianty[0] || {};
+    const metryki = bazowy.metryki || {};
+    const ci = (metryki.przedzialy_ufnosci || {}).metryki || {};
+
+    el.dataRaportuOdpornosc.textContent = dane.wygenerowano
+      ? dane.wygenerowano.replace('T', ' ')
+      : '—';
+
+    const karty = [
+      ['Accuracy (otw.)', formatujProcent(metryki.accuracy_otwarta), `oryginał · ${formatujCI(ci.accuracy)}`],
+      ['FAR', formatujProcent(metryki.far), `${metryki.zaakceptowani_obcy ?? '—'} obcych · ${formatujCI(ci.far)}`],
+      ['FRR', formatujProcent(metryki.frr), `${metryki.odrzucone_znane ?? '—'} odrzuconych · ${formatujCI(ci.frr)}`],
+      ['EER', formatujProcent(metryki.eer), formatujCI(ci.eer)],
+      ['AUC', metryki.auc != null ? formatuj(metryki.auc, 3) : '—', formatujCI(ci.auc, false)],
+      ['Warianty', `${warianty.length}`, `zniekształceń · ${formatuj(dane.czas_s, 0)} s`],
+    ];
+
+    el.podsumowanieOdpornosci.innerHTML =
+      '<div class="row g-2">' +
+      karty
+        .map(
+          ([nazwa, wartosc, dopisek]) =>
+            '<div class="col-6"><div class="border rounded p-2 h-100">' +
+            `<div class="text-muted text-uppercase" style="font-size:.65rem;">${nazwa}</div>` +
+            `<div class="h5 mb-0 text-mono">${wartosc}</div>` +
+            `<div class="text-muted" style="font-size:.7rem;">${dopisek}</div>` +
+            '</div></div>',
+        )
+        .join('') +
+      '</div>' +
+      `<p class="small text-muted mt-2 mb-0">Osoby: ${escapeHtml(
+        (informacje.osoby || []).join(', ') || '—',
+      )}` +
+      ` · zdjęcia: ${informacje.zdjecia ?? '—'}` +
+      ` (znani: ${informacje.zdjecia_znanych ?? '—'}, obcy: ${informacje.zdjecia_obcych ?? '—'})` +
+      ` · progi: ${escapeHtml(
+        Object.entries(informacje.progi || {})
+          .map(([osoba, prog]) => `${osoba} ${formatuj(prog, 2)}`)
+          .join(', ') || '—',
+      )}</p>`;
+
+    el.tabelaOdpornosci.innerHTML = warianty.length
+      ? warianty
+          .map((wpis) => {
+            const m = wpis.metryki || {};
+            const delta = (wpis.delta || {}).accuracy_otwarta;
+            const klasaDelty =
+              delta === null || delta === undefined
+                ? 'text-muted'
+                : delta < 0
+                  ? 'text-danger'
+                  : delta > 0
+                    ? 'text-success'
+                    : 'text-muted';
+            const deltaTekst =
+              delta === null || delta === undefined
+                ? '—'
+                : `${delta > 0 ? '+' : ''}${formatujProcent(delta)}`;
+            return (
+              '<tr>' +
+              `<td class="fw-semibold">${escapeHtml(wpis.etykieta || wpis.nazwa || '—')}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(m.accuracy_zamknieta)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(m.accuracy_otwarta)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(m.far)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(m.frr)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(m.eer)}</td>` +
+              `<td class="text-end text-mono">${m.auc != null ? formatuj(m.auc, 3) : '—'}</td>` +
+              `<td class="text-end text-mono ${klasaDelty}">${deltaTekst}</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="8" class="text-muted small">Brak danych.</td></tr>';
+
+    const zycie = dane.zycie || {};
+    if (!zycie.dostepne) {
+      el.tabelaZyciaOdpornosci.innerHTML =
+        `<tr><td colspan="5" class="text-muted small">${escapeHtml(
+          zycie.powod || 'Brak próbek testu życia.',
+        )}</td></tr>`;
+    } else {
+      const wariantyZycia = zycie.warianty || [];
+      el.tabelaZyciaOdpornosci.innerHTML =
+        wariantyZycia
+          .map((wpis) => {
+            const delta = wpis.delta_accuracy;
+            const deltaTekst =
+              delta === null || delta === undefined
+                ? '—'
+                : `${delta > 0 ? '+' : ''}${formatujProcent(delta)}`;
+            return (
+              '<tr>' +
+              `<td class="fw-semibold">${escapeHtml(wpis.etykieta || wpis.nazwa || '—')}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.accuracy)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.tpr)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.tnr)}</td>` +
+              `<td class="text-end text-mono">${deltaTekst}</td>` +
+              '</tr>'
+            );
+          })
+          .join('') +
+        `<tr><td colspan="5" class="small text-muted">Źródło próbek: ${
+          zycie.demo ? 'demo (przykład, nie prawdziwe dane)' : escapeHtml(zycie.zrodlo || '—')
+        }</td></tr>`;
+    }
+
+    const wnioski = dane.wnioski || [];
+    el.wnioskiOdpornosci.innerHTML = wnioski.length
+      ? `<ol class="mb-0 ps-3">${wnioski
+          .map((tekst) => `<li class="mb-2">${escapeHtml(tekst)}</li>`)
+          .join('')}</ol>`
+      : '<span class="text-muted">Raport nie zawiera wniosków.</span>';
+
+    const wykresy = Object.entries(dane.wykresy || {});
+    el.wykresyOdpornosci.innerHTML = wykresy.length
+      ? wykresy
+          .map(([klucz, plik]) => {
+            const opis = OPIS_WYKRESOW_ODPORNOSCI[klucz] || klucz;
+            const adres = `/api/odpornosc/wykres/${encodeURIComponent(plik)}?v=${wersja}`;
+            return (
+              '<div class="col-xl-6"><div class="card h-100 border">' +
+              '<div class="card-body p-2">' +
+              `<img class="wykres-ewaluacji" src="${adres}" alt="${escapeHtml(opis)}" loading="lazy">` +
+              `<div class="small text-muted mt-2 text-center">${escapeHtml(opis)}</div>` +
+              '</div></div></div>'
+            );
+          })
+          .join('')
+      : '<div class="col-12 text-muted small">Brak wykresów.</div>';
+
+    const ostrzezenia = informacje.ostrzezenia || [];
+    el.ostrzezeniaOdpornosc.innerHTML = ostrzezenia.length
+      ? ostrzezenia
+          .map(
+            (tekst, indeks) =>
+              `<p class="${indeks === ostrzezenia.length - 1 ? 'mb-0' : 'mb-1'}">${escapeHtml(tekst)}</p>`,
+          )
+          .join('')
+      : 'Zniekształcenia są syntetyczne — to test wrażliwości, a nie zbiór trudnych zdjęć.';
+  }
+
+  async function odswiezRaportOdpornosci() {
+    try {
+      const dane = await pobierz('/api/odpornosc/raport');
+      renderRaportOdpornosci(dane);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
   // -------------------------------------------------------- test trudny
   function renderTestTrudny(dane) {
     const [opis, klasa] = OPIS_TESTU_TRUDNEGO[dane.stan] || OPIS_TESTU_TRUDNEGO.bezczynny;
@@ -3810,6 +4105,8 @@
     el.btnEksperymentyStop.addEventListener('click', stopEksperymentow);
     el.btnTestTrudnyStart.addEventListener('click', startTestuTrudnego);
     el.btnTestTrudnyStop.addEventListener('click', stopTestuTrudnego);
+    el.btnOdpornoscStart.addEventListener('click', startOdpornosci);
+    el.btnOdpornoscStop.addEventListener('click', stopOdpornosci);
     el.btnOdswiezBaze.addEventListener('click', odswiezBaze);
     el.btnPotwierdzUsun.addEventListener('click', potwierdzUsuniecie);
 
@@ -3913,6 +4210,13 @@
     setInterval(() => {
       if (stan.widok === 'test-trudny') {
         odswiezTestTrudny();
+      }
+    }, 1000);
+
+    // Test odporności: poller tylko na jego widoku.
+    setInterval(() => {
+      if (stan.widok === 'odpornosc') {
+        odswiezOdpornosc();
       }
     }, 1000);
 

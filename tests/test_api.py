@@ -310,6 +310,20 @@ def test_reset_aktywnego_testu_zycia(klient):
     assert dane["status"]["tryb"] == "detekcja"
 
 
+def test_odpornosc_status_raport_i_wykres(klient, monkeypatch, tmp_path):
+    status = klient.get("/api/odpornosc/status")
+    assert status.status_code == 200
+    assert "stan" in status.get_json()
+
+    monkeypatch.setattr(serwer, "PLIK_RAPORTU_ODPORNOSCI", tmp_path / "brak.json")
+    raport = klient.get("/api/odpornosc/raport")
+    assert raport.status_code == 200
+    assert raport.get_json()["dostepny"] is False
+
+    wykres = klient.get("/api/odpornosc/wykres/nie-ma.png")
+    assert wykres.status_code == 404
+
+
 def test_wyjasnianie_wymaga_trybu_rozpoznawania(klient):
     # FakeStrumien.wyjasnij zawsze odpowiada, ale endpoint sprawdza parametry.
     zle = klient.post("/api/xai/wyjasnij", json={"indeks": "pierwszy"})

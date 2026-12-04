@@ -20,6 +20,7 @@ w głównym `README.md`; „Skrypt / panel” pokazuje, co uruchomić.
 | 12. Uczony antyspoofing | `14_uczony_antyspoofing.py`, panel → Żywa twarz → Model uczony | Trening, metryki na teście, wagi cech, porównanie z heurystyką | uczenie nadzorowane, podział grup, walidacja/test, augmentacja, overfitting, regresja logistyczna | 3 | 3 |
 | 13. Fuzja metod | `15_fuzja_zycia.py`, panel → Żywa twarz → Fuzja | Waga heurystyki i modelu, próg, korelacja, porównanie reguł | fuzja sygnałów, kalibracja na walidacji, korelacja, kompromis FAR/FRR | 3 | 3 |
 | 14. Kontrola dostępu | `16_kontrola_dostepu.py`, panel → Kontrola dostępu | Decyzja dostęp/odmowa, polityka, audyt decyzji | obrona wielosygnałowa, polityka decyzyjna, audyt, minimalizacja danych | 4 | 5 |
+| 15. Test odporności | `17_odpornosc.py`, panel → Test odporności | Spadek accuracy/FAR/FRR przy ciemności, rozmyciu, JPEG, szumie | zniekształcenie, stres-test, wrażliwość, uogólnianie, syntetyczne dane | 3 | 3 |
 
 ## Ścieżki pracy
 
@@ -32,7 +33,7 @@ Nie wchodzimy w metryki ani trening na dużą skalę.
 
 ### Ścieżka pełna (4 lekcje)
 
-`0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14`.
+`0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15`.
 
 Cel: przejść cały cykl uczenia maszynowego i zakończyć dyskusją o
 bezpieczeństwie, prywatności i etyce.
@@ -63,7 +64,7 @@ Ocena: [`ocenianie/rubryka_oceny.md`](ocenianie/rubryka_oceny.md).
 
 ## Testy jako element projektu
 
-Etapy 0–14 pokazują działanie systemu. Warto pokazać uczniom także zaplecze
+Etapy 0–15 pokazują działanie systemu. Warto pokazać uczniom także zaplecze
 inżynierskie: testy automatyczne w `tests/` i CI w
 `.github/workflows/testy.yml`. To dobry moment, by porozmawiać o tym, że
 „działa u mnie” to za mało — kod powinien działać również po zmianie i na
