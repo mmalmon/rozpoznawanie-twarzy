@@ -456,6 +456,37 @@ body.sidebar-zwiniety .app-main {
   color: #dc3545;
 }
 
+/* ---------------------------------------------------- kontrola dostępu */
+.kontrola-wynik {
+  margin-bottom: 0.35rem;
+  color: #6c757d;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.kontrola-wynik.przyznany {
+  color: #198754;
+}
+
+.kontrola-wynik.odmowa {
+  color: #dc3545;
+}
+
+.kontrola-decyzja {
+  border-left: 3px solid #dee2e6;
+  padding-left: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.kontrola-decyzja.przyznany {
+  border-left-color: #198754;
+}
+
+.kontrola-decyzja.odmowa {
+  border-left-color: #dc3545;
+}
+
 /* -------------------------------------------------- aktywny test życia */
 .test-zycia-instrukcja {
   min-height: 2.6rem;

@@ -39,6 +39,7 @@ from common.active_liveness import (
     najwieksza_twarz,
     obrys_twarzy,
 )
+from common.audyt_dostepu import AudytDostepu
 from common.camera import otworz_kamere, wykryj_dostepne_kamery
 from common.dane_osob import (
     FOLDER_RAW,
@@ -48,11 +49,18 @@ from common.dane_osob import (
 )
 from common.face_detector import DetektorTwarzy, WykrytaTwarz
 from common.fuzja_zycia import (
-    ocen_fuzje,
     status_reguly as status_fuzji,
     wczytaj_regule,
 )
 from common.imgio import zapisz_obraz
+from common.kontrola_dostepu import (
+    DOMYSLNA_POLITYKA,
+    ODRZUCONY_ATAK,
+    ODRZUCONY_NIEZNANA,
+    ocen_zycie_metoda,
+    podejmij_decyzje,
+    podsumuj_decyzje,
+)
 from common.liveness import (
     DOMYSLNY_PROG as DOMYSLNY_PROG_ZYCIE,
     ocen_zycie,
@@ -63,7 +71,6 @@ from common.rejestr import ZRODLO_KAMERA, RejestrObecnosci
 from common.rozpoznawanie import NAZWA_NIEZNANEJ
 from common.uczony_antyspoofing import (
     BrakModeluUczonego,
-    ocen_zycie_uczony,
     status_modelu as status_modelu_uczonego,
     wczytaj_model,
 )
@@ -84,12 +91,15 @@ TRYB_ROZPOZNAWANIE = "rozpoznawanie"
 TRYB_ZBIERANIE = "zbieranie"
 TRYB_ANTYSPOOFING = "antyspoofing"
 TRYB_TEST_ZYCIE = "test_zycia"
+# Krok 14: jedna decyzja łącząca rozpoznanie tożsamości i ocenę życia.
+TRYB_KONTROLA = "kontrola"
 TRYBY = (
     TRYB_DETEKCJA,
     TRYB_ROZPOZNAWANIE,
     TRYB_ZBIERANIE,
     TRYB_ANTYSPOOFING,
     TRYB_TEST_ZYCIE,
+    TRYB_KONTROLA,
 )
 
 # Trzy metody oceny życia: ręczna heurystyka z kroku 10, model uczony
@@ -136,6 +146,7 @@ class StrumienKamery:
         self,
         silnik: SilnikRozpoznawania | None = None,
         rejestr: RejestrObecnosci | None = None,
+        audyt: AudytDostepu | None = None,
     ) -> None:
         self._zamek = threading.Lock()
         self._stop = threading.Event()
@@ -144,6 +155,9 @@ class StrumienKamery:
         # Rejestr obecności jest opcjonalny: testy mogą go nie podawać.
         self._rejestr = rejestr
         self._blad_rejestru: str | None = None
+        # Audyt decyzji kontroli dostępu (krok 14) jest opcjonalny.
+        self._audyt = audyt
+        self._blad_audytu: str | None = None
 
         self._klatka: bytes | None = None
         self._licznik_klatek = 0
@@ -177,6 +191,11 @@ class StrumienKamery:
         self._zycie: dict | None = None
         self._czas_zycia = 0.0
         self._wycinek_zycia = None
+        # Kontrola dostępu (krok 14): ostatnie decyzje dla wszystkich twarzy
+        # na klatce oraz informacja, czy polityka wymaga żywej twarzy.
+        self._decyzje: list[dict] = []
+        self._czas_decyzji = 0.0
+        self._wymagaj_zycia = True
         # Metoda oceny życia: heurystyka (krok 10), model uczony (krok 12)
         # albo fuzja obu sygnałów (krok 13).
         self._metoda_zycia = METODA_HEURYSTYKA
@@ -261,6 +280,7 @@ class StrumienKamery:
         test_trudny: bool = False,
         prog_zycia: float = DOMYSLNY_PROG_ZYCIE,
         metoda_zycia: str = METODA_HEURYSTYKA,
+        wymagaj_zycia: bool = True,
     ) -> None:
         """Otwiera kamerę i zaczyna przesyłać klatki.
 
@@ -288,12 +308,12 @@ class StrumienKamery:
                 "„Aktywny test życia”)."
             )
 
-        if tryb == TRYB_ROZPOZNAWANIE:
+        if tryb in (TRYB_ROZPOZNAWANIE, TRYB_KONTROLA):
             if self._silnik is None or not self._silnik.gotowy:
                 raise RuntimeError(
                     "Model rozpoznawania jeszcze się wczytuje. Spróbuj za chwilę."
                 )
-            self._silnik.ustaw_emocje(bool(emocje))
+            self._silnik.ustaw_emocje(bool(emocje) if tryb == TRYB_ROZPOZNAWANIE else False)
 
         if tryb == TRYB_ZBIERANIE:
             if not osoba or not poprawna_nazwa(osoba):
@@ -364,11 +384,14 @@ class StrumienKamery:
             self._cel = int(cel)
             self._prog_zycia = float(prog_zycia)
             self._metoda_zycia = metoda_zycia
+            self._wymagaj_zycia = bool(wymagaj_zycia)
             self._model_uczony = model_uczony
             self._regula_fuzji = regula_fuzji
             self._zycie = None
             self._czas_zycia = 0.0
             self._wycinek_zycia = None
+            self._decyzje = []
+            self._czas_decyzji = 0.0
             self._zapisane = 0
             self._ostatni_zapis = 0.0
             self._folder_zapisu = FOLDER_RAW_TEST if test_trudny else FOLDER_RAW
@@ -431,6 +454,8 @@ class StrumienKamery:
                     self._obsluz_antyspoofing(klatka)
                 elif tryb == TRYB_TEST_ZYCIE:
                     self._obsluz_test_zycia(klatka)
+                elif tryb == TRYB_KONTROLA:
+                    self._obsluz_kontrole(klatka)
                 else:
                     self._obsluz_detekcje(klatka)
 
@@ -589,6 +614,169 @@ class StrumienKamery:
         with self._zamek:
             self._blad_rejestru = None
 
+    # ------------------------------------------------ kontrola dostępu
+    def _obsluz_kontrole(self, klatka) -> None:
+        """Tryb kontroli dostępu: rozpoznanie + życie = jedna decyzja.
+
+        Analiza jest droższa niż w antyspoofingu (embedding + ocena życia),
+        więc - podobnie jak w rozpoznawaniu - liczymy ją w osobnym wątku.
+        Wątek kamery tylko rysuje ostatnie gotowe decyzje.
+        """
+        with self._zamek:
+            zajety = self._analiza_w_toku
+            executor = self._executor
+            if not zajety and executor is not None:
+                self._analiza_w_toku = True
+                klatka_do_analizy = klatka.copy()
+
+        if not zajety and executor is not None:
+            try:
+                executor.submit(self._analizuj_kontrole_w_tle, klatka_do_analizy)
+            except RuntimeError:
+                with self._zamek:
+                    self._analiza_w_toku = False
+
+        with self._zamek:
+            decyzje = list(self._decyzje)
+            czas_decyzji = self._czas_decyzji
+
+        if not decyzje or time.monotonic() - czas_decyzji > WAZNOSC_WYNIKOW:
+            return
+
+        for decyzja in decyzje:
+            twarz = WykrytaTwarz(
+                int(decyzja.get("x", 0)),
+                int(decyzja.get("y", 0)),
+                int(decyzja.get("szerokosc", 0)),
+                int(decyzja.get("wysokosc", 0)),
+            )
+            if decyzja.get("dostep"):
+                etykieta = (
+                    f"DOSTEP: {decyzja.get('osoba', '?')} "
+                    f"{float(decyzja.get('podobienstwo', 0.0)) * 100:.0f}%"
+                )
+                kolor = KOLOR_ZYWY
+            elif decyzja.get("status") == ODRZUCONY_ATAK:
+                wynik_zycia = decyzja.get("zycie_wynik")
+                etykieta = "ODMOWA: podejrzana twarz"
+                if wynik_zycia is not None:
+                    etykieta += f" {float(wynik_zycia) * 100:.0f}%"
+                kolor = KOLOR_PODEJRZANY
+            elif decyzja.get("status") == ODRZUCONY_NIEZNANA:
+                etykieta = "ODMOWA: nieznana osoba"
+                kolor = KOLOR_NIEZNANY
+            else:
+                etykieta = "ODMOWA: niepewny wynik"
+                kolor = KOLOR_PODEJRZANY
+            self._rysuj_twarz(klatka, twarz, etykieta, kolor)
+
+    def _analizuj_kontrole_w_tle(self, klatka) -> None:
+        """Wątek analizy kontroli dostępu: tożsamość + życie + audyt."""
+        with self._zamek:
+            silnik = self._silnik
+            metoda = self._metoda_zycia
+            prog = self._prog_zycia
+            model = self._model_uczony
+            regula = self._regula_fuzji
+            wymagaj = self._wymagaj_zycia
+            kamera = self._indeks_kamery
+            audyt = self._audyt
+            rejestr = self._rejestr
+
+        if silnik is None:
+            with self._zamek:
+                self._analiza_w_toku = False
+            return
+
+        try:
+            wyniki = silnik.analizuj(klatka)
+        except Exception as blad:  # noqa: BLE001 - błąd pokazujemy w statusie
+            with self._zamek:
+                if self._stan != STAN_ZATRZYMANY:
+                    self._stan = STAN_BLAD
+                    self._blad = f"Błąd kontroli dostępu: {blad}"
+                self._analiza_w_toku = False
+            return
+
+        polityka = dict(DOMYSLNA_POLITYKA)
+        polityka["wymagaj_zycia"] = wymagaj
+        polityka["metoda_zycia"] = metoda
+        polityka["prog_zycia"] = prog
+
+        decyzje: list[dict] = []
+        for wynik in wyniki:
+            wycinek = self._wytnij_twarz(klatka, wynik)
+            ocena = None
+            if wycinek is not None and wycinek.size:
+                ocena = self._ocen_zycie_wycinek(
+                    wycinek, prog, metoda, model, regula
+                )
+            decyzja = podejmij_decyzje(
+                wynik.get("osoba", NAZWA_NIEZNANEJ),
+                wynik.get("podobienstwo", 0.0),
+                ocena,
+                polityka,
+                prog_zycia=prog,
+            )
+            for klucz in ("x", "y", "szerokosc", "wysokosc"):
+                decyzja[klucz] = int(wynik.get(klucz, 0))
+            decyzje.append(decyzja)
+
+        if audyt is not None:
+            try:
+                for decyzja in decyzje:
+                    audyt.zapisz(decyzja, kamera=kamera, zrodlo=ZRODLO_KAMERA)
+                with self._zamek:
+                    self._blad_audytu = None
+            except Exception as blad:  # noqa: BLE001 - audyt nie może zabić kamery
+                with self._zamek:
+                    self._blad_audytu = f"Nie udało się zapisać audytu: {blad}"
+
+        if rejestr is not None:
+            for decyzja in decyzje:
+                if not decyzja.get("dostep"):
+                    continue
+                try:
+                    rejestr.zapisz(
+                        decyzja.get("osoba", ""),
+                        decyzja.get("podobienstwo"),
+                        kamera=kamera,
+                        zrodlo=ZRODLO_KAMERA,
+                    )
+                except Exception as blad:  # noqa: BLE001 - rejestr nie może zabić kamery
+                    with self._zamek:
+                        self._blad_rejestru = (
+                            f"Nie udało się zapisać do rejestru: {blad}"
+                        )
+                    break
+
+        with self._zamek:
+            self._wyniki = wyniki
+            self._decyzje = decyzje
+            self._czas_decyzji = time.monotonic()
+            self._czas_wynikow = time.monotonic()
+            self._twarze = len(wyniki)
+            self._analiza_w_toku = False
+            self._klatka_analizy = klatka
+
+    @staticmethod
+    def _wytnij_twarz(klatka, wynik: dict):
+        """Wycina twarz z CZYSTEJ klatki na podstawie współrzędnych wyniku."""
+        try:
+            x = max(0, int(wynik["x"]))
+            y = max(0, int(wynik["y"]))
+            szerokosc = int(wynik["szerokosc"])
+            wysokosc = int(wynik["wysokosc"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if szerokosc <= 0 or wysokosc <= 0:
+            return None
+        x2 = min(klatka.shape[1], x + szerokosc)
+        y2 = min(klatka.shape[0], y + wysokosc)
+        if x2 <= x or y2 <= y:
+            return None
+        return klatka[y:y2, x:x2]
+
     def _obsluz_zbieranie(self, klatka) -> None:
         """Wykrywa twarze i cyklicznie zapisuje największą z nich."""
         with self._zamek:
@@ -649,6 +837,43 @@ class StrumienKamery:
         with self._zamek:
             self._twarze = len(twarze)
 
+    def _ocen_zycie_wycinek(
+        self,
+        wycinek,
+        prog: float,
+        metoda: str,
+        model: dict | None,
+        regula: dict | None,
+    ) -> dict | None:
+        """Wspólna ocena życia dla antyspoofingu i kontroli dostępu.
+
+        Zwraca None, gdy kadr jest za mały albo brakuje modelu. Dzięki temu
+        oba tryby zachowują się identycznie i nie kopiują logiki progów.
+        """
+        try:
+            ocena = ocen_zycie_metoda(
+                wycinek, metoda, prog, model=model, regula=regula
+            )
+        except ValueError:
+            return None
+
+        if ocena.get("metoda") == METODA_HEURYSTYKA:
+            ocena.setdefault("podejrzenia", {})
+        else:
+            ocena["podejrzenia"] = {}
+            if metoda == METODA_FUZJA:
+                ocena["powody"] = [
+                    "Fuzja łączy heurystykę (ostrość, piki widma) z modelem "
+                    "uczonym (14 cech). Waga obu sygnałów została dobrana na "
+                    "walidacji, a próg na tym samym zbiorze."
+                ]
+            else:
+                ocena["powody"] = [
+                    "Model uczony łączy 14 cech obrazu (ostrość, widmo, "
+                    "kolor, kontrast). Wynik to prawdopodobieństwo klasy „żywa”."
+                ]
+        return ocena
+
     def _obsluz_antyspoofing(self, klatka) -> None:
         """Ocenia, czy największa twarz jest żywa, i rysuje wynik.
 
@@ -684,28 +909,8 @@ class StrumienKamery:
         if wycinek.size == 0:
             return
 
-        try:
-            if metoda == METODA_FUZJA and model is not None and regula is not None:
-                # Fuzja ma własny próg zapisany w regule, bo był dobrany na
-                # walidacji właśnie dla połączonego wyniku.
-                ocena = ocen_fuzje(wycinek, model=model, regula=regula)
-                ocena["podejrzenia"] = {}
-                ocena["powody"] = [
-                    "Fuzja łączy heurystykę (ostrość, piki widma) z modelem "
-                    "uczonym (14 cech). Waga obu sygnałów została dobrana na "
-                    "walidacji, a próg na tym samym zbiorze."
-                ]
-            elif metoda == METODA_UCZONY and model is not None:
-                ocena = ocen_zycie_uczony(wycinek, prog, model)
-                ocena["podejrzenia"] = {}
-                ocena["powody"] = [
-                    "Model uczony łączy 14 cech obrazu (ostrość, widmo, "
-                    "kolor, kontrast). Wynik to prawdopodobieństwo klasy „żywa”."
-                ]
-            else:
-                ocena = ocen_zycie(wycinek, prog)
-                ocena["metoda"] = METODA_HEURYSTYKA
-        except ValueError:
+        ocena = self._ocen_zycie_wycinek(wycinek, prog, metoda, model, regula)
+        if ocena is None:
             # Zbyt mała twarz - pomijamy tę klatkę, podgląd działa dalej.
             return
 
@@ -1006,6 +1211,17 @@ class StrumienKamery:
             self._rejestr = rejestr
             self._blad_rejestru = None
 
+    def ustaw_audyt(self, audyt: AudytDostepu | None) -> None:
+        """Podłącza albo odpina audyt decyzji kontroli dostępu."""
+        with self._zamek:
+            self._audyt = audyt
+            self._blad_audytu = None
+
+    @property
+    def audyt(self) -> AudytDostepu | None:
+        with self._zamek:
+            return self._audyt
+
     def wyjasnij(self, indeks: int, top: int = 5, siatka: int = 6) -> dict:
         """Wyjaśnia decyzję dla twarzy o podanym numerze z ostatniego wyniku.
 
@@ -1069,6 +1285,9 @@ class StrumienKamery:
             self._zycie = None
             self._czas_zycia = 0.0
             self._wycinek_zycia = None
+            self._decyzje = []
+            self._czas_decyzji = 0.0
+            self._blad_audytu = None
             self._aktywne_zycie = None
             self._czas_aktywnego = 0.0
             self._blad_aktywnego = None
@@ -1129,6 +1348,14 @@ class StrumienKamery:
                 and (teraz - self._czas_aktywnego <= WAZNOSC_WYNIKOW),
                 "test_zycia_dostepny": DetektorLandmarkow.dostepny(),
                 "test_zycia_blad": self._blad_aktywnego,
+                # Krok 14: ostatnie decyzje kontroli dostępu i podsumowanie.
+                "decyzje": list(self._decyzje),
+                "decyzje_aktualne": bool(self._decyzje)
+                and (teraz - self._czas_decyzji <= WAZNOSC_WYNIKOW),
+                "kontrola_podsumowanie": podsumuj_decyzje(self._decyzje),
+                "wymagaj_zycia": self._wymagaj_zycia,
+                "audyt": self._audyt is not None,
+                "audyt_blad": self._blad_audytu,
             }
 
     def strumien(self):

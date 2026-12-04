@@ -48,6 +48,7 @@ except ImportError as blad:  # pragma: no cover - zależne od środowiska
     ) from blad
 
 from common.rejestr import RejestrObecnosci
+from common.audyt_dostepu import AudytDostepu
 from gui.camera_stream import StrumienKamery
 from gui.rozpoznawanie import SilnikRozpoznawania
 from gui.server import utworz_aplikacje
@@ -84,6 +85,10 @@ def main() -> None:
     # Tworzymy go PRZED serwerem, żeby endpointy i kamera używały tej samej
     # instancji (jeden zamek i jeden cooldown na osobę).
     rejestr = RejestrObecnosci()
+    # Audyt decyzji kontroli dostępu (krok 14) to osobna baza SQLite.
+    # Podłączamy tę samą instancję do strumienia kamery i endpointów panelu.
+    audyt = AudytDostepu()
+    strumien.ustaw_audyt(audyt)
     # Skanowanie kamer trwa kilka sekund - robimy je od razu w tle,
     # żeby panel po otwarciu miał już gotową listę.
     strumien.odswiez_kamery_w_tle()

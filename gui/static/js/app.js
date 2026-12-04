@@ -109,6 +109,31 @@
     progTestZycia: document.getElementById('progTestZycia'),
     progTestZyciaWartosc: document.getElementById('progTestZyciaWartosc'),
 
+    panelKontrola: document.getElementById('panelKontrola'),
+    badgeKontroli: document.getElementById('badgeKontroli'),
+    decyzjaKontroli: document.getElementById('decyzjaKontroli'),
+    szczegolyKontroli: document.getElementById('szczegolyKontroli'),
+    listaDecyzjiKontroli: document.getElementById('listaDecyzjiKontroli'),
+    badgePolitykiKontroli: document.getElementById('badgePolitykiKontroli'),
+    metodaKontroliHeurystyka: document.getElementById('metodaKontroliHeurystyka'),
+    metodaKontroliUczony: document.getElementById('metodaKontroliUczony'),
+    metodaKontroliFuzja: document.getElementById('metodaKontroliFuzja'),
+    wymagajZyciaKontroli: document.getElementById('wymagajZyciaKontroli'),
+    progKontroli: document.getElementById('progKontroli'),
+    progKontroliWartosc: document.getElementById('progKontroliWartosc'),
+    minPodobienstwoKontroli: document.getElementById('minPodobienstwoKontroli'),
+    minPodobienstwoKontroliWartosc: document.getElementById('minPodobienstwoKontroliWartosc'),
+    btnZapiszPolitykeKontroli: document.getElementById('btnZapiszPolitykeKontroli'),
+    statusPolitykiKontroli: document.getElementById('statusPolitykiKontroli'),
+    alertKontroli: document.getElementById('alertKontroli'),
+    badgeAudytuKontroli: document.getElementById('badgeAudytuKontroli'),
+    audytKontroliInfo: document.getElementById('audytKontroliInfo'),
+    audytKontroliStatystyki: document.getElementById('audytKontroliStatystyki'),
+    tabelaAudytuKontroli: document.getElementById('tabelaAudytuKontroli'),
+    btnOdswiezAudytKontroli: document.getElementById('btnOdswiezAudytKontroli'),
+    poleWyczyscAudytKontroli: document.getElementById('poleWyczyscAudytKontroli'),
+    btnWyczyscAudytKontroli: document.getElementById('btnWyczyscAudytKontroli'),
+
     viewAntyspoofing: document.getElementById('viewAntyspoofing'),
     badgeOcenyZycia: document.getElementById('badgeOcenyZycia'),
     btnOcenZycie: document.getElementById('btnOcenZycie'),
@@ -279,6 +304,13 @@
       kamera: true,
       panel: el.panelTestZycia,
     },
+    'kontrola-dostepu': {
+      tytul: 'Kontrola dostępu',
+      podtytul: 'Rozpoznanie + żywa twarz = jedna decyzja i audyt',
+      tryb: 'kontrola',
+      kamera: true,
+      panel: el.panelKontrola,
+    },
     trening: {
       tytul: 'Trening modelu',
       podtytul: 'Podział danych, embeddingi i kalibracja progów',
@@ -322,6 +354,7 @@
     zbieranie: 'Zbieranie zdjęć',
     antyspoofing: 'Antyspoofing',
     test_zycia: 'Aktywny test życia',
+    kontrola: 'Kontrola dostępu',
   };
 
   const OPIS_STANU = {
@@ -437,6 +470,9 @@
     treningFuzji: null,
     odswiezanieTreninguFuzji: false,
     ostatniStanTreninguFuzji: '',
+    kontrolaPolityka: null,
+    kontrolaAudyt: null,
+    ostatniAudytKontroli: '',
   };
 
   // ------------------------------------------------------------- pomocnicze
@@ -563,6 +599,18 @@
     if (stan.widok === 'test-zycia') {
       return 'Kliknij „Start” i wykonaj dwa zadania: mrugnięcie oraz obrót głowy.';
     }
+    if (stan.widok === 'kontrola-dostepu') {
+      if (stan.model && stan.model.blad) {
+        return 'Nie udało się wczytać modelu rozpoznawania — szczegóły w panelu obok.';
+      }
+      if (!stan.model || (!stan.model.gotowy && !stan.model.ladowanie)) {
+        return 'Wczytywanie modelu… To może potrwać kilka sekund.';
+      }
+      if (stan.model.ladowanie) {
+        return 'Wczytywanie modelu… To może potrwać kilka sekund.';
+      }
+      return 'Kliknij „Start”, aby sprawdzać tożsamość i żywotność twarzy.';
+    }
     return 'Wybierz kamerę i kliknij „Start”.';
   }
 
@@ -637,7 +685,7 @@
       el.statusText.textContent = 'Gotowe.';
     }
 
-    if (nazwa === 'rozpoznawanie') {
+    if (nazwa === 'rozpoznawanie' || nazwa === 'kontrola-dostepu') {
       await zapewnijModel();
     } else if (nazwa === 'trening') {
       await odswiezTrening();
@@ -664,6 +712,8 @@
       await odswiezFuzje();
     } else if (nazwa === 'test-zycia') {
       stan.ostatniTestZycia = 'reset';
+    } else if (nazwa === 'kontrola-dostepu') {
+      await odswiezKontrole();
     }
 
     zastosujStatus(stan.status || {});
@@ -771,7 +821,9 @@
     // Start jest możliwy tylko, gdy znamy kamerę i (w trybie rozpoznawania)
     // model jest wczytany.
     let moznaStartowac = stan.maKamery && !dziala && !stan.zajete;
-    if (stan.widok === 'rozpoznawanie' && !(stan.model && stan.model.gotowy)) {
+    const widokWymagaModelu =
+      stan.widok === 'rozpoznawanie' || stan.widok === 'kontrola-dostepu';
+    if (widokWymagaModelu && !(stan.model && stan.model.gotowy)) {
       moznaStartowac = false;
     }
     if (stan.widok === 'test-zycia' && dane.test_zycia_dostepny === false) {
@@ -812,6 +864,23 @@
         el.progTestZyciaWartosc.textContent = formatuj(progTest, 2);
       }
     }
+    // W kontroli dostępu suwak pokazuje aktualny próg tylko wtedy, gdy kamera
+    // naprawdę działa w tym trybie. Po zatrzymaniu zostaje wartość z polityki.
+    if (
+      dziala &&
+      dane.tryb === 'kontrola' &&
+      dane.prog_zycia != null &&
+      document.activeElement !== el.progKontroli
+    ) {
+      const progKontroli = Number(dane.prog_zycia);
+      if (Math.abs(Number(el.progKontroli.value) - progKontroli) > 0.0001) {
+        el.progKontroli.value = String(progKontroli);
+        el.progKontroliWartosc.textContent = formatuj(progKontroli, 2);
+      }
+    }
+    if (dziala && dane.tryb === 'kontrola' && dane.wymagaj_zycia != null) {
+      el.wymagajZyciaKontroli.checked = Boolean(dane.wymagaj_zycia);
+    }
 
     if (dane.metoda_zycia) {
       stan.metodaZycia = dane.metoda_zycia;
@@ -848,6 +917,7 @@
     renderWynikiRozpoznawania(dane);
     renderZycie(dane);
     renderTestZycia(dane);
+    renderKontrole(dane);
   }
 
   // ------------------------------------------- rozpoznawanie: TOP-3
@@ -1692,6 +1762,244 @@
     el.btnResetTestZycia.disabled = !aktywne;
   }
 
+  // ------------------------------------------------ kontrola dostępu (krok 14)
+  function etykietaDecyzjiKontroli(decyzja) {
+    if (decyzja && decyzja.etykieta) {
+      return decyzja.etykieta;
+    }
+    return decyzja && decyzja.dostep ? 'DOSTĘP PRZYZNANY' : 'ODMOWA';
+  }
+
+  function renderKontrole(dane) {
+    const aktywne = Boolean(dane && dane.dziala && dane.tryb === 'kontrola');
+    const decyzje =
+      aktywne && dane.decyzje_aktualne && Array.isArray(dane.decyzje)
+        ? dane.decyzje
+        : [];
+
+    if (!aktywne) {
+      el.badgeKontroli.textContent = '—';
+      el.badgeKontroli.className = 'badge text-bg-secondary ms-auto';
+      el.decyzjaKontroli.textContent = '—';
+      el.decyzjaKontroli.className = 'kontrola-wynik';
+      el.szczegolyKontroli.textContent =
+        'Uruchom podgląd, aby zobaczyć decyzję dla każdej twarzy w kadrze.';
+      el.listaDecyzjiKontroli.innerHTML = '';
+      return;
+    }
+
+    if (!decyzje.length) {
+      el.badgeKontroli.textContent = 'Brak twarzy';
+      el.badgeKontroli.className = 'badge text-bg-secondary ms-auto';
+      el.decyzjaKontroli.textContent = 'Czekam na twarz';
+      el.decyzjaKontroli.className = 'kontrola-wynik';
+      el.szczegolyKontroli.textContent =
+        'Ustaw twarz przodem do kamery. Decyzja pojawi się po analizie klatki.';
+      el.listaDecyzjiKontroli.innerHTML = '';
+      return;
+    }
+
+    const pierwsza = decyzje[0];
+    const dostep = Boolean(pierwsza.dostep);
+    el.badgeKontroli.textContent = dostep ? 'Dostęp przyznany' : 'Odmowa';
+    el.badgeKontroli.className = `badge ms-auto ${
+      dostep ? 'text-bg-success' : 'text-bg-danger'
+    }`;
+    el.decyzjaKontroli.textContent = etykietaDecyzjiKontroli(pierwsza);
+    el.decyzjaKontroli.className = `kontrola-wynik ${
+      dostep ? 'przyznany' : 'odmowa'
+    }`;
+
+    const czesci = [];
+    if (pierwsza.osoba) {
+      czesci.push(`Osoba: ${pierwsza.osoba}`);
+    }
+    if (pierwsza.podobienstwo != null) {
+      czesci.push(`podobieństwo ${formatujProcent(pierwsza.podobienstwo)}`);
+    }
+    if (pierwsza.zycie_wynik != null) {
+      czesci.push(
+        `życie ${formatujProcent(pierwsza.zycie_wynik)} ` +
+          `(próg ${formatujProcent(pierwsza.zycie_prog)})`,
+      );
+    }
+    el.szczegolyKontroli.textContent = czesci.join(' · ');
+
+    el.listaDecyzjiKontroli.innerHTML = decyzje
+      .map((decyzja, indeks) => {
+        const klasa = decyzja.dostep ? 'przyznany' : 'odmowa';
+        return (
+          `<div class="kontrola-decyzja ${klasa}">` +
+          `<strong>Twarz ${indeks + 1}: ${escapeHtml(decyzja.osoba || '?')}</strong> ` +
+          `<span class="text-muted">${escapeHtml(etykietaDecyzjiKontroli(decyzja))}</span>` +
+          `<div class="text-muted">${escapeHtml(decyzja.powod || '')}</div>` +
+          '</div>'
+        );
+      })
+      .join('');
+  }
+
+  function zastosujPolitykeKontroli(polityka) {
+    if (!polityka || typeof polityka !== 'object') {
+      return;
+    }
+    stan.kontrolaPolityka = polityka;
+    const metoda = polityka.metoda_zycia || 'fuzja';
+    const radia = {
+      heurystyka: el.metodaKontroliHeurystyka,
+      uczony: el.metodaKontroliUczony,
+      fuzja: el.metodaKontroliFuzja,
+    };
+    if (radia[metoda]) {
+      radia[metoda].checked = true;
+    }
+
+    el.wymagajZyciaKontroli.checked = polityka.wymagaj_zycia !== false;
+    const prog = Number(polityka.prog_zycia ?? 0.55);
+    el.progKontroli.value = String(prog);
+    el.progKontroliWartosc.textContent = formatuj(prog, 2);
+    const minPodobienstwo = Number(polityka.min_podobienstwo ?? 0.5);
+    el.minPodobienstwoKontroli.value = String(minPodobienstwo);
+    el.minPodobienstwoKontroliWartosc.textContent = formatuj(minPodobienstwo, 2);
+
+    el.badgePolitykiKontroli.textContent =
+      `${metoda} · próg ${formatuj(prog, 2)}`;
+    el.statusPolitykiKontroli.textContent = polityka.zapisano
+      ? `Zapisano: ${String(polityka.zapisano).replace('T', ' ')}.`
+      : 'Wczytano politykę domyślną.';
+  }
+
+  async function wczytajPolitykeKontroli() {
+    const dane = await pobierz('/api/kontrola/polityka');
+    zastosujPolitykeKontroli(dane.polityka || {});
+  }
+
+  async function zapiszPolitykeKontroli() {
+    const wybrana = document.querySelector(
+      'input[name="metodaKontroli"]:checked',
+    );
+    const dane = {
+      metoda_zycia: wybrana ? wybrana.value : 'fuzja',
+      prog_zycia: Number.parseFloat(el.progKontroli.value),
+      min_podobienstwo: Number.parseFloat(el.minPodobienstwoKontroli.value),
+      wymagaj_zycia: el.wymagajZyciaKontroli.checked,
+    };
+    el.btnZapiszPolitykeKontroli.disabled = true;
+    try {
+      const odpowiedz = await wyslij('/api/kontrola/polityka', dane);
+      zastosujPolitykeKontroli(odpowiedz.polityka || dane);
+      pokazInfo('Zapisano politykę kontroli dostępu.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      el.btnZapiszPolitykeKontroli.disabled = false;
+    }
+  }
+
+  function renderAudytKontroli(dane) {
+    stan.kontrolaAudyt = dane;
+    if (!dane || dane.dostepny === false) {
+      el.badgeAudytuKontroli.textContent = '0';
+      el.audytKontroliInfo.textContent =
+        (dane && dane.komunikat) || 'Audyt nie jest podłączony.';
+      el.audytKontroliStatystyki.textContent = '—';
+      el.tabelaAudytuKontroli.innerHTML =
+        '<tr><td colspan="5" class="text-muted small">Brak wpisów.</td></tr>';
+      return;
+    }
+
+    const status = dane.status || {};
+    const wpisy = Array.isArray(dane.ostatnie) ? dane.ostatnie : [];
+    el.badgeAudytuKontroli.textContent = String(status.liczba_wpisow ?? 0);
+    el.audytKontroliInfo.textContent =
+      `Plik: ${status.plik || '—'} · wpisy: ${status.liczba_wpisow ?? 0} ` +
+      `(dzisiaj: ${status.liczba_dzis ?? 0}) · retencja: ${status.retencja_dni ?? 90} dni.`;
+    const statystyki = status.statystyki_dzis || {};
+    el.audytKontroliStatystyki.textContent =
+      `Dzisiaj: przyznane=${statystyki.przyznane ?? 0}, ` +
+      `nieznana=${statystyki.odrzucone_nieznana ?? 0}, ` +
+      `atak=${statystyki.odrzucone_atak ?? 0}, ` +
+      `niepewne=${statystyki.odrzucone_niepewne ?? 0}.`;
+
+    if (!wpisy.length) {
+      el.tabelaAudytuKontroli.innerHTML =
+        '<tr><td colspan="5" class="text-muted small">Brak wpisów.</td></tr>';
+      return;
+    }
+
+    el.tabelaAudytuKontroli.innerHTML = wpisy
+      .map((wpis) => {
+        const dostep = Boolean(wpis.dostep);
+        const podobienstwo =
+          wpis.podobienstwo == null
+            ? '—'
+            : formatujProcent(wpis.podobienstwo);
+        const zycie =
+          wpis.zycie_wynik == null ? '—' : formatujProcent(wpis.zycie_wynik);
+        const etykieta =
+          wpis.status === 'przyznany'
+            ? 'Dostęp'
+            : wpis.status === 'odrzucony_atak'
+              ? 'Atak'
+              : wpis.status === 'odrzucony_nieznana'
+                ? 'Nieznana'
+                : 'Niepewny';
+        return (
+          '<tr>' +
+          `<td class="ps-3 text-nowrap">${escapeHtml(godzina(wpis.czas))}</td>` +
+          `<td>${escapeHtml(wpis.osoba || '?')}</td>` +
+          `<td><span class="badge ${dostep ? 'text-bg-success' : 'text-bg-danger'}">${etykieta}</span></td>` +
+          `<td class="text-end">${podobienstwo}</td>` +
+          `<td class="text-end">${zycie}</td>` +
+          '</tr>'
+        );
+      })
+      .join('');
+  }
+
+  async function odswiezAudytKontroli() {
+    try {
+      const dane = await pobierz('/api/kontrola/audyt?limit=20');
+      renderAudytKontroli(dane);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function odswiezKontrole() {
+    try {
+      const [polityka, audyt] = await Promise.all([
+        pobierz('/api/kontrola/polityka'),
+        pobierz('/api/kontrola/audyt?limit=20'),
+      ]);
+      zastosujPolitykeKontroli(polityka.polityka || {});
+      renderAudytKontroli(audyt);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function wyczyscAudytKontroli() {
+    const potwierdzenie = el.poleWyczyscAudytKontroli.value.trim();
+    if (!potwierdzenie) {
+      pokazBlad('Wpisz WYCZYSC, aby potwierdzić usunięcie audytu.');
+      return;
+    }
+    el.btnWyczyscAudytKontroli.disabled = true;
+    try {
+      const dane = await wyslij('/api/kontrola/audyt/wyczysc', {
+        potwierdzenie,
+      });
+      el.poleWyczyscAudytKontroli.value = '';
+      pokazInfo(`Usunięto ${dane.usunieto ?? 0} wpisów audytu.`);
+      await odswiezAudytKontroli();
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      el.btnWyczyscAudytKontroli.disabled = false;
+    }
+  }
+
   async function resetujTestZycia() {
     try {
       const dane = await wyslij('/api/test-zycia/reset', {});
@@ -2072,6 +2380,18 @@
     } else if (widok.tryb === 'test_zycia') {
       daneStartu.tryb = 'test_zycia';
       daneStartu.prog_zycia = Number.parseFloat(el.progTestZycia.value);
+    } else if (widok.tryb === 'kontrola') {
+      if (!stan.model || !stan.model.gotowy) {
+        pokazBlad('Model rozpoznawania jeszcze się wczytuje.');
+        return;
+      }
+      const wybranaMetoda = document.querySelector(
+        'input[name="metodaKontroli"]:checked',
+      );
+      daneStartu.tryb = 'kontrola';
+      daneStartu.metoda_zycia = wybranaMetoda ? wybranaMetoda.value : 'fuzja';
+      daneStartu.prog_zycia = Number.parseFloat(el.progKontroli.value);
+      daneStartu.wymagaj_zycia = el.wymagajZyciaKontroli.checked;
     } else {
       daneStartu.tryb = 'detekcja';
     }
@@ -2120,7 +2440,10 @@
   }
 
   function blokadaStartu() {
-    return stan.widok === 'rozpoznawanie' && !(stan.model && stan.model.gotowy);
+    return (
+      (stan.widok === 'rozpoznawanie' || stan.widok === 'kontrola-dostepu') &&
+      !(stan.model && stan.model.gotowy)
+    );
   }
 
   // ---------------------------------------------------------------- model
@@ -3460,6 +3783,22 @@
     el.progTestZycia.addEventListener('change', ustawProgTestZycia);
     el.btnResetTestZycia.addEventListener('click', resetujTestZycia);
 
+    el.progKontroli.addEventListener('input', () => {
+      el.progKontroliWartosc.textContent = formatuj(
+        Number.parseFloat(el.progKontroli.value),
+        2,
+      );
+    });
+    el.minPodobienstwoKontroli.addEventListener('input', () => {
+      el.minPodobienstwoKontroliWartosc.textContent = formatuj(
+        Number.parseFloat(el.minPodobienstwoKontroli.value),
+        2,
+      );
+    });
+    el.btnZapiszPolitykeKontroli.addEventListener('click', zapiszPolitykeKontroli);
+    el.btnOdswiezAudytKontroli.addEventListener('click', odswiezAudytKontroli);
+    el.btnWyczyscAudytKontroli.addEventListener('click', wyczyscAudytKontroli);
+
     el.btnOdswiezKamery.addEventListener('click', odswiezKamery);
     el.btnOdswiezKameryModal.addEventListener('click', odswiezKamery);
 
@@ -3542,7 +3881,7 @@
     // Model: dociągamy, gdy jesteśmy w Rozpoznawaniu i jeszcze się ładuje.
     setInterval(() => {
       if (
-        stan.widok === 'rozpoznawanie' &&
+        (stan.widok === 'rozpoznawanie' || stan.widok === 'kontrola-dostepu') &&
         (!stan.model || stan.model.ladowanie)
       ) {
         odswiezModel();
@@ -3582,6 +3921,14 @@
     setInterval(() => {
       if (stan.widok === 'frekwencja') {
         odswiezFrekwencje();
+      }
+    }, 5000);
+
+    // Kontrola dostępu: audyt zapisuje się z cooldownem (15 s na parę
+    // osoba+status), więc odświeżanie co 5 s w zupełności wystarcza.
+    setInterval(() => {
+      if (stan.widok === 'kontrola-dostepu') {
+        odswiezAudytKontroli();
       }
     }, 5000);
 

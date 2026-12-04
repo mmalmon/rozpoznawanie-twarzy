@@ -52,6 +52,7 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Test trudny** | Uruchamia `09_test_trudny.py --postep --folder data/raw_test`. Pokazuje wynik na zdjęciach z innych warunków, porównanie z łatwym testem z `07`, metryki na osobę, CI i wykresy. |
 | **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala wybrać **heurystykę**, **model uczony** albo **fuzję**, zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg, trenować model (na próbkach lub demo), kalibrować fuzję i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
 | **Test życia** | Tryb **Test życia**: aktywny test z MediaPipe Face Landmarker — kalibracja, mrugnięcie i obrót głowy. Panel pokazuje polecenie, postęp, EAR, obrót, ocenę pasywną i decyzję łączną oraz pozwala zacząć od nowa. |
+| **Kontrola dostępu** | Tryb **Kontrola**: rozpoznaje osoby i ocenia życie, a potem podejmuje **jedną decyzję** (dostęp / odmowa) dla każdej twarzy. Karta **Decyzja na żywo** pokazuje status, osobę, podobieństwo i wynik życia. Panel pozwala wybrać metodę oceny życia, włączyć/wyłączyć wymaganie żywej twarzy, ustawić progi, zapisać politykę oraz przeglądać i czyścić audyt decyzji. |
 | **Baza twarzy** | Miniatury, liczba zdjęć, usuwanie osoby (opcjonalnie z ponownym treningiem). |
 | **Frekwencja** | Rejestr rozpoznań w SQLite (`data/rejestr/rejestr.db`): obecni i nieobecni wybranego dnia, pierwsze/ostatnie pojawienie się, liczba rozpoznań, ostatnie wpisy, ręczne dopisywanie obecności, eksport CSV, przełącznik zapisu oraz czyszczenie dnia/całego rejestru. |
 | **O projekcie** | Krótka instrukcja i uwagi o prywatności / AI Act. |
@@ -69,7 +70,9 @@ Dodatkowo:
   ocena zbioru z metrykami
   FAR/FRR/EER/AUC,
 - aktywny test życia (tryb **Test życia**): mrugnięcie + obrót głowy
-  z MediaPipe, połączone z oceną pasywną w jedną decyzję.
+  z MediaPipe, połączone z oceną pasywną w jedną decyzję,
+- kontrola dostępu (tryb **Kontrola**): rozpoznanie + życie = jedna decyzja
+  i osobny audyt SQLite, z polityką decyzyjną i cooldownem zapisu.
 
 ## Jak to działa
 
@@ -90,6 +93,8 @@ common/xai.py          najbliższe prototypy, mapa okluzji i wizualizacja PNG
 common/liveness.py     antyspoofing: cechy obrazu, ocena, próbki, raport i wykresy
 common/uczony_antyspoofing.py  krok 12: cechy, podział grup, regresja logistyczna i model
 common/fuzja_zycia.py  krok 13: łączenie heurystyki i modelu, dobór wagi i raport
+common/kontrola_dostepu.py  krok 14: polityka i łączenie rozpoznania z życiem w decyzję
+common/audyt_dostepu.py  krok 14: osobny audyt decyzji w SQLite (bez zdjęć)
 common/active_liveness.py  aktywny test życia: EAR, obrót głowy i maszyna stanów
 gui/uczony_antyspoofing.py  subprocess 14, parser [postep], log i przerwanie
 gui/fuzja_zycia.py     subprocess 15, parser [postep], log i przerwanie
@@ -184,6 +189,11 @@ GET  /api/antyspoofing/raport      ostatni raport JSON
 GET  /api/antyspoofing/wykres/<n>  wykres PNG z models/antyspoofing
 
 POST /api/test-zycia/reset         zacznij aktywny test życia od nowa
+
+GET  /api/kontrola/polityka        aktualna polityka decyzji
+POST /api/kontrola/polityka        zapisz politykę (metoda, próg, min. podobieństwo)
+GET  /api/kontrola/audyt           status audytu i ostatnie decyzje (?limit=30)
+POST /api/kontrola/audyt/wyczysc   usuń audyt (wymaga {"potwierdzenie": "WYCZYSC"})
 ```
 
 ## Trening i pasek postępu
@@ -494,6 +504,39 @@ python 13_aktywny_test_zycia.py --folder klatki/
 **Ograniczenie:** nagranie przygotowane pod konkretne zadania może oszukać
 test. Prawdziwe systemy losują wyzwania, analizują głębię i używają kamer
 IR. Pamiętaj też o dostępności — nie każdy może wykonać takie zadanie.
+
+## Kontrola dostępu
+
+Zakładka **Bezpieczeństwo → Kontrola dostępu** łączy rozpoznawanie i ocenę
+życia w **jedną decyzję** dla każdej twarzy w kadrze. Kamera działa w trybie
+`kontrola`: najpierw silnik rozpoznawania zwraca osobę i podobieństwo, potem
+wybrana metoda ocenia życie, a na końcu `common/kontrola_dostepu.py` podejmuje
+decyzję (`przyznany`, `odrzucony_nieznana`, `odrzucony_atak`,
+`odrzucony_niepewny`).
+
+Karta **Decyzja na żywo** pokazuje status, osobę, podobieństwo i wynik życia.
+Karta **Polityka decyzji** pozwala wybrać metodę życia (heurystyka / model /
+fuzja), włączyć lub wyłączyć **Wymagaj żywej twarzy**, ustawić próg życia
+i minimalne podobieństwo oraz zapisać politykę. Wyłączenie wymagania życia
+pokazuje na lekcji, dlaczego samo rozpoznawanie wpuszcza zdjęcie.
+
+Karta **Audyt decyzji** czyta osobną bazę `data/rejestr/audyt_dostepu.db`.
+Zapisujemy tylko tekst i liczby (bez zdjęć i embeddingów), wpisy starsze niż
+90 dni są usuwane automatycznie, a ta sama para (osoba, status) jest zapisywana
+najwyżej raz na 15 s. Audyt można wyczyścić po wpisaniu `WYCZYSC`.
+
+Ten sam mechanizm uruchomisz z konsoli:
+
+```powershell
+python 16_kontrola_dostepu.py --status
+python 16_kontrola_dostepu.py --demo
+python 16_kontrola_dostepu.py --zdjecie twarz.jpg --metoda-zycia fuzja
+python 16_kontrola_dostepu.py --audyt --limit 20
+```
+
+**Ograniczenie:** demo i testy sprawdzają logikę decyzji, a nie skuteczność
+na prawdziwych ludziach. Wiarygodne wnioski wymagają modelu z kroku 12,
+skalibrowanej fuzji z kroku 13 i prawdziwych próbek życia.
 
 ## Frekwencja i prywatność
 

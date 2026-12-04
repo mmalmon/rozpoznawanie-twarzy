@@ -32,8 +32,9 @@ w czasie rzeczywistym.
 18. [Krok 11 — aktywny test życia (mrugnięcie i obrót głowy)](#krok-11--aktywny-test-życia-mrugnięcie-i-obrót-głowy)
 19. [Krok 12 — uczony antyspoofing](#krok-12--uczony-antyspoofing)
 20. [Krok 13 — fuzja heurystyki i modelu](#krok-13--fuzja-heurystyki-i-modelu)
-21. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
-22. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
+21. [Krok 14 — kontrola dostępu](#krok-14--kontrola-dostępu)
+22. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
+23. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -148,6 +149,7 @@ rozpoznawanie twarzy/
 ├── 13_aktywny_test_zycia.py     # krok 11: mrugnięcie + obrót głowy (MediaPipe Face Landmarker)
 ├── 14_uczony_antyspoofing.py    # krok 12: audyt zbioru, trening i ocena modelu uczonego
 ├── 15_fuzja_zycia.py            # krok 13: kalibracja fuzji heurystyki i modelu
+├── 16_kontrola_dostepu.py       # krok 14: decyzja dostępu (rozpoznanie + życie) i audyt
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -163,6 +165,8 @@ rozpoznawanie twarzy/
 │   ├── liveness.py              # antyspoofing: cechy obrazu, ocena życia, próbki, raport i wykresy
 │   ├── uczony_antyspoofing.py   # krok 12: cechy, podział grup, regresja logistyczna, model i raport
 │   ├── fuzja_zycia.py           # krok 13: łączenie heurystyki i modelu, kalibracja wagi i raport
+│   ├── kontrola_dostepu.py      # krok 14: polityka, łączenie rozpoznania z życiem, decyzja
+│   ├── audyt_dostepu.py         # krok 14: osobny audyt decyzji w SQLite (bez zdjęć)
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
 │   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose i Face; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
@@ -1525,6 +1529,147 @@ widać, skąd wzięła się decyzja.
    bywa lepsza od uczonej wagi? Jak byś to wyjaśnił?
 5. Zbierz więcej grup próbek i powtórz cały proces. Czy fuzja zaczyna wygrywać
    dopiero przy większym zbiorze?
+
+## Krok 14 — kontrola dostępu
+
+Wszystkie poprzednie kroki odpowiadały na osobne pytania: *kto to jest?*
+(rozpoznawanie), *czy twarz jest prawdziwa?* (antyspoofing, model uczony,
+fuzja) oraz *jak to zapisać?* (rejestr). Ten krok składa je w **jedną bramkę
+dostępu** i dokłada **audyt decyzji**.
+
+### Dlaczego samo rozpoznawanie nie wystarcza?
+
+Rozpoznawanie porównuje embedding twarzy z wzorcami. Zdjęcie kolegi ma
+niemal identyczny embedding, więc system odpowie „to Ala” z wysokim
+podobieństwem — nawet gdy Ala leży wtedy na ławce w innym mieście. Samo
+rozpoznawanie odpowiada więc na pytanie „kto wygląda jak Ala?”, a nie „czy
+Ala naprawdę stoi przed kamerą?”.
+
+Kontrola dostępu łączy dwa niezależne sygnały:
+
+```text
+dostęp = rozpoznana osoba ORAZ żywa twarz
+```
+
+Jeśli którykolwiek warunek zawiedzie, system odmawia. To zasada **obrony
+wielosygnałowej** — jedna metoda może się mylić, ale dwie niezależne metody
+rzadko mylą się w tym samym momencie.
+
+### Cztery możliwe decyzje
+
+| Status | Znaczenie | Co pokazać uczniom |
+| --- | --- | --- |
+| `przyznany` | osoba znana + żywa twarz | poprawna ścieżka |
+| `odrzucony_nieznana` | twarz nie przekroczyła progu podobieństwa | system nie wpuszcza obcych |
+| `odrzucony_atak` | osoba rozpoznana, ale życie poniżej progu | zdjęcie/wydruk/ekran |
+| `odrzucony_niepewny` | za niskie podobieństwo lub brak oceny życia | ostrożność przy niepewności |
+
+Decyzję podejmuje funkcja `podejmij_decyzje` z `common/kontrola_dostepu.py`.
+Kolejność warunków jest celowa: najpierw sprawdzamy tożsamość, potem
+opcjonalny minimalny próg podobieństwa, a na końcu życie. Dzięki temu łatwo
+pokazać, **który warunek zawiódł** — a nie tylko „nie wpuszczono”.
+
+### Polityka decyzji
+
+Polityka to mały plik JSON (`models/kontrola_dostepu/polityka.json`), który
+mówi, jak surowe wyniki zamienić na decyzję:
+
+- `metoda_zycia` — `heurystyka`, `uczony` albo `fuzja` (domyślnie `fuzja`),
+- `prog_zycia` — próg dla heurystyki (model i fuzja mają własne progi),
+- `min_podobienstwo` — dodatkowy próg ostrożności dla rozpoznania,
+- `wymagaj_zycia` — czy w ogóle sprawdzać życie.
+
+Ostatni przełącznik jest najciekawszy dydaktycznie. Po jego **wyłączeniu**
+system zachowuje się jak „tylko rozpoznawanie” i wpuszcza zdjęcie znanej
+osoby. To najlepszy moment, żeby pokazać uczniom, dlaczego sam embedding to
+za mało.
+
+### Audyt decyzji
+
+Decyzje trafiają do **osobnej** bazy SQLite `data/rejestr/audyt_dostepu.db`
+(nie mieszamy ich z rejestrem obecności). Zapisujemy tylko tekst i liczby:
+
+- czas, osobę, status, podobieństwo, wynik życia, metodę i powód,
+- numer kamery i źródło (`kamera` / `cli` / `panel`).
+
+**Nie zapisujemy zdjęć ani embeddingów.** Wpisy starsze niż 90 dni są
+usuwane automatycznie. Ta sama para (osoba, status) nie jest zapisywana
+częściej niż co 15 s, żeby kamera nie zapełniła bazy identycznymi wpisami.
+Cały audyt można wyczyścić z panelu po wpisaniu słowa `WYCZYSC`.
+
+### Uruchomienie
+
+```bash
+# polityka, status modeli i audytu
+python 16_kontrola_dostepu.py --status
+
+# symulacja decyzji bez kamery (do lekcji)
+python 16_kontrola_dostepu.py --demo
+
+# ocena pojedynczego zdjęcia
+python 16_kontrola_dostepu.py --zdjecie twarz.jpg --metoda-zycia fuzja
+
+# ostatnie decyzje z audytu
+python 16_kontrola_dostepu.py --audyt --limit 20
+
+# zmiana polityki
+python 16_kontrola_dostepu.py --ustaw-polityke --metoda-zycia fuzja \
+    --prog-zycia 0.55 --min-podobienstwo 0.5
+
+# wyczyszczenie audytu (wymaga potwierdzenia)
+python 16_kontrola_dostepu.py --wyczysc --tak
+```
+
+Tryb `--demo` celowo pokazuje **dwie decyzje dla tych samych danych**: raz
+z wyłączonym życiem, raz z włączonym. Widać wtedy, że zdjęcie znanej osoby
+przechodzi „tylko rozpoznawanie”, ale zostaje odrzucone przez pełną kontrolę.
+
+### Panel GUI
+
+W panelu doszła zakładka **Kontrola dostępu**. Po kliknięciu **Start** kamera
+rozpoznaje osoby i ocenia życie, a karta **Decyzja na żywo** pokazuje status
+dla każdej twarzy w kadrze. W panelu obok można:
+
+- wybrać metodę oceny życia (heurystyka / model / fuzja),
+- włączyć lub wyłączyć wymaganie żywej twarzy,
+- ustawić próg życia i minimalne podobieństwo,
+- zapisać politykę na stałe,
+- przeglądać i czyścić audyt decyzji.
+
+Po zatrzymaniu podglądu audyt nadal jest widoczny — możesz omówić z uczniami
+decyzje z całej lekcji.
+
+### Co powstaje?
+
+- `models/kontrola_dostepu/polityka.json` — polityka decyzji,
+- `data/rejestr/audyt_dostepu.db` — audyt decyzji (SQLite, bez zdjęć).
+
+### Ćwiczenie
+
+1. Uruchom `--demo`. Które przypadki przechodzą „tylko rozpoznawanie”, a które
+   odrzuca pełna kontrola? Dlaczego?
+2. W panelu wyłącz **Wymagaj żywej twarzy** i pokaż zdjęcie znanej osoby.
+   Co się zmienia? Jak nazwałbyś taki system?
+3. Podnieś `min_podobienstwo` do 0,6 i sprawdź, kogo system odrzuca jako
+   „niepewnego”. Czy to zawsze błąd?
+4. Obejrzyj audyt po kilku minutach pracy. Dlaczego wpisów jest mniej niż
+   klatek? Co robi cooldown 15 s?
+5. Porównaj metody życia w kontroli dostępu: heurystykę, model i fuzję. Czy
+   decyzje się różnią? Która metoda daje więcej fałszywych odmów?
+
+### Ograniczenia i prawdziwe dane
+
+Demo i testy pokazują **logikę decyzji**, a nie skuteczność na prawdziwych
+ludziach. Wiarygodne wnioski wymagają:
+
+- wytrenowanego modelu z kroku 12 i skalibrowanej fuzji z kroku 13,
+- prawdziwych próbek `data/liveness/zywe` i `data/liveness/atak`,
+- kilkudziesięciu różnych osób i warunków oświetlenia.
+
+Prawdziwa kontrola dostępu to znacznie więcej niż ten projekt: kamery IR,
+czynnik „coś, co masz”, limity prób, ochrona przed replay i regularny
+przegląd progów. Ten etap ma pokazać **architekturę decyzji**, nie gotowy
+produkt.
 
 ## Jak przygotować dobre materiały treningowe
 

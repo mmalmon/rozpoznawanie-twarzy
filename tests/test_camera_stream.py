@@ -13,6 +13,7 @@ from gui.camera_stream import (
     STAN_ZATRZYMANY,
     TRYB_ANTYSPOOFING,
     TRYB_DETEKCJA,
+    TRYB_KONTROLA,
     TRYB_TEST_ZYCIE,
     TRYBY,
     StrumienKamery,
@@ -100,3 +101,46 @@ def test_reset_aktywnego_testu_czysci_wynik(strumien):
 
     assert status["test_zycia"] is None
     assert status["test_zycia_blad"] is None
+
+
+def test_kontrola_dostepu_jest_dostepnym_trybem():
+    assert TRYB_KONTROLA in TRYBY
+
+
+def test_status_zawiera_decyzje_kontroli(strumien):
+    status = strumien.status()
+
+    assert status["decyzje"] == []
+    assert status["decyzje_aktualne"] is False
+    assert status["kontrola_podsumowanie"]["razem"] == 0
+    assert status["wymagaj_zycia"] is True
+    assert status["audyt"] is False
+    assert status["audyt_blad"] is None
+
+
+def test_audyt_mozna_podlaczyc_i_odpiac(strumien):
+    obiekt = object()
+
+    strumien.ustaw_audyt(obiekt)
+    assert strumien.status()["audyt"] is True
+    assert strumien.audyt is obiekt
+
+    strumien.ustaw_audyt(None)
+    assert strumien.status()["audyt"] is False
+    assert strumien.audyt is None
+
+
+def test_kontrola_wymaga_modelu_rozpoznawania(strumien):
+    with pytest.raises(RuntimeError, match="Model rozpoznawania"):
+        strumien.start(0, 0.6, 0.5, tryb=TRYB_KONTROLA)
+
+
+def test_kontrola_waliduje_metode_zycia(strumien):
+    with pytest.raises(ValueError, match="Nieznana metoda"):
+        strumien.start(
+            0,
+            0.6,
+            0.5,
+            tryb=TRYB_KONTROLA,
+            metoda_zycia="nie-ma-takiej",
+        )

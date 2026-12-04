@@ -12,6 +12,7 @@ from datetime import date
 import pytest
 
 import gui.server as serwer
+from common.audyt_dostepu import AudytDostepu
 from common.rejestr import RejestrObecnosci
 from gui.camera_stream import TRYB_ZBIERANIE
 from gui.server import utworz_aplikacje
@@ -22,6 +23,7 @@ class FakeStrumien:
 
     def __init__(self) -> None:
         self.rejestr = None
+        self.audyt = None
         self.prog_zycia = 0.6
         self.uruchomienia: list[dict] = []
         self.zapisane_proby: list[str] = []
@@ -114,6 +116,17 @@ def klient(tmp_path):
     aplikacja = utworz_aplikacje(FakeStrumien(), FakeSilnik(), rejestr)
     aplikacja.config.update(TESTING=True)
     return aplikacja.test_client()
+
+
+@pytest.fixture
+def strumien_i_klient(tmp_path):
+    """Klient API z podłączonym audytem i dostępem do nagranych wywołań."""
+    strumien = FakeStrumien()
+    strumien.audyt = AudytDostepu(sciezka=tmp_path / "audyt.db")
+    rejestr = RejestrObecnosci(sciezka=tmp_path / "rejestr.db")
+    aplikacja = utworz_aplikacje(strumien, FakeSilnik(), rejestr)
+    aplikacja.config.update(TESTING=True)
+    return strumien, aplikacja.test_client()
 
 
 def test_index_i_podstawowe_endpointy(klient):
@@ -301,3 +314,106 @@ def test_wyjasnianie_wymaga_trybu_rozpoznawania(klient):
     # FakeStrumien.wyjasnij zawsze odpowiada, ale endpoint sprawdza parametry.
     zle = klient.post("/api/xai/wyjasnij", json={"indeks": "pierwszy"})
     assert zle.status_code == 400
+
+
+def test_kontrola_polityka_get_i_zapis(klient, monkeypatch):
+    polityka = {
+        "wymagaj_zycia": True,
+        "metoda_zycia": "fuzja",
+        "prog_zycia": 0.55,
+        "min_podobienstwo": 0.5,
+    }
+    monkeypatch.setattr(serwer, "wczytaj_polityke", lambda: dict(polityka))
+
+    def fake_zapisz(dane):
+        wynik = dict(polityka)
+        wynik.update(dane)
+        wynik["zapisano"] = "2026-01-01T00:00:00"
+        return wynik
+
+    monkeypatch.setattr(serwer, "zapisz_polityke", fake_zapisz)
+
+    odczyt = klient.get("/api/kontrola/polityka")
+    assert odczyt.status_code == 200
+    assert odczyt.get_json()["polityka"]["metoda_zycia"] == "fuzja"
+
+    zapis = klient.post(
+        "/api/kontrola/polityka",
+        json={"metoda_zycia": "uczony", "prog_zycia": 0.7},
+    )
+    assert zapis.status_code == 200
+    assert zapis.get_json()["polityka"]["metoda_zycia"] == "uczony"
+    assert zapis.get_json()["polityka"]["prog_zycia"] == 0.7
+
+
+def test_kontrola_audyt_bez_podlaczenia(klient):
+    dane = klient.get("/api/kontrola/audyt").get_json()
+
+    assert dane["ok"] is True
+    assert dane["dostepny"] is False
+    assert "nie jest podłączony" in dane["komunikat"]
+
+
+def test_kontrola_audyt_i_wyczysc(strumien_i_klient):
+    strumien, klient = strumien_i_klient
+
+    puste = klient.get("/api/kontrola/audyt")
+    assert puste.status_code == 200
+    assert puste.get_json()["dostepny"] is True
+    assert puste.get_json()["status"]["liczba_wpisow"] == 0
+
+    assert (
+        strumien.audyt.zapisz(
+            {
+                "osoba": "Ala",
+                "status": "przyznany",
+                "dostep": True,
+                "podobienstwo": 0.91,
+                "zycie_wynik": 0.88,
+                "metoda_zycia": "fuzja",
+                "powod": "test",
+            },
+            kamera=0,
+            zrodlo="cli",
+            wymus=True,
+        )
+        is True
+    )
+
+    dane = klient.get("/api/kontrola/audyt", query_string={"limit": 5}).get_json()
+    assert dane["status"]["liczba_wpisow"] == 1
+    assert dane["ostatnie"][0]["osoba"] == "Ala"
+
+    zle = klient.post(
+        "/api/kontrola/audyt/wyczysc", json={"potwierdzenie": "nie"}
+    )
+    assert zle.status_code == 400
+
+    dobre = klient.post(
+        "/api/kontrola/audyt/wyczysc", json={"potwierdzenie": "WYCZYSC"}
+    )
+    assert dobre.status_code == 200
+    assert dobre.get_json()["usunieto"] == 1
+    assert dobre.get_json()["status"]["liczba_wpisow"] == 0
+
+
+def test_start_kontrola_przekazuje_polityke(strumien_i_klient):
+    strumien, klient = strumien_i_klient
+
+    odpowiedz = klient.post(
+        "/api/start",
+        json={
+            "kamera": 0,
+            "tryb": "kontrola",
+            "metoda_zycia": "fuzja",
+            "prog_zycia": 0.62,
+            "wymagaj_zycia": False,
+        },
+    )
+
+    assert odpowiedz.status_code == 200
+    uruchomienie = strumien.uruchomienia[-1]
+    assert uruchomienie["tryb"] == "kontrola"
+    assert uruchomienie["metoda_zycia"] == "fuzja"
+    assert uruchomienie["prog_zycia"] == 0.62
+    assert uruchomienie["wymagaj_zycia"] is False

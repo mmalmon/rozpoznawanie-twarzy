@@ -94,6 +94,7 @@ from common.liveness import (
     ocen_zbior as ocen_zbior_zycia,
     policz_zbior as policz_zbior_zycia,
 )
+from common.kontrola_dostepu import wczytaj_polityke, zapisz_polityke
 from common.rejestr import RejestrObecnosci, poprawna_data
 from common.xai import FOLDER_TRENINGU, FOLDER_XAI, KORZEN as KORZEN_PROJEKTU
 from gui.camera_stream import (
@@ -351,6 +352,7 @@ def utworz_aplikacje(
         osoba = str(dane.get("osoba", "")).strip()
         emocje = bool(dane.get("emocje", False))
         metoda_zycia = str(dane.get("metoda_zycia", "heurystyka")).strip()
+        wymagaj_zycia = bool(dane.get("wymagaj_zycia", True))
 
         try:
             strumien.start(
@@ -363,6 +365,7 @@ def utworz_aplikacje(
                 cel=cel,
                 prog_zycia=prog_zycia,
                 metoda_zycia=metoda_zycia,
+                wymagaj_zycia=wymagaj_zycia,
             )
         except ValueError as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 400
@@ -795,6 +798,73 @@ def utworz_aplikacje(
                     f'attachment; filename="frekwencja_{data}.csv"'
                 )
             },
+        )
+
+    # ------------------------------------------------- kontrola dostępu
+    @aplikacja.get("/api/kontrola/audyt")
+    def kontrola_audyt():
+        audyt = getattr(strumien, "audyt", None)
+        if audyt is None:
+            return jsonify(
+                {
+                    "ok": True,
+                    "dostepny": False,
+                    "komunikat": "Audyt decyzji nie jest podłączony do strumienia.",
+                }
+            )
+        try:
+            limit = int(request.args.get("limit", 30))
+        except (TypeError, ValueError):
+            limit = 30
+        return jsonify(
+            {
+                "ok": True,
+                "dostepny": True,
+                "status": audyt.status(),
+                "ostatnie": audyt.ostatnie(limit),
+            }
+        )
+
+    @aplikacja.get("/api/kontrola/polityka")
+    def kontrola_polityka():
+        return jsonify({"ok": True, "polityka": wczytaj_polityke()})
+
+    @aplikacja.post("/api/kontrola/polityka")
+    def kontrola_polityka_zapisz():
+        dane = request.get_json(silent=True) or {}
+        try:
+            polityka = zapisz_polityke(dane)
+        except (OSError, ValueError) as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        return jsonify({"ok": True, "polityka": polityka})
+
+    @aplikacja.post("/api/kontrola/audyt/wyczysc")
+    def kontrola_audyt_wyczysc():
+        audyt = getattr(strumien, "audyt", None)
+        if audyt is None:
+            return (
+                jsonify(
+                    {"ok": False, "komunikat": "Audyt nie jest podłączony."}
+                ),
+                409,
+            )
+        dane = request.get_json(silent=True) or {}
+        if str(dane.get("potwierdzenie", "")) != "WYCZYSC":
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Brak potwierdzenia - wpisz WYCZYSC, aby usunąć audyt.",
+                    }
+                ),
+                400,
+            )
+        try:
+            liczba = audyt.wyczysc()
+        except (OSError, sqlite3.Error) as blad:
+            return jsonify({"ok": False, "komunikat": f"Błąd audytu: {blad}"}), 500
+        return jsonify(
+            {"ok": True, "usunieto": liczba, "status": audyt.status()}
         )
 
     # --------------------------------------------------------- antyspoofing
