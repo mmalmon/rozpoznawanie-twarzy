@@ -2096,10 +2096,11 @@ W folderze [`materialy_dla_nauczyciela/`](materialy_dla_nauczyciela/) znajduje
 się gotowy pakiet do prowadzenia zajęć — niezależny od kodu aplikacji, ale
 korzystający z panelu i skryptów projektu:
 
-- **scenariusze lekcji**: 45-minutowe wprowadzenie oraz trzy lekcje 90-minutowe
-  (dane i trening, ewaluacja i XAI, bezpieczeństwo i etyka),
-- **karty pracy** do wydruku: detekcja, dane, metryki, XAI, antyspoofing
-  i etyka,
+- **scenariusze lekcji**: dwie lekcje 45-minutowe (wprowadzenie, karta modelu)
+  oraz trzy lekcje 90-minutowe (dane i trening, ewaluacja i XAI,
+  bezpieczeństwo i etyka),
+- **karty pracy** do wydruku: detekcja, dane, metryki, XAI, antyspoofing,
+  etyka i karta modelu,
 - **quizy** z kluczem odpowiedzi i wyjaśnieniami,
 - **rubryka oceny** pracy grupowej, raportu i prezentacji,
 - **słownik pojęć**, checklista przed lekcją i scenariusze awaryjne

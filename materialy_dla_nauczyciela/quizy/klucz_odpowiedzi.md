@@ -50,6 +50,23 @@ Nauczyciel może dostosować skalę do wymagań szkoły.
 | 9 | A | Zdjęcia twarzy i rejestr obecności to dane osobowe. |
 | 10 | — | Przykład: „1) Zbieramy tylko potrzebne dane i ustalamy termin usunięcia. 2) Zapewniamy alternatywę dla osób, które nie wyrażają zgody, oraz nadzór człowieka.” |
 
+## Quiz 4 — Karta modelu i odpowiedzialne AI
+
+Quiz ma 9 pytań zamkniętych i 1 otwarte — maksymalnie **11 pkt**.
+
+| Nr | Odpowiedź | Wyjaśnienie |
+| --- | --- | --- |
+| 1 | B | Karta zbiera przeznaczenie, dane, metryki, ryzyka i ograniczenia w jednym dokumencie. |
+| 2 | B | Gotowość to ważony procent checklisty, nie accuracy ani gotowość produkcyjna. |
+| 3 | C | Demo pokazuje mechanizm, ale nie jest dowodem na prawdziwych danych. |
+| 4 | A | Brak raportu to ważna informacja audytowa; karta musi go jawnie pokazać. |
+| 5 | A | FAR = fałszywe akceptacje obcych, czyli wpuszczenie osoby bez uprawnień. |
+| 6 | B | Trzy osoby to zbyt mała próba, by wnioskować o całej populacji. |
+| 7 | A | Człowiek w pętli może zakwestionować decyzję i naprawić błąd. |
+| 8 | C | Dryf to zmiana warunków lub osób, która obniża jakość bez widocznej awarii. |
+| 9 | A | Zgoda, minimalizacja, retencja i prawo do usunięcia to podstawowe zasady. |
+| 10 | — | Przykład: „1) Zebrać prawdziwe próbki ataków i uruchomić test trudny. 2) Ustalić procedurę odwoławczą i monitoring dryfu po wdrożeniu.” |
+
 ## Uwagi dla nauczyciela
 
 - Odpowiedzi otwarte oceniaj za **sens**, nie za dosłowne brzmienie.

@@ -10,9 +10,9 @@ drukować albo otwierać na ekranie.
 | Plik / folder | Do czego służy |
 | --- | --- |
 | [`mapa_etapow.md`](mapa_etapow.md) | Który etap projektu pokazać na której lekcji i jakie pojęcia wprowadza. |
-| [`scenariusze/`](scenariusze/) | Cztery gotowe scenariusze: 45 min oraz trzy lekcje 90-minutowe. |
-| [`karty_pracy/`](karty_pracy/) | Pięć kart do wydruku dla uczniów (obserwacje, dane, metryki, XAI, etyka). |
-| [`quizy/`](quizy/) | Trzy krótkie quizy i klucz odpowiedzi z wyjaśnieniami. |
+| [`scenariusze/`](scenariusze/) | Pięć gotowych scenariuszy: dwie lekcje 45-minutowe oraz trzy lekcje 90-minutowe. |
+| [`karty_pracy/`](karty_pracy/) | Sześć kart do wydruku dla uczniów (obserwacje, dane, metryki, XAI, etyka, karta modelu). |
+| [`quizy/`](quizy/) | Cztery krótkie quizy i klucz odpowiedzi z wyjaśnieniami. |
 | [`ocenianie/rubryka_oceny.md`](ocenianie/rubryka_oceny.md) | Kryteria oceny pracy, prezentacji i projektu. |
 | [`materialy/slownik_pojec.md`](materialy/slownik_pojec.md) | Pojęcia z projektu wyjaśnione prostym językiem. |
 | [`materialy/checklista_przed_lekcja.md`](materialy/checklista_przed_lekcja.md) | Co sprawdzić przed zajęciami i po nich. |
@@ -25,13 +25,14 @@ drukować albo otwierać na ekranie.
 2. Sprawdź, czy działa kamera i czy są wczytane modele (patrz
    [checklista](materialy/checklista_przed_lekcja.md)).
 3. Wybierz scenariusz do swojej liczby godzin:
-   - 1 lekcja → [`scenariusze/01_detekcja_i_rozpoznawanie_45min.md`](scenariusze/01_detekcja_i_rozpoznawanie_45min.md),
+   - 1 lekcja pokazowa → [`scenariusze/01_detekcja_i_rozpoznawanie_45min.md`](scenariusze/01_detekcja_i_rozpoznawanie_45min.md),
+   - 1 lekcja o odpowiedzialnym AI → [`scenariusze/05_karta_modelu_i_ai_45min.md`](scenariusze/05_karta_modelu_i_ai_45min.md),
    - 2 lekcje → scenariusz 1 + 2,
-   - 4 lekcje → wszystkie scenariusze,
+   - 4–5 lekcji → wszystkie scenariusze,
    - projekt semestralny → wszystkie scenariusze + rubryka oceny.
 4. Wydrukuj kartę pracy i quiz do wybranego scenariusza.
 
-## Trzy warianty prowadzenia
+## Cztery warianty prowadzenia
 
 ### Wariant A — jedna lekcja pokazowa (45 min)
 
@@ -42,13 +43,13 @@ ciekawość. Uczniowie nie trenują modelu, tylko obserwują i zadają pytania.
 - karta pracy 1,
 - quiz 1 jako exit ticket (opcjonalnie).
 
-### Wariant B — cykl czterech lekcji (4 × 45–90 min)
+### Wariant B — cykl czterech–pięciu lekcji (4–5 × 45–90 min)
 
 Cel: przejść całą ścieżkę AI — dane, trening, ocena, bezpieczeństwo.
 
-- scenariusze 1–4,
-- karty pracy 1–5,
-- quizy 1–3,
+- scenariusze 1–5,
+- karty pracy 1–6,
+- quizy 1–4,
 - rubryka oceny do pracy grupowej.
 
 ### Wariant C — projekt semestralny
@@ -60,6 +61,16 @@ Cel: uczniowie prowadzą własny mini-projekt badawczy.
 - przygotowują raport z metrykami i ograniczeniami,
 - prezentują wynik i politykę prywatności,
 - ocena według rubryki (wiedza, analiza, etyka, komunikacja).
+
+### Wariant D — lekcja o karcie modelu (45 min)
+
+Cel: pokazać, że wdrożenie AI to nie tylko accuracy, ale też dokumentacja,
+ryzyka, prywatność i nadzór człowieka.
+
+- scenariusz 5,
+- karta pracy 6,
+- quiz 4 jako exit ticket,
+- gotowa karta `models/karta_modelu/karta_modelu.md` jako materiał do analizy.
 
 ## Zanim zaczniesz — minimum organizacyjne
 

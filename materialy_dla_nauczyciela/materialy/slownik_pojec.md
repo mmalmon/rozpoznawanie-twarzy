@@ -41,6 +41,11 @@ początku cyklu i uzupełniać własnymi przykładami.
 | **Minimalizacja danych** | Zasada zbierania tylko danych niezbędnych do celu. | rejestr, zbieranie |
 | **Retencja** | Okres przechowywania danych; po nim dane należy usunąć. | `common/rejestr.py` |
 | **Nadzór człowieka** | Wymóg, by ważne decyzje systemu mogła sprawdzić i zakwestionować osoba. | dyskusja etyczna |
+| **Karta modelu** | Dokument opisujący przeznaczenie, dane, metryki, ryzyka i ograniczenia modelu. Nie jest certyfikatem. | `18_karta_modelu.py`, panel → Karta modelu |
+| **Gotowość dokumentacyjna** | Ważony procent spełnionych pozycji checklisty (spełnione = 1, uwaga = 0,5, brak = 0). Nie mierzy jakości modelu. | `common/karta_modelu.py` |
+| **Dryf danych (data drift)** | Zmiana warunków, kamer lub osób po wdrożeniu, która może obniżyć jakość bez widocznej awarii. | rekomendacje karty modelu |
+| **Procedura odwoławcza** | Ścieżka, dzięki której osoba odrzucona przez system może poprosić człowieka o weryfikację decyzji. | karta modelu, dyskusja etyczna |
+| **Ślad audytowy** | Zapis, które raporty, dane i decyzje były podstawą oceny; pozwala odtworzyć rozumowanie. | `models/karta_modelu/karta_modelu.md` |
 
 > Uwaga: definicje RODO i AI Act są uproszczone edukacyjnie. Przy realnym
 > wdrożeniu sprawdź aktualne przepisy i skonsultuj się z administratorem

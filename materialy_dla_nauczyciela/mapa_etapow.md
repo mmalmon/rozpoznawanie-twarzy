@@ -21,7 +21,7 @@ w głównym `README.md`; „Skrypt / panel” pokazuje, co uruchomić.
 | 13. Fuzja metod | `15_fuzja_zycia.py`, panel → Żywa twarz → Fuzja | Waga heurystyki i modelu, próg, korelacja, porównanie reguł | fuzja sygnałów, kalibracja na walidacji, korelacja, kompromis FAR/FRR | 3 | 3 |
 | 14. Kontrola dostępu | `16_kontrola_dostepu.py`, panel → Kontrola dostępu | Decyzja dostęp/odmowa, polityka, audyt decyzji | obrona wielosygnałowa, polityka decyzyjna, audyt, minimalizacja danych | 4 | 5 |
 | 15. Test odporności | `17_odpornosc.py`, panel → Test odporności | Spadek accuracy/FAR/FRR przy ciemności, rozmyciu, JPEG, szumie | zniekształcenie, stres-test, wrażliwość, uogólnianie, syntetyczne dane | 3 | 3 |
-| 16. Karta modelu i audyt AI | `18_karta_modelu.py`, panel → Karta modelu | Gotowość dokumentacyjna, metryki z raportów, ryzyka, checklista, wnioski i rekomendacje | karta modelu, odpowiedzialne AI, ryzyko, prywatność, ograniczenia, procedura odwoławcza | 4 | 5 |
+| 16. Karta modelu i audyt AI | `18_karta_modelu.py`, panel → Karta modelu | Gotowość dokumentacyjna, metryki z raportów, ryzyka, checklista, wnioski i rekomendacje | karta modelu, odpowiedzialne AI, ryzyko, prywatność, ograniczenia, procedura odwoławcza | 5 | 6 |
 
 ## Ścieżki pracy
 
