@@ -48,6 +48,14 @@ Endpointy:
   GET  /api/odpornosc/raport         ostatni raport JSON
   GET  /api/odpornosc/wykres/<n>     wykres PNG z models/odpornosc/wykresy
 
+  GET  /api/karta-modelu/status      stan audytu karty modelu (etap, %, log)
+  POST /api/karta-modelu/start       uruchom 18_karta_modelu.py
+  POST /api/karta-modelu/stop        przerwij audyt karty modelu
+  GET  /api/karta-modelu/raport      ostatni raport JSON
+  GET  /api/karta-modelu/markdown    treść karty w Markdown
+  GET  /api/karta-modelu/pobierz     pobierz kartę jako plik .md
+  GET  /api/karta-modelu/wykres/<n>  wykres PNG z models/karta_modelu/wykresy
+
   GET  /api/rejestr/status           stan rejestru obecności
   GET  /api/rejestr/dzien            frekwencja dnia (?data=RRRR-MM-DD)
   GET  /api/rejestr/ostatnie         ostatnie rozpoznania (?limit=30)
@@ -123,6 +131,12 @@ from gui.eksperymenty import (
     MenedzerEksperymentow,
 )
 from gui.fuzja_zycia import MenedzerFuzjiZycia, status_fuzji
+from gui.karta_modelu import (
+    FOLDER_WYKRESOW as FOLDER_WYKRESOW_KARTY,
+    PLIK_JSON as PLIK_KARTY_JSON,
+    PLIK_MARKDOWN as PLIK_KARTY_MARKDOWN,
+    MenedzerKartyModelu,
+)
 from gui.odpornosc import (
     FOLDER_WYKRESOW as FOLDER_WYKRESOW_ODPORNOSCI,
     PLIK_RAPORTU as PLIK_RAPORTU_ODPORNOSCI,
@@ -278,6 +292,9 @@ def utworz_aplikacje(
 
     menedzer_odpornosci = MenedzerOdpornosci()
     aplikacja.menedzer_odpornosci = menedzer_odpornosci  # type: ignore[attr-defined]
+
+    menedzer_karty_modelu = MenedzerKartyModelu()
+    aplikacja.menedzer_karty_modelu = menedzer_karty_modelu  # type: ignore[attr-defined]
 
     menedzer_uczonego = MenedzerUczonegoAntyspoofingu()
     aplikacja.menedzer_uczonego = menedzer_uczonego  # type: ignore[attr-defined]
@@ -755,6 +772,100 @@ def utworz_aplikacje(
     @aplikacja.get("/api/odpornosc/wykres/<nazwa>")
     def odpornosc_wykres(nazwa: str):
         sciezka = _plik_ewaluacji(FOLDER_WYKRESOW_ODPORNOSCI, nazwa)
+        if sciezka is None:
+            return jsonify({"ok": False, "komunikat": "Nie ma takiego wykresu."}), 404
+        return send_file(sciezka, max_age=0)
+
+    # ------------------------------------------------------ karta modelu
+    @aplikacja.get("/api/karta-modelu/status")
+    def karta_modelu_status():
+        return jsonify(menedzer_karty_modelu.status())
+
+    @aplikacja.post("/api/karta-modelu/start")
+    def karta_modelu_start():
+        try:
+            menedzer_karty_modelu.start()
+        except RuntimeError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 409
+        return jsonify({"ok": True, "status": menedzer_karty_modelu.status()})
+
+    @aplikacja.post("/api/karta-modelu/stop")
+    def karta_modelu_stop():
+        przerwano = menedzer_karty_modelu.zatrzymaj()
+        return jsonify(
+            {
+                "ok": True,
+                "przerwano": przerwano,
+                "status": menedzer_karty_modelu.status(),
+            }
+        )
+
+    @aplikacja.get("/api/karta-modelu/raport")
+    def karta_modelu_raport():
+        if not PLIK_KARTY_JSON.is_file():
+            return jsonify(
+                {
+                    "dostepny": False,
+                    "komunikat": "Brak karty modelu. Uruchom audyt.",
+                }
+            )
+        try:
+            dane = json.loads(PLIK_KARTY_JSON.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as blad:
+            return (
+                jsonify(
+                    {
+                        "dostepny": False,
+                        "komunikat": f"Karta jest uszkodzona: {blad}",
+                    }
+                ),
+                500,
+            )
+        dane["dostepny"] = True
+        try:
+            dane["mtime"] = int(PLIK_KARTY_JSON.stat().st_mtime)
+        except OSError:
+            dane["mtime"] = 0
+        return jsonify(dane)
+
+    @aplikacja.get("/api/karta-modelu/markdown")
+    def karta_modelu_markdown():
+        if not PLIK_KARTY_MARKDOWN.is_file():
+            return jsonify(
+                {
+                    "dostepny": False,
+                    "komunikat": "Brak pliku Markdown. Uruchom audyt.",
+                }
+            )
+        try:
+            tresc = PLIK_KARTY_MARKDOWN.read_text(encoding="utf-8")
+            mtime = int(PLIK_KARTY_MARKDOWN.stat().st_mtime)
+        except OSError as blad:
+            return (
+                jsonify(
+                    {
+                        "dostepny": False,
+                        "komunikat": f"Nie można odczytać karty: {blad}",
+                    }
+                ),
+                500,
+            )
+        return jsonify({"dostepny": True, "tresc": tresc, "mtime": mtime})
+
+    @aplikacja.get("/api/karta-modelu/pobierz")
+    def karta_modelu_pobierz():
+        if not PLIK_KARTY_MARKDOWN.is_file():
+            return jsonify({"ok": False, "komunikat": "Brak pliku karty."}), 404
+        return send_file(
+            PLIK_KARTY_MARKDOWN,
+            as_attachment=True,
+            download_name="karta_modelu.md",
+            max_age=0,
+        )
+
+    @aplikacja.get("/api/karta-modelu/wykres/<nazwa>")
+    def karta_modelu_wykres(nazwa: str):
+        sciezka = _plik_ewaluacji(FOLDER_WYKRESOW_KARTY, nazwa)
         if sciezka is None:
             return jsonify({"ok": False, "komunikat": "Nie ma takiego wykresu."}), 404
         return send_file(sciezka, max_age=0)

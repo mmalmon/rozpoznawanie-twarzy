@@ -499,7 +499,10 @@ def main() -> None:
     # jednego pliku JSON - skrypt 04 wczyta go w calosci przy starcie.
     dane_do_zapisu = {
         "wersja_przygotowania_obrazu": WERSJA_PRZYGOTOWANIA_OBRAZU,
-        "wymiar_cech": next(iter(wzorce.values())).shape[0],
+        # shape[1], a nie shape[0]: pierwszy wymiar to liczba prototypów,
+        # drugi to długość pojedynczego embeddingu. Wcześniejsza wersja
+        # zapisywała tu liczbę prototypów, co myliło audyt (krok 16).
+        "wymiar_cech": next(iter(wzorce.values())).shape[1],
         "osoby": {
             nazwa_osoby: {
                 # .tolist() zamienia tensory PyTorch na listy liczb JSON.

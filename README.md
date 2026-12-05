@@ -34,8 +34,9 @@ w czasie rzeczywistym.
 20. [Krok 13 — fuzja heurystyki i modelu](#krok-13--fuzja-heurystyki-i-modelu)
 21. [Krok 14 — kontrola dostępu](#krok-14--kontrola-dostępu)
 22. [Krok 15 — test odporności](#krok-15--test-odporności)
-23. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
-24. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
+23. [Krok 16 — karta modelu i audyt odpowiedzialnego AI](#krok-16--karta-modelu-i-audyt-odpowiedzialnego-ai)
+24. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
+25. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
 ## Jak to działa (teoria dla uczniów)
 
@@ -152,6 +153,7 @@ rozpoznawanie twarzy/
 ├── 15_fuzja_zycia.py            # krok 13: kalibracja fuzji heurystyki i modelu
 ├── 16_kontrola_dostepu.py       # krok 14: decyzja dostępu (rozpoznanie + życie) i audyt
 ├── 17_odpornosc.py              # krok 15: stres-test na ciemność, rozmycie, JPEG, szum itd.
+├── 18_karta_modelu.py           # krok 16: karta modelu i audyt odpowiedzialnego AI
 ├── listuj_kamery.py             # pomocniczy: wypisuje dostępne kamery i ich rozdzielczości
 ├── pobierz_zdjecia_nieznajomych.py  # pomocniczy: pobiera zdjecia "obcych" osob do kalibracji progu
 ├── Uruchom panel.bat            # dwuklik: uruchamia panel GUI (szuka Pythona z .venv)
@@ -170,6 +172,7 @@ rozpoznawanie twarzy/
 │   ├── kontrola_dostepu.py      # krok 14: polityka, łączenie rozpoznania z życiem, decyzja
 │   ├── audyt_dostepu.py         # krok 14: osobny audyt decyzji w SQLite (bez zdjęć)
 │   ├── odpornosc.py             # krok 15: zniekształcenia obrazu i metryki spadku jakości
+│   ├── karta_modelu.py          # krok 16: zbieranie raportów, ryzyka, checklista i gotowość
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
 │   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose i Face; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
@@ -187,6 +190,7 @@ rozpoznawanie twarzy/
 │   ├── eksperymenty.py          # uruchamianie 08 z paskiem postępu i logiem
 │   ├── test_trudny.py           # uruchamianie 09 z paskiem postępu i logiem
 │   ├── odpornosc.py             # uruchamianie 17 z paskiem postępu i logiem
+│   ├── karta_modelu.py          # uruchamianie 18 z paskiem postępu i logiem
 │   ├── uczony_antyspoofing.py   # uruchamianie 14 (trening antyspoofingu)
 │   ├── fuzja_zycia.py           # uruchamianie 15 (kalibracja fuzji)
 │   ├── tkinter_app.py           # awaryjne GUI w Tkinterze
@@ -1779,6 +1783,125 @@ odzwierciedlają w pełni prawdziwych warunków (inne światło, inna kamera, in
 dzień). Prawdziwą odporność mierzy krok 9 — test trudny na zdjęciach z
 `data/raw_test`. Ten krok najlepiej traktować jako **szybki screening**: mówi,
 na co model jest wrażliwy, i podpowiada, jakie zdjęcia warto zebrać.
+
+## Krok 16 — karta modelu i audyt odpowiedzialnego AI
+
+Poprzednie kroki odpowiadały na wąskie pytania: *czy model rozpoznaje?* (07),
+*jak wypada na trudnych zdjęciach?* (09), *czy odróżnia żywą twarz?* (12–15),
+*jak znosi zniekształcenia?* (17). Każdy raport żyje osobno i łatwo zgubić
+całościowy obraz.
+
+Karta modelu to **jeden dokument**, który zbiera te wyniki i dodaje to, czego
+nie ma w żadnym pojedynczym raporcie:
+
+- **przeznaczenie** — do czego model wolno używać, a do czego nie,
+- **dane** — kto i ile zdjęć widział model,
+- **metryki** — najważniejsze liczby z każdego etapu w jednym miejscu,
+- **ryzyka** — co może pójść źle i jak to ograniczamy,
+- **checklista odpowiedzialnego AI** — co jest zrobione, co wymaga uwagi,
+- **ograniczenia i rekomendacje** — uczciwy opis tego, czego projekt jeszcze
+  nie potrafi.
+
+To nie jest dokument urzędowy ani certyfikat. To narzędzie dydaktyczne: uczy,
+że wdrożenie modelu to nie tylko accuracy, ale też zgoda, prywatność,
+monitoring i procedura odwoławcza.
+
+### Co sprawdza audyt?
+
+Skrypt czyta wyłącznie pliki JSON i liczy pliki na dysku — nie ładuje sieci,
+nie potrzebuje GPU i nie dotyka zdjęć. Dzięki temu działa w kilka sekund.
+
+| Obszar | Co jest sprawdzane |
+| --- | --- |
+| Model | plik wzorców, osoby, progi, liczba i wymiar prototypów |
+| Dane | liczba zdjęć w `train`/`val`/`test` oraz próbek życia (prawdziwe vs demo) |
+| Metryki | accuracy, FAR, FRR, EER i AUC z raportów 07–17 |
+| Bezpieczeństwo | antyspoofing, fuzja sygnałów, audyt decyzji dostępu |
+| Prywatność | `.gitignore`, usuwanie danych osoby, retencja rejestru i audytu |
+| Człowiek w pętli | jawny próg decyzyjny, przedziały ufności, procedura odwoławcza |
+| Eksploatacja | monitoring dryfu danych |
+| Dokumentacja | kompletność samej karty |
+
+Każda pozycja checklisty ma status **Spełnione**, **Uwaga** albo **Brak** oraz
+wagę. Gotowość dokumentacyjna to ważony procent pozycji (spełnione = 1,
+uwaga = 0,5, brak = 0). To **nie jest ocena jakości modelu** — wysoki procent
+oznacza dobrze udokumentowany projekt, a nie wysoki FAR/FRR.
+
+### Uruchomienie
+
+```bash
+# pełny audyt + karta JSON i Markdown + wykres
+python 18_karta_modelu.py
+
+# wersja dla panelu GUI (maszynowe linie postępu)
+python 18_karta_modelu.py --postep
+
+# bez rysowania wykresu (np. na komputerze bez matplotlib)
+python 18_karta_modelu.py --bez-wykresow
+```
+
+Wynik:
+
+- `models/karta_modelu/karta_modelu.json` — pełne dane audytu,
+- `models/karta_modelu/karta_modelu.md` — czytelna karta do repo lub wydruku,
+- `models/karta_modelu/wykresy/karta_gotowosc.png` — gotowość według kategorii.
+
+Pliki są zapisywane **atomowo** (najpierw `.tmp`, potem podmiana), więc
+przerwany audyt nie zostawia uszkodzonej karty.
+
+### Panel GUI
+
+Zakładka **Karta modelu** uruchamia `18_karta_modelu.py --postep` w osobnym
+procesie. Pokazuje:
+
+- pasek postępu i log,
+- podsumowanie: gotowość, osoby, liczbę zdjęć testowych, ryzyka wysokie,
+- tabelę metryk ze wszystkich raportów (z oznaczeniem **demo**),
+- checklistę odpowiedzialnego AI z kolorami statusów,
+- tabelę ryzyk i sposobów ich ograniczania,
+- wnioski i rekomendacje,
+- ślad audytowy (które raporty są, których brakuje i które są demo),
+- wykres gotowości oraz podgląd/pobranie pliku Markdown.
+
+### Przykład: audyt znalazł realny błąd
+
+Pierwsze uruchomienie karty wykryło, że `models/wzorce_osob.json` deklaruje
+`wymiar_cech: 384`, a każdy prototyp ma 576 liczb. Przyczyną była linia w
+`03_trenowanie_modelu.py`, która brała `shape[0]` (liczbę prototypów) zamiast
+`shape[1]` (długość embeddingu). Rozpoznawanie działało poprawnie, bo ta wartość
+nie jest używana do liczenia podobieństwa — ale dokumentacja modelu kłamała.
+Poprawka jest w `03`, a test regresyjny w `tests/test_karta_modelu.py` pilnuje,
+żeby błąd nie wrócił. To dobry przykład, że audyt dokumentacji ma sens nawet
+wtedy, gdy model „działa”.
+
+### Jak czytać wynik?
+
+- **Brak raportu to też wynik.** Karta jawnie wypisuje „brak”, zamiast
+  pomijać niewygodny temat.
+- **Demo ≠ prawda.** Raporty oznaczone jako demo pokazują mechanizm, ale nie
+  są dowodem skuteczności na prawdziwych atakach.
+- **Mała próba = szerokie wnioski.** Trzy osoby to nie populacja; metryki
+  opisują tę konkretną próbę i warunki.
+- **Ryzyko wysokie ma pierwszeństwo.** Karta sortuje ryzyka od
+  najgroźniejszych, żeby nie zginęły w długiej liście.
+
+### Ćwiczenie
+
+1. Uruchom audyt i sprawdź, które pozycje checklisty są **Brakiem**. Co trzeba
+   zrobić, żeby je domknąć?
+2. Porównaj gotowość przed i po dodaniu raportu testu trudnego (09). O ile
+   procent wzrosła i dlaczego?
+3. Otwórz `karta_modelu.md` i wskaż dwa zdania, które są **ograniczeniem**, a
+   nie chwaleniem modelu. Dlaczego są ważne?
+4. Zmień wagę jednej pozycji w `common/karta_modelu.py` i sprawdź, jak zmienia
+   się procent gotowości. Kto powinien decydować o tych wagach?
+
+### Ograniczenia
+
+Karta opisuje **projekt edukacyjny**, a nie system produkcyjny. Nie zastępuje
+audytu prawnego, zgody uczestników ani testów na prawdziwych atakach. Jej
+zadaniem jest nauczyć uczciwego raportowania: pokazać mocne strony razem z
+ograniczeniami, zamiast ukrywać te drugie.
 
 ## Jak przygotować dobre materiały treningowe
 

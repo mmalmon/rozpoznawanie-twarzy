@@ -51,6 +51,7 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Eksperymenty** | Uruchamia `08_eksperymenty.py --postep` w osobnym procesie. Pokazuje wpływ liczby zdjęć, jasności, `k` w k-NN i progu decyzyjnego: tabelę wyników (z kolumną CI accuracy), cztery wykresy i automatyczne wnioski. |
 | **Test trudny** | Uruchamia `09_test_trudny.py --postep --folder data/raw_test`. Pokazuje wynik na zdjęciach z innych warunków, porównanie z łatwym testem z `07`, metryki na osobę, CI i wykresy. |
 | **Test odporności** | Uruchamia `17_odpornosc.py --postep`. Nakłada na zdjęcia testowe ciemność, jasność, rozmycie, JPEG, szum, niską rozdzielczość, obrót i przycięty kadr. Pokazuje accuracy/FAR/FRR/EER/AUC, spadek względem oryginału, opcjonalny test życia, wnioski i wykresy. |
+| **Karta modelu** | Uruchamia `18_karta_modelu.py --postep`. Zbiera raporty 07–17 w jeden dokument: przeznaczenie, dane, metryki, ryzyka, checklistę odpowiedzialnego AI, wnioski i rekomendacje. Pokazuje gotowość dokumentacyjną, tabelę źródeł (w tym oznaczenia demo i braki), wykres gotowości oraz podgląd/pobranie Markdown. |
 | **Żywa twarz** | Tryb **Antyspoofing**: ocenia na żywo, czy twarz wygląda na prawdziwą (`wynik`, ramka zielona/czerwona), pozwala wybrać **heurystykę**, **model uczony** albo **fuzję**, zapisywać próbki do `data/liveness/zywe` i `data/liveness/atak`, zmieniać próg, trenować model (na próbkach lub demo), kalibrować fuzję i oceniać cały zbiór (FAR/FRR/EER/AUC, wykresy, tabela progów). |
 | **Test życia** | Tryb **Test życia**: aktywny test z MediaPipe Face Landmarker — kalibracja, mrugnięcie i obrót głowy. Panel pokazuje polecenie, postęp, EAR, obrót, ocenę pasywną i decyzję łączną oraz pozwala zacząć od nowa. |
 | **Kontrola dostępu** | Tryb **Kontrola**: rozpoznaje osoby i ocenia życie, a potem podejmuje **jedną decyzję** (dostęp / odmowa) dla każdej twarzy. Karta **Decyzja na żywo** pokazuje status, osobę, podobieństwo i wynik życia. Panel pozwala wybrać metodę oceny życia, włączyć/wyłączyć wymaganie żywej twarzy, ustawić progi, zapisać politykę oraz przeglądać i czyścić audyt decyzji. |
@@ -89,6 +90,7 @@ gui/ewaluacja.py       subprocess 07, parser [postep], log i przerwanie (klasa b
 gui/eksperymenty.py    subprocess 08, parser [postep], log i przerwanie
 gui/test_trudny.py     subprocess 09, walidacja data/raw_test, log i przerwanie
 gui/odpornosc.py       subprocess 17, walidacja wzorców i data/processed/test
+gui/karta_modelu.py    subprocess 18, audyt raportów, zapis karty i podgląd Markdown
 gui/templates/         index.html (jeden widok, przełączane zakładki)
 gui/static/            Bootstrap 5 (lokalnie) + app.css + app.js
 common/rozpoznawanie.py wspólna logika dopasowania używana też przez 04
@@ -100,6 +102,7 @@ common/fuzja_zycia.py  krok 13: łączenie heurystyki i modelu, dobór wagi i ra
 common/kontrola_dostepu.py  krok 14: polityka i łączenie rozpoznania z życiem w decyzję
 common/audyt_dostepu.py  krok 14: osobny audyt decyzji w SQLite (bez zdjęć)
 common/odpornosc.py    krok 15: zniekształcenia obrazu i metryki spadku jakości
+common/karta_modelu.py krok 16: audyt raportów, ryzyka, checklista i gotowość
 common/active_liveness.py  aktywny test życia: EAR, obrót głowy i maszyna stanów
 gui/uczony_antyspoofing.py  subprocess 14, parser [postep], log i przerwanie
 gui/fuzja_zycia.py     subprocess 15, parser [postep], log i przerwanie
@@ -165,6 +168,14 @@ POST /api/odpornosc/start          uruchom 17_odpornosc.py
 POST /api/odpornosc/stop           przerwij test odporności
 GET  /api/odpornosc/raport         ostatni raport JSON
 GET  /api/odpornosc/wykres/<n>     wykres PNG z models/odpornosc/wykresy
+
+GET  /api/karta-modelu/status      stan audytu karty modelu (etap, %, log)
+POST /api/karta-modelu/start       uruchom 18_karta_modelu.py
+POST /api/karta-modelu/stop        przerwij audyt karty modelu
+GET  /api/karta-modelu/raport      ostatni raport JSON
+GET  /api/karta-modelu/markdown    treść karty w Markdown
+GET  /api/karta-modelu/pobierz     pobierz kartę jako plik .md
+GET  /api/karta-modelu/wykres/<n>  wykres PNG z models/karta_modelu/wykresy
 
 GET  /api/baza                  osoby, liczba zdjęć, informacje o modelu
 GET  /api/baza/<osoba>/zdjecie  przykładowe zdjęcie osoby

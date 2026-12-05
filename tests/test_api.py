@@ -324,6 +324,28 @@ def test_odpornosc_status_raport_i_wykres(klient, monkeypatch, tmp_path):
     assert wykres.status_code == 404
 
 
+def test_karta_modelu_status_raport_i_markdown(klient, monkeypatch, tmp_path):
+    status = klient.get("/api/karta-modelu/status")
+    assert status.status_code == 200
+    assert "stan" in status.get_json()
+
+    monkeypatch.setattr(serwer, "PLIK_KARTY_JSON", tmp_path / "brak.json")
+    raport = klient.get("/api/karta-modelu/raport")
+    assert raport.status_code == 200
+    assert raport.get_json()["dostepny"] is False
+
+    monkeypatch.setattr(serwer, "PLIK_KARTY_MARKDOWN", tmp_path / "brak.md")
+    markdown = klient.get("/api/karta-modelu/markdown")
+    assert markdown.status_code == 200
+    assert markdown.get_json()["dostepny"] is False
+
+    pobierz = klient.get("/api/karta-modelu/pobierz")
+    assert pobierz.status_code == 404
+
+    wykres = klient.get("/api/karta-modelu/wykres/nie-ma.png")
+    assert wykres.status_code == 404
+
+
 def test_wyjasnianie_wymaga_trybu_rozpoznawania(klient):
     # FakeStrumien.wyjasnij zawsze odpowiada, ale endpoint sprawdza parametry.
     zle = klient.post("/api/xai/wyjasnij", json={"indeks": "pierwszy"})

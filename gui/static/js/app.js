@@ -236,6 +236,31 @@
     wykresyOdpornosci: document.getElementById('wykresyOdpornosci'),
     ostrzezeniaOdpornosc: document.getElementById('ostrzezeniaOdpornosc'),
 
+    viewKartaModelu: document.getElementById('viewKartaModelu'),
+    badgeKartyModelu: document.getElementById('badgeKartyModelu'),
+    etapKartyModelu: document.getElementById('etapKartyModelu'),
+    procentKartyModelu: document.getElementById('procentKartyModelu'),
+    pasekKartyModelu: document.getElementById('pasekKartyModelu'),
+    btnKartaModeluStart: document.getElementById('btnKartaModeluStart'),
+    btnKartaModeluStop: document.getElementById('btnKartaModeluStop'),
+    czasKartyModelu: document.getElementById('czasKartyModelu'),
+    alertKartaModelu: document.getElementById('alertKartaModelu'),
+    alertKartaModeluBlad: document.getElementById('alertKartaModeluBlad'),
+    logKartyModelu: document.getElementById('logKartyModelu'),
+    poziomKarty: document.getElementById('poziomKarty'),
+    podsumowanieKartyModelu: document.getElementById('podsumowanieKartyModelu'),
+    dataKartyModelu: document.getElementById('dataKartyModelu'),
+    tabelaMetrykKarty: document.getElementById('tabelaMetrykKarty'),
+    tabelaChecklistyKarty: document.getElementById('tabelaChecklistyKarty'),
+    tabelaRyzykKarty: document.getElementById('tabelaRyzykKarty'),
+    wnioskiKartyModelu: document.getElementById('wnioskiKartyModelu'),
+    tabelaZrodelKarty: document.getElementById('tabelaZrodelKarty'),
+    btnPobierzKarte: document.getElementById('btnPobierzKarte'),
+    pokazMarkdownKarty: document.getElementById('pokazMarkdownKarty'),
+    markdownKarty: document.getElementById('markdownKarty'),
+    wykresyKartyModelu: document.getElementById('wykresyKartyModelu'),
+    ostrzezeniaKartyModelu: document.getElementById('ostrzezeniaKartyModelu'),
+
     viewBaza: document.getElementById('viewBaza'),
     badgeBazy: document.getElementById('badgeBazy'),
     btnOdswiezBaze: document.getElementById('btnOdswiezBaze'),
@@ -355,6 +380,11 @@
       podtytul: 'Ciemno, jasno, rozmycie, szum, JPEG — jak szybko spada jakość?',
       kamera: false,
     },
+    'karta-modelu': {
+      tytul: 'Karta modelu i audyt AI',
+      podtytul: 'Przeznaczenie, dane, metryki, ryzyka i checklista odpowiedzialnego AI',
+      kamera: false,
+    },
     baza: {
       tytul: 'Baza twarzy',
       podtytul: 'Podgląd i usuwanie zapisanych osób',
@@ -435,6 +465,27 @@
     przerwany: ['Przerwano', 'text-bg-secondary'],
   };
 
+  const OPIS_KARTY = {
+    bezczynny: ['Bezczynny', 'text-bg-secondary'],
+    dziala: ['Trwa audyt', 'text-bg-warning'],
+    gotowe: ['Gotowa', 'text-bg-success'],
+    blad: ['Błąd', 'text-bg-danger'],
+    przerwany: ['Przerwano', 'text-bg-secondary'],
+  };
+
+  const OPIS_STATUSU_CHECKLISTY = {
+    spelnione: ['Spełnione', 'text-bg-success'],
+    uwaga: ['Uwaga', 'text-bg-warning'],
+    brak: ['Brak', 'text-bg-danger'],
+    nie_dotyczy: ['Nie dotyczy', 'text-bg-secondary'],
+  };
+
+  const OPIS_POZIOMU_RYZYKA = {
+    wysokie: 'text-bg-danger',
+    średnie: 'text-bg-warning',
+    niskie: 'text-bg-success',
+  };
+
   const OPIS_WYKRESOW_EKSPERYMENTOW = {
     wplyw_liczby_zdjec: 'Wpływ liczby zdjęć treningowych',
     wplyw_jasnosci: 'Wpływ augmentacji jasności',
@@ -491,6 +542,10 @@
     czasRaportuTestTrudny: null,
     raportOdpornosci: null,
     czasRaportuOdpornosci: null,
+    raportKartyModelu: null,
+    czasRaportuKartyModelu: null,
+    markdownKartyModelu: null,
+    markdownKartyZaladowany: false,
     ostatnieWyniki: '',
     rejestr: null,
     xaiLiczy: false,
@@ -709,6 +764,7 @@
     el.viewEksperymenty.classList.toggle('d-none', nazwa !== 'eksperymenty');
     el.viewTestTrudny.classList.toggle('d-none', nazwa !== 'test-trudny');
     el.viewOdpornosc.classList.toggle('d-none', nazwa !== 'odpornosc');
+    el.viewKartaModelu.classList.toggle('d-none', nazwa !== 'karta-modelu');
     el.viewBaza.classList.toggle('d-none', nazwa !== 'baza');
     el.viewFrekwencja.classList.toggle('d-none', nazwa !== 'frekwencja');
     el.viewAntyspoofing.classList.toggle('d-none', nazwa !== 'zywa-twarz');
@@ -743,6 +799,10 @@
     } else if (nazwa === 'odpornosc') {
       await odswiezOdpornosc();
       await odswiezRaportOdpornosci();
+    } else if (nazwa === 'karta-modelu') {
+      await odswiezKarteModelu();
+      await odswiezRaportKartyModelu();
+      await odswiezMarkdownKartyModelu();
     } else if (nazwa === 'baza') {
       await odswiezBaze();
     } else if (nazwa === 'frekwencja') {
@@ -3382,6 +3442,355 @@
     }
   }
 
+  // -------------------------------------------------------- karta modelu
+  function renderKarteModelu(dane) {
+    const [opis, klasa] = OPIS_KARTY[dane.stan] || OPIS_KARTY.bezczynny;
+    el.badgeKartyModelu.textContent = opis;
+    el.badgeKartyModelu.className = `badge ms-auto ${klasa}`;
+    el.etapKartyModelu.textContent = dane.etap || 'Gotowy do uruchomienia';
+    el.procentKartyModelu.textContent = `${Math.round(dane.postep || 0)}%`;
+    el.pasekKartyModelu.style.width = `${ogranicz(dane.postep)}%`;
+
+    const trwa = dane.stan === 'dziala';
+    el.btnKartaModeluStart.disabled = trwa;
+    el.btnKartaModeluStop.disabled = !trwa;
+    el.pasekKartyModelu.classList.toggle('progress-bar-animated', trwa);
+    el.pasekKartyModelu.classList.toggle('progress-bar-striped', trwa);
+
+    el.czasKartyModelu.textContent = dane.czas_s
+      ? `Czas: ${opisCzasu(dane.czas_s)}`
+      : '—';
+
+    el.alertKartaModelu.classList.toggle('d-none', dane.stan !== 'gotowe');
+    if (dane.stan === 'gotowe') {
+      el.alertKartaModelu.textContent =
+        'Audyt zakończony. Karta JSON, Markdown i wykres są gotowe.';
+    }
+
+    const bladWidoczny = dane.stan === 'blad' || dane.stan === 'przerwany';
+    el.alertKartaModeluBlad.classList.toggle('d-none', !bladWidoczny);
+    if (bladWidoczny) {
+      el.alertKartaModeluBlad.textContent =
+        dane.blad || 'Audyt karty modelu nie został ukończony.';
+    }
+
+    const log = (dane.log || []).join('\n');
+    if (log && el.logKartyModelu.textContent !== log) {
+      el.logKartyModelu.textContent = log;
+      el.logKartyModelu.scrollTop = el.logKartyModelu.scrollHeight;
+    }
+  }
+
+  async function odswiezKarteModelu() {
+    try {
+      const dane = await pobierz('/api/karta-modelu/status');
+      renderKarteModelu(dane);
+      if (
+        dane.czas_raportu &&
+        dane.czas_raportu !== stan.czasRaportuKartyModelu
+      ) {
+        stan.czasRaportuKartyModelu = dane.czas_raportu;
+        stan.markdownKartyZaladowany = false;
+        await odswiezRaportKartyModelu();
+        if (el.pokazMarkdownKarty.checked) {
+          await odswiezMarkdownKartyModelu();
+        }
+      }
+      return dane;
+    } catch (blad) {
+      pokazBlad(blad.message);
+      return null;
+    }
+  }
+
+  async function startKartyModelu() {
+    el.btnKartaModeluStart.disabled = true;
+    try {
+      await wyslij('/api/karta-modelu/start');
+      el.logKartyModelu.textContent = 'Uruchamianie audytu karty modelu…';
+      pokazInfo('Audyt karty modelu uruchomiony.');
+      await odswiezKarteModelu();
+    } catch (blad) {
+      pokazBlad(blad.message);
+      el.btnKartaModeluStart.disabled = false;
+    }
+  }
+
+  async function stopKartyModelu() {
+    el.btnKartaModeluStop.disabled = true;
+    try {
+      await wyslij('/api/karta-modelu/stop');
+      await odswiezKarteModelu();
+      pokazInfo('Audyt karty modelu przerwany.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function renderRaportKartyModelu(dane) {
+    if (!dane || !dane.dostepny) {
+      stan.raportKartyModelu = null;
+      el.poziomKarty.textContent = '—';
+      el.poziomKarty.className = 'badge ms-auto text-bg-secondary';
+      el.dataKartyModelu.textContent = '—';
+      el.podsumowanieKartyModelu.innerHTML =
+        `<span class="text-muted">${escapeHtml(
+          (dane && dane.komunikat) || 'Brak karty — uruchom audyt.',
+        )}</span>`;
+      el.tabelaMetrykKarty.innerHTML =
+        '<tr><td colspan="8" class="text-muted small">Brak danych.</td></tr>';
+      el.tabelaChecklistyKarty.innerHTML =
+        '<tr><td colspan="4" class="text-muted small">Brak danych.</td></tr>';
+      el.tabelaRyzykKarty.innerHTML =
+        '<tr><td colspan="3" class="text-muted small">Brak danych.</td></tr>';
+      el.tabelaZrodelKarty.innerHTML =
+        '<tr><td colspan="4" class="text-muted small">Brak danych.</td></tr>';
+      el.wnioskiKartyModelu.innerHTML =
+        '<span class="text-muted">Wnioski pojawią się po audycie.</span>';
+      el.wykresyKartyModelu.innerHTML =
+        '<div class="text-muted small">Wykres pojawi się po audycie.</div>';
+      el.ostrzezeniaKartyModelu.textContent =
+        'Karta modelu to dokument edukacyjny — nie certyfikat i nie zgoda na wdrożenie systemu.';
+      return;
+    }
+
+    stan.raportKartyModelu = dane;
+    const wersja = dane.mtime || Date.now();
+    const gotowosc = dane.gotowosc || {};
+    const identyfikacja = dane.identyfikacja || {};
+    const daneWej = dane.dane || {};
+    const suma = daneWej.suma || {};
+    const zrodla = dane.zrodla || [];
+    const ryzyka = dane.ryzyka || [];
+    const poziom = gotowosc.poziom || 'brak';
+    const klasaPoziomu =
+      poziom === 'dobra'
+        ? 'text-bg-success'
+        : poziom === 'średnia'
+          ? 'text-bg-warning'
+          : 'text-bg-danger';
+
+    el.poziomKarty.textContent = `${formatuj(gotowosc.procent, 1)}% · ${poziom}`;
+    el.poziomKarty.className = `badge ms-auto ${klasaPoziomu}`;
+    el.dataKartyModelu.textContent = dane.wygenerowano
+      ? dane.wygenerowano.replace('T', ' ')
+      : '—';
+
+    const karty = [
+      [
+        'Gotowość',
+        `${formatuj(gotowosc.procent, 1)}%`,
+        `${gotowosc.spelnione ?? 0} spełnionych · ${gotowosc.uwagi ?? 0} uwag`,
+      ],
+      [
+        'Osoby',
+        `${identyfikacja.liczba_osob ?? 0}`,
+        (identyfikacja.osoby || []).join(', ') || '—',
+      ],
+      [
+        'Zdjęcia testowe',
+        `${identyfikacja.liczba_zdjec_test ?? 0}`,
+        `train ${suma.train ?? 0} · val ${suma.val ?? 0}`,
+      ],
+      [
+        'Ryzyka wysokie',
+        `${ryzyka.filter((wpis) => wpis.poziom === 'wysokie').length}`,
+        `${ryzyka.length} wszystkich`,
+      ],
+      [
+        'Braki',
+        `${gotowosc.braki ?? 0}`,
+        `uwagi: ${gotowosc.uwagi ?? 0}`,
+      ],
+      [
+        'Źródła',
+        `${zrodla.filter((wpis) => wpis.dostepny).length}/${zrodla.length}`,
+        `demo: ${zrodla.filter((wpis) => wpis.demo).length}`,
+      ],
+    ];
+
+    el.podsumowanieKartyModelu.innerHTML =
+      '<div class="row g-2">' +
+      karty
+        .map(
+          ([nazwa, wartosc, dopisek]) =>
+            '<div class="col-6"><div class="border rounded p-2 h-100">' +
+            `<div class="text-muted text-uppercase" style="font-size:.65rem;">${nazwa}</div>` +
+            `<div class="h5 mb-0 text-mono">${escapeHtml(wartosc)}</div>` +
+            `<div class="text-muted" style="font-size:.7rem;">${escapeHtml(dopisek)}</div>` +
+            '</div></div>',
+        )
+        .join('') +
+      '</div>';
+
+    const metryki = dane.metryki || [];
+    el.tabelaMetrykKarty.innerHTML = metryki.length
+      ? metryki
+          .map((wpis) => {
+            const demo = wpis.demo
+              ? ' <span class="badge text-bg-secondary">demo</span>'
+              : '';
+            return (
+              '<tr>' +
+              `<td class="fw-semibold">${escapeHtml(wpis.zrodlo || '—')}${demo}</td>` +
+              `<td class="small text-muted">${escapeHtml(
+                (wpis.data || '—').replace('T', ' '),
+              )}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.accuracy)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.far)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.frr)}</td>` +
+              `<td class="text-end text-mono">${formatujProcent(wpis.eer)}</td>` +
+              `<td class="text-end text-mono">${
+                wpis.auc != null ? formatuj(wpis.auc, 3) : '—'
+              }</td>` +
+              `<td class="small text-muted">${escapeHtml(wpis.opis || '')}</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="8" class="text-muted small">Brak raportów z metrykami.</td></tr>';
+
+    const checklista = dane.checklista || [];
+    el.tabelaChecklistyKarty.innerHTML = checklista.length
+      ? checklista
+          .map((pozycja) => {
+            const [etykieta, klasa] =
+              OPIS_STATUSU_CHECKLISTY[pozycja.status] ||
+              OPIS_STATUSU_CHECKLISTY.brak;
+            return (
+              '<tr>' +
+              `<td class="small text-muted">${escapeHtml(pozycja.kategoria || '—')}</td>` +
+              `<td class="fw-semibold">${escapeHtml(pozycja.nazwa || '—')}</td>` +
+              `<td><span class="badge ${klasa}">${etykieta}</span></td>` +
+              `<td class="small">${escapeHtml(pozycja.opis || '')}</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="4" class="text-muted small">Brak checklisty.</td></tr>';
+
+    el.tabelaRyzykKarty.innerHTML = ryzyka.length
+      ? ryzyka
+          .map((wpis) => {
+            const klasa =
+              OPIS_POZIOMU_RYZYKA[wpis.poziom] || 'text-bg-secondary';
+            return (
+              '<tr>' +
+              `<td class="fw-semibold">${escapeHtml(wpis.ryzyko || '—')}</td>` +
+              `<td><span class="badge ${klasa}">${escapeHtml(
+                wpis.poziom || '—',
+              )}</span></td>` +
+              `<td class="small">${escapeHtml(wpis.ograniczenie || '')}</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="3" class="text-muted small">Brak ryzyk.</td></tr>';
+
+    const wnioski = dane.wnioski || [];
+    const rekomendacje = dane.rekomendacje || [];
+    el.wnioskiKartyModelu.innerHTML =
+      (wnioski.length
+        ? `<div class="fw-semibold mb-1">Wnioski</div><ol class="mb-2 ps-3">${wnioski
+            .map((tekst) => `<li class="mb-1">${escapeHtml(tekst)}</li>`)
+            .join('')}</ol>`
+        : '') +
+      (rekomendacje.length
+        ? `<div class="fw-semibold mb-1">Rekomendacje</div><ul class="mb-0 ps-3">${rekomendacje
+            .map((tekst) => `<li class="mb-1">${escapeHtml(tekst)}</li>`)
+            .join('')}</ul>`
+        : '<span class="text-muted">Brak wniosków.</span>');
+
+    el.tabelaZrodelKarty.innerHTML = zrodla.length
+      ? zrodla
+          .map((wpis) => {
+            const status = wpis.dostepny
+              ? wpis.demo
+                ? '<span class="badge text-bg-warning">demo</span>'
+                : '<span class="badge text-bg-success">dostępny</span>'
+              : '<span class="badge text-bg-danger">brak</span>';
+            return (
+              '<tr>' +
+              `<td class="fw-semibold">${escapeHtml(wpis.nazwa || '—')}</td>` +
+              `<td class="small text-muted">${escapeHtml(
+                wpis.wzgledna_sciezka || '—',
+              )}</td>` +
+              `<td class="small text-muted">${escapeHtml(
+                (wpis.wygenerowano || '—').replace('T', ' '),
+              )}</td>` +
+              `<td>${status}${
+                wpis.blad
+                  ? `<div class="small text-danger">${escapeHtml(wpis.blad)}</div>`
+                  : ''
+              }</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : '<tr><td colspan="4" class="text-muted small">Brak źródeł.</td></tr>';
+
+    const wykresy = Object.entries(dane.wykresy || {});
+    el.wykresyKartyModelu.innerHTML = wykresy.length
+      ? wykresy
+          .map(([klucz, plik]) => {
+            const opis =
+              klucz === 'gotowosc'
+                ? 'Gotowość dokumentacyjna według kategorii'
+                : klucz;
+            const adres = `/api/karta-modelu/wykres/${encodeURIComponent(
+              plik,
+            )}?v=${wersja}`;
+            return (
+              '<img class="wykres-ewaluacji" src="' +
+              adres +
+              '" alt="' +
+              escapeHtml(opis) +
+              '" loading="lazy">' +
+              `<div class="small text-muted mt-2 text-center">${escapeHtml(opis)}</div>`
+            );
+          })
+          .join('')
+      : '<div class="text-muted small">Brak wykresów.</div>';
+
+    const ostrzezenia = dane.ostrzezenia || [];
+    el.ostrzezeniaKartyModelu.innerHTML = ostrzezenia.length
+      ? ostrzezenia
+          .map(
+            (tekst, indeks) =>
+              `<p class="${indeks === ostrzezenia.length - 1 ? 'mb-0' : 'mb-1'}">${escapeHtml(tekst)}</p>`,
+          )
+          .join('')
+      : 'Karta modelu to dokument edukacyjny — nie certyfikat i nie zgoda na wdrożenie systemu.';
+  }
+
+  async function odswiezRaportKartyModelu() {
+    try {
+      const dane = await pobierz('/api/karta-modelu/raport');
+      renderRaportKartyModelu(dane);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function odswiezMarkdownKartyModelu() {
+    if (stan.markdownKartyZaladowany) {
+      return;
+    }
+    try {
+      const dane = await pobierz('/api/karta-modelu/markdown');
+      if (dane && dane.dostepny) {
+        stan.markdownKartyModelu = dane.tresc;
+        stan.markdownKartyZaladowany = true;
+        el.markdownKarty.textContent = dane.tresc;
+      } else {
+        el.markdownKarty.textContent =
+          (dane && dane.komunikat) || 'Brak podglądu karty.';
+      }
+    } catch (blad) {
+      el.markdownKarty.textContent = blad.message;
+    }
+  }
+
   // -------------------------------------------------------- test trudny
   function renderTestTrudny(dane) {
     const [opis, klasa] = OPIS_TESTU_TRUDNEGO[dane.stan] || OPIS_TESTU_TRUDNEGO.bezczynny;
@@ -4107,6 +4516,15 @@
     el.btnTestTrudnyStop.addEventListener('click', stopTestuTrudnego);
     el.btnOdpornoscStart.addEventListener('click', startOdpornosci);
     el.btnOdpornoscStop.addEventListener('click', stopOdpornosci);
+    el.btnKartaModeluStart.addEventListener('click', startKartyModelu);
+    el.btnKartaModeluStop.addEventListener('click', stopKartyModelu);
+    el.pokazMarkdownKarty.addEventListener('change', async () => {
+      el.markdownKarty.classList.toggle('d-none', !el.pokazMarkdownKarty.checked);
+      if (el.pokazMarkdownKarty.checked) {
+        stan.markdownKartyZaladowany = false;
+        await odswiezMarkdownKartyModelu();
+      }
+    });
     el.btnOdswiezBaze.addEventListener('click', odswiezBaze);
     el.btnPotwierdzUsun.addEventListener('click', potwierdzUsuniecie);
 
@@ -4217,6 +4635,13 @@
     setInterval(() => {
       if (stan.widok === 'odpornosc') {
         odswiezOdpornosc();
+      }
+    }, 1000);
+
+    // Karta modelu: poller tylko na jej widoku.
+    setInterval(() => {
+      if (stan.widok === 'karta-modelu') {
+        odswiezKarteModelu();
       }
     }, 1000);
 
