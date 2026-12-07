@@ -51,6 +51,7 @@ from common.uczony_antyspoofing import (
     DOMYSLNA_ALFA,
     DOMYSLNA_AUGMENTACJA,
     DOMYSLNE_ITERACJE,
+    DOMYSLNE_TEMPO,
     DOMYSLNY_SEED,
     FOLDER_DEMO,
     FOLDER_MODELU,
@@ -138,6 +139,16 @@ def parsuj_argumenty() -> argparse.Namespace:
         help=f"Regularyzacja L2 (domyslnie {DOMYSLNA_ALFA}).",
     )
     parser.add_argument(
+        "--tempo",
+        type=float,
+        default=DOMYSLNE_TEMPO,
+        metavar="T",
+        help=(
+            "Tempo uczenia (wielkosc kroku gradientu, "
+            f"domyslnie {DOMYSLNE_TEMPO})."
+        ),
+    )
+    parser.add_argument(
         "--augmentacja",
         type=int,
         default=DOMYSLNA_AUGMENTACJA,
@@ -184,6 +195,8 @@ def parsuj_argumenty() -> argparse.Namespace:
         parser.error("--iteracje musi byc dodatnie.")
     if argumenty.alfa < 0:
         parser.error("--alfa nie moze byc ujemne.")
+    if not 0.0 < argumenty.tempo <= 1.0:
+        parser.error("--tempo musi byc w zakresie (0, 1].")
     if argumenty.augmentacja < 0:
         parser.error("--augmentacja nie moze byc ujemna.")
     if argumenty.n_bootstrap < 50:
@@ -334,6 +347,7 @@ def _uruchom_trening(argumenty: argparse.Namespace, demo: bool) -> int:
             seed=argumenty.seed,
             alfa=argumenty.alfa,
             iteracje=argumenty.iteracje,
+            tempo=argumenty.tempo,
             augmentacja=argumenty.augmentacja,
             n_bootstrap=argumenty.n_bootstrap,
             zapisz=not argumenty.bez_zapisu,

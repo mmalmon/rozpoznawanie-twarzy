@@ -574,6 +574,51 @@
                   możesz uruchomić jawnie oznaczony tryb demo — syntetyczne ataki
                   z gotowych zdjęć.
                 </p>
+                <details class="mb-2">
+                  <summary class="small fw-semibold">Ustawienia uczenia</summary>
+                  <div class="row g-2 mt-1">
+                    <div class="col-12">
+                      <label class="form-label small text-muted" for="presetAntyspoofingu">Gotowy szablon</label>
+                      <select class="form-select form-select-sm" id="presetAntyspoofingu">
+                        <option value="domyslny">Domyślny</option>
+                        <option value="szybki">Szybki</option>
+                        <option value="dokladny">Dokładny</option>
+                        <option value="manual">Własny — ustawiam sam</option>
+                      </select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label class="form-label small text-muted" for="iteracjeAntyspoofingu">Iteracje</label>
+                      <input class="form-control form-control-sm" type="number" id="iteracjeAntyspoofingu" min="50" max="10000" step="50" value="800">
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label class="form-label small text-muted" for="alfaAntyspoofingu">Alfa (L2)</label>
+                      <input class="form-control form-control-sm" type="number" id="alfaAntyspoofingu" min="0" max="1" step="0.001" value="0.01">
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label class="form-label small text-muted" for="tempoAntyspoofingu">Tempo</label>
+                      <input class="form-control form-control-sm" type="number" id="tempoAntyspoofingu" min="0.001" max="1" step="0.01" value="0.1">
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label class="form-label small text-muted" for="augmentacjaAntyspoofingu">Augmentacja</label>
+                      <input class="form-control form-control-sm" type="number" id="augmentacjaAntyspoofingu" min="0" max="10" step="1" value="2">
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label class="form-label small text-muted" for="seedAntyspoofingu">Ziarno (seed)</label>
+                      <input class="form-control form-control-sm" type="number" id="seedAntyspoofingu" min="0" step="1" value="42">
+                    </div>
+                    <div class="col-6 col-md-4">
+                      <label class="form-label small text-muted" for="bootstrapAntyspoofingu">Bootstrap</label>
+                      <input class="form-control form-control-sm" type="number" id="bootstrapAntyspoofingu" min="50" max="2000" step="50" value="200">
+                    </div>
+                  </div>
+                  <div class="form-text" id="opisPresetuAntyspoofingu">
+                    Domyślny: 800 kroków gradientu, 2 warianty augmentacji.
+                  </div>
+                  <div class="form-text">
+                    To regresja logistyczna w NumPy: „iteracje” to kroki gradientu,
+                    nie epoki sieci. Obliczenia zawsze odbywają się na CPU.
+                  </div>
+                </details>
                 <div class="d-flex justify-content-between mb-1">
                   <span class="small fw-semibold" id="etapTreninguUczonego">Gotowy do uruchomienia</span>
                   <span class="small text-mono" id="procentTreninguUczonego">0%</span>
@@ -1002,6 +1047,68 @@
       <!-- ========================================================= trening -->
       <div class="row g-3 d-none" id="viewTrening">
         <div class="col-lg-8">
+          <div class="card app-card mb-3">
+            <div class="card-header d-flex align-items-center">
+              Ustawienia treningu
+              <span class="badge text-bg-info ms-auto" id="badgePresetuTreningu">Automatyczny</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-2">
+                <div class="col-md-4">
+                  <label class="form-label small text-muted" for="presetTreningu">Gotowy szablon</label>
+                  <select class="form-select form-select-sm" id="presetTreningu">
+                    <option value="auto">Automatyczny (GPU, jeśli działa)</option>
+                    <option value="cpu">CPU — oszczędny</option>
+                    <option value="gpu">GPU — szybki (CUDA)</option>
+                    <option value="manual">Własny — ustawiam sam</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted" for="urzadzenieTreningu">Urządzenie</label>
+                  <select class="form-select form-select-sm" id="urzadzenieTreningu">
+                    <option value="auto">Automatycznie</option>
+                    <option value="cpu">CPU</option>
+                    <option value="gpu">GPU (CUDA)</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small text-muted" for="batchTreningu">Paczka zdjęć (batch)</label>
+                  <input class="form-control form-control-sm" type="number" id="batchTreningu" min="1" max="512" step="1" value="32">
+                </div>
+              </div>
+              <div class="small text-muted mt-2" id="opisPresetuTreningu">
+                Automatyczny: GPU, jeśli PyTorch naprawdę potrafi na nim liczyć.
+              </div>
+              <details class="mt-2">
+                <summary class="small fw-semibold">Zaawansowane ustawienia</summary>
+                <div class="row g-2 mt-1">
+                  <div class="col-md-4">
+                    <label class="form-label small text-muted" for="marginesTreningu">Margines progu</label>
+                    <input class="form-control form-control-sm" type="number" id="marginesTreningu" min="0" max="0.5" step="0.01" value="0.03">
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small text-muted" for="maksWzorcowTreningu">Maks. prototypów na wariant</label>
+                    <input class="form-control form-control-sm" type="number" id="maksWzorcowTreningu" min="1" max="2000" step="1" value="128">
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small text-muted" for="workersTreningu">Procesy wczytujące</label>
+                    <input class="form-control form-control-sm" type="number" id="workersTreningu" min="0" max="16" step="1" value="2">
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label small text-muted" for="wariantyTreningu">Warianty jasności (oddziel przecinkami)</label>
+                    <input class="form-control form-control-sm text-mono" type="text" id="wariantyTreningu" value="0.65,1.0,1.4">
+                    <div class="form-text">Każdy wariant to dodatkowy embedding każdego zdjęcia. Więcej wariantów = dokładniej, ale wolniej.</div>
+                  </div>
+                </div>
+              </details>
+              <div class="alert alert-info small mt-2 mb-0" role="note">
+                <strong>Ten trening nie ma epok.</strong> MobileNetV3-Small jest zamrożony:
+                panel liczy embeddingi, zapisuje prototypy i kalibruje próg. Epoki
+                pojawiają się tylko w klasycznym douczaniu sieci.
+              </div>
+            </div>
+          </div>
+
           <div class="card app-card">
             <div class="card-header d-flex align-items-center">
               Trening modelu

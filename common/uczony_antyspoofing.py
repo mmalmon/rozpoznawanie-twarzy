@@ -93,6 +93,7 @@ ROZMIAR_ANALIZY = 224
 DOMYSLNY_PROG_UCZONY = 0.5
 DOMYSLNE_ITERACJE = 800
 DOMYSLNA_ALFA = 0.01
+DOMYSLNE_TEMPO = 0.1
 DOMYSLNA_AUGMENTACJA = 2
 DOMYSLNY_SEED = 42
 MAKS_GRUP_DEMO = 120
@@ -495,7 +496,7 @@ def trenuj_logreg(
     y: np.ndarray,
     alfa: float = DOMYSLNA_ALFA,
     iteracje: int = DOMYSLNE_ITERACJE,
-    tempo: float = 0.1,
+    tempo: float = DOMYSLNE_TEMPO,
     postep=None,
 ) -> tuple[np.ndarray, float]:
     """Uczy regresję logistyczną metodą gradientu prostego.
@@ -713,6 +714,7 @@ def trenuj(
     seed: int = DOMYSLNY_SEED,
     alfa: float = DOMYSLNA_ALFA,
     iteracje: int = DOMYSLNE_ITERACJE,
+    tempo: float = DOMYSLNE_TEMPO,
     augmentacja: int = DOMYSLNA_AUGMENTACJA,
     n_bootstrap: int = 200,
     zapisz: bool = True,
@@ -754,6 +756,7 @@ def trenuj(
         y_train,
         alfa=alfa,
         iteracje=iteracje,
+        tempo=tempo,
         postep=(
             (lambda zrobione, wszystkie: postep("trening", zrobione, wszystkie))
             if postep is not None
@@ -822,6 +825,17 @@ def trenuj(
         "czas_s": round(time.perf_counter() - start, 1),
         "model": "regresja logistyczna",
         "zrodlo": zrodlo,
+        "ustawienia_treningu": {
+            "seed": seed,
+            "iteracje": iteracje,
+            "tempo": tempo,
+            "alfa": alfa,
+            "augmentacja": augmentacja,
+            "n_bootstrap": n_bootstrap,
+            "epoki": None,
+            "rodzaj": "regresja logistyczna (kroki gradientu, nie epoki sieci)",
+            "urzadzenie": "cpu (NumPy)",
+        },
         "dane": dane,
         "cechy": list(CECHY),
         "opis_cech": OPIS_CECH,
@@ -851,6 +865,7 @@ def trenuj(
         # używa go, żeby porównywać obie metody w tych samych warunkach.
         "prog_heurystyki": round(float(prog_heurystyki), 4),
         "seed": seed,
+        "ustawienia_treningu": raport["ustawienia_treningu"],
         # Zapisujemy, które grupy trafiły do treningu, walidacji i testu.
         # Dzięki temu późniejsza kalibracja fuzji (krok 13) użyje DOKŁADNIE
         # tego samego podziału i nie oceni modelu na danych, które widział.

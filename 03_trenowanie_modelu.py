@@ -94,6 +94,11 @@ from common.model import (
     pobierz_urzadzenie,
     zbuduj_ekstraktor_cech,
 )
+from common.ustawienia_treningu import (
+    UstawieniaTreningu,
+    podsumowanie,
+    zbuduj_ustawienia,
+)
 
 FOLDER_PRZETWORZONYCH_DANYCH = Path(__file__).parent / "data" / "processed"
 FOLDER_MODELI = Path(__file__).parent / "models"
@@ -104,6 +109,8 @@ KORZEN_PROJEKTU = Path(__file__).resolve().parent
 # wzorcow (centroidow), ale WYKORZYSTUJEMY jej zdjecia jako dodatkowy,
 # "trudny" material do kalibracji progu (patrz funkcja skalibruj_progi).
 NAZWA_KLASY_NIEZNAJOMY = "nieznajomy"
+# Wartosci domyslne pozostaja tutaj dla zgodnosci ze starszymi wywolaniami
+# funkcji. Nowe uruchomienia czytaja je z common/ustawienia_treningu.py.
 WSPOLCZYNNIKI_JASNOSCI = (0.65, 1.0, 1.4)
 MAKS_WZORCOW_NA_JASNOSC = 128
 MAKS_PROG_PODOBIENSTWA = 0.87
@@ -128,17 +135,64 @@ def parsuj_argumenty() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Budowanie wzorcow tozsamosci (embeddingow) i kalibracja progu rozpoznawania."
     )
-    parser.add_argument("--batch-size", type=int, default=32, help="Ile zdjec naraz trafia do sieci przy liczeniu embeddingow")
+    parser.add_argument(
+        "--preset",
+        choices=("manual", "auto", "cpu", "gpu"),
+        default="manual",
+        help=(
+            "Gotowy szablon: auto (GPU jesli dziala), cpu, gpu albo manual "
+            "(tylko wartosci domyslne). Wartosci podane nizej maja pierwszenstwo."
+        ),
+    )
+    parser.add_argument(
+        "--urzadzenie",
+        choices=("auto", "cpu", "gpu"),
+        default=None,
+        help="Urzadzenie obliczeniowe (domyslnie z presetu albo auto).",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=None,
+        help="Ile zdjec naraz trafia do sieci przy liczeniu embeddingow",
+    )
     parser.add_argument(
         "--margines-bezpieczenstwa",
         type=float,
-        default=0.03,
+        default=None,
         help=(
             "O ile podniesc automatycznie wyliczony prog podobienstwa "
             "(wieksza wartosc = trudniej o falszywe rozpoznanie obcej "
             "osoby, ale latwiej o odrzucenie znanej osoby w gorszych "
             "warunkach oswietlenia)"
         ),
+    )
+    parser.add_argument(
+        "--warianty-jasnosci",
+        default=None,
+        metavar="LISTA",
+        help=(
+            "Mnozniki jasnosci rozdzielone przecinkami, np. 0.65,1.0,1.4. "
+            "Kazdy wariant to dodatkowy embedding kazdego zdjecia."
+        ),
+    )
+    parser.add_argument(
+        "--maks-wzorcow-na-jasnosc",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "Ile prototypow zachowac na jeden wariant jasnosci i osobe "
+            "(domyslnie 128)."
+        ),
+    )
+    parser.add_argument(
+        "--workers",
+        dest="liczba_workerow",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Ile procesow w tle wczytuje zdjecia (0 = tylko proces glowny).",
     )
     parser.add_argument(
         "--postep",
@@ -150,6 +204,27 @@ def parsuj_argumenty() -> argparse.Namespace:
         ),
     )
     return parser.parse_args()
+
+
+def _ustawienia_z_argumentow(argumenty: argparse.Namespace) -> UstawieniaTreningu:
+    """Laczy preset z wartosciami podanymi recznie w konsoli."""
+
+    nadpisania = {
+        nazwa: getattr(argumenty, nazwa)
+        for nazwa in (
+            "urzadzenie",
+            "batch_size",
+            "margines_bezpieczenstwa",
+            "warianty_jasnosci",
+            "maks_wzorcow_na_jasnosc",
+            "liczba_workerow",
+        )
+        if getattr(argumenty, nazwa) is not None
+    }
+    try:
+        return zbuduj_ustawienia(argumenty.preset, nadpisania)
+    except ValueError as blad:
+        raise SystemExit(str(blad)) from blad
 
 
 class Postep:
@@ -187,6 +262,8 @@ def policz_embeddingi(
     urzadzenie: torch.device,
     rozmiar_batcha: int,
     postep: Postep | None = None,
+    warianty_jasnosci: tuple[float, ...] = WSPOLCZYNNIKI_JASNOSCI,
+    liczba_workerow: int = 2,
 ) -> tuple[torch.Tensor, list[int], list[str], list[Path]]:
     """Liczy znormalizowane embeddingi wszystkich zdjec w podanym folderze
     (train lub val), pogrupowanych na podfoldery-klasy (osoby).
@@ -204,7 +281,7 @@ def policz_embeddingi(
     klasy: list[str] | None = None
     sciezki: list[Path] = []
     liczba_plikow_wariantu = 0
-    for wspolczynnik_jasnosci in WSPOLCZYNNIKI_JASNOSCI:
+    for wspolczynnik_jasnosci in warianty_jasnosci:
         przygotuj_obraz = transforms.Compose(
             [
                 transforms.ColorJitter(
@@ -228,7 +305,12 @@ def policz_embeddingi(
         # dla kazdego wariantu, bo embeddingi tez sa doklejane wariantami.
         sciezki.extend(Path(plik) for plik, _ in zbior.samples)
 
-        ladowarka = DataLoader(zbior, batch_size=rozmiar_batcha, shuffle=False, num_workers=2)
+        ladowarka = DataLoader(
+            zbior,
+            batch_size=rozmiar_batcha,
+            shuffle=False,
+            num_workers=liczba_workerow,
+        )
         for obrazy, etykiety in ladowarka:
             obrazy = obrazy.to(urzadzenie)
             embeddingi = oblicz_znormalizowane_cechy(ekstraktor, obrazy)
@@ -255,6 +337,8 @@ def zbuduj_wzorce(
     etykiety_trening: list[int],
     klasy: list[str],
     sciezki_trening: list[Path] | None = None,
+    warianty_jasnosci: tuple[float, ...] = WSPOLCZYNNIKI_JASNOSCI,
+    maks_wzorcow_na_jasnosc: int = MAKS_WZORCOW_NA_JASNOSC,
 ) -> tuple[dict[str, torch.Tensor], dict[str, list[dict]]]:
     """Zachowuje embeddingi zdjec kazdej znanej osoby jako wiele wzorcow
     obejmujacych rozne ujecia twarzy.
@@ -286,7 +370,7 @@ def zbuduj_wzorce(
             if sciezki_trening is not None
             else []
         )
-        liczba_wariantow = len(WSPOLCZYNNIKI_JASNOSCI)
+        liczba_wariantow = len(warianty_jasnosci)
         rozmiar_wariantu = (
             len(sciezki_osoby) // liczba_wariantow if sciezki_osoby else 0
         )
@@ -296,7 +380,7 @@ def zbuduj_wzorce(
         for numer_wariantu, embeddingi_wariantu in enumerate(
             embeddingi_osoby.chunk(liczba_wariantow)
         ):
-            liczba_wzorcow = min(MAKS_WZORCOW_NA_JASNOSC, embeddingi_wariantu.shape[0])
+            liczba_wzorcow = min(maks_wzorcow_na_jasnosc, embeddingi_wariantu.shape[0])
             indeksy = torch.linspace(
                 0, embeddingi_wariantu.shape[0] - 1, liczba_wzorcow
             ).round().long()
@@ -309,7 +393,7 @@ def zbuduj_wzorce(
                         zrodla_osoby.append(
                             {
                                 "plik": _sciezka_wzgledna(sciezki_osoby[pozycja]),
-                                "jasnosc": WSPOLCZYNNIKI_JASNOSCI[numer_wariantu],
+                                "jasnosc": warianty_jasnosci[numer_wariantu],
                             }
                         )
 
@@ -430,10 +514,9 @@ def skalibruj_progi(
 
 def main() -> None:
     argumenty = parsuj_argumenty()
-    if argumenty.margines_bezpieczenstwa < 0:
-        raise SystemExit("--margines-bezpieczenstwa nie moze byc ujemny.")
-    if argumenty.batch_size <= 0:
-        raise SystemExit("--batch-size musi byc dodatni.")
+    ustawienia = _ustawienia_z_argumentow(argumenty)
+    print(f"[info] Ustawienia treningu: {podsumowanie(ustawienia)}")
+    print("[info] Ten trening nie ma epok: liczy embeddingi i prototypy, nie doucza sieci.")
     FOLDER_MODELI.mkdir(parents=True, exist_ok=True)
 
     if not (FOLDER_PRZETWORZONYCH_DANYCH / "train").exists():
@@ -446,7 +529,10 @@ def main() -> None:
             "Uruchom ponownie 02_podzial_danych.py."
         )
 
-    urzadzenie = pobierz_urzadzenie()
+    try:
+        urzadzenie = pobierz_urzadzenie(ustawienia.urzadzenie)
+    except (RuntimeError, ValueError) as blad:
+        raise SystemExit(f"[blad] {blad}") from blad
     # zbuduj_ekstraktor_cech() zwraca siec ZAWSZE z wagami ImageNet - nigdy
     # jej nie trenujemy, wiec to jedyne wagi, jakich kiedykolwiek uzyje.
     ekstraktor = zbuduj_ekstraktor_cech().to(urzadzenie)
@@ -458,12 +544,18 @@ def main() -> None:
     postep.start(
         "embeddingi",
         (policz_obrazy(folder_train) + policz_obrazy(folder_val))
-        * len(WSPOLCZYNNIKI_JASNOSCI),
+        * len(ustawienia.warianty_jasnosci),
     )
 
     print("[info] Liczenie embeddingow zbioru treningowego...")
     embeddingi_trening, etykiety_trening, klasy, sciezki_trening = policz_embeddingi(
-        ekstraktor, folder_train, urzadzenie, argumenty.batch_size, postep
+        ekstraktor,
+        folder_train,
+        urzadzenie,
+        ustawienia.batch_size,
+        postep,
+        ustawienia.warianty_jasnosci,
+        ustawienia.liczba_workerow,
     )
     print(f"[info] Klasy ({len(klasy)}): {klasy}")
 
@@ -474,7 +566,13 @@ def main() -> None:
         klasy_walidacja,
         _,
     ) = policz_embeddingi(
-        ekstraktor, folder_val, urzadzenie, argumenty.batch_size, postep
+        ekstraktor,
+        folder_val,
+        urzadzenie,
+        ustawienia.batch_size,
+        postep,
+        ustawienia.warianty_jasnosci,
+        ustawienia.liczba_workerow,
     )
     if klasy_walidacja != klasy:
         raise SystemExit(
@@ -483,7 +581,12 @@ def main() -> None:
         )
 
     wzorce, zrodla = zbuduj_wzorce(
-        embeddingi_trening, etykiety_trening, klasy, sciezki_trening
+        embeddingi_trening,
+        etykiety_trening,
+        klasy,
+        sciezki_trening,
+        ustawienia.warianty_jasnosci,
+        ustawienia.maks_wzorcow_na_jasnosc,
     )
     if not wzorce:
         raise SystemExit(
@@ -492,7 +595,11 @@ def main() -> None:
         )
 
     kalibracja = skalibruj_progi(
-        wzorce, embeddingi_walidacja, etykiety_walidacja, klasy, argumenty.margines_bezpieczenstwa
+        wzorce,
+        embeddingi_walidacja,
+        etykiety_walidacja,
+        klasy,
+        ustawienia.margines_bezpieczenstwa,
     )
 
     # Zapisujemy wzorce (embeddingi zdjec) razem ze skalibrowanymi progami do
@@ -503,6 +610,16 @@ def main() -> None:
         # drugi to długość pojedynczego embeddingu. Wcześniejsza wersja
         # zapisywała tu liczbę prototypów, co myliło audyt (krok 16).
         "wymiar_cech": next(iter(wzorce.values())).shape[1],
+        # Ustawienia treningu zapisujemy razem z modelem, zeby karta modelu
+        # i kolejne skrypty (07/08) wiedzialy, jak powstal i jakich wariantow
+        # jasnosci uzyc do ponownego policzenia embeddingow.
+        "ustawienia_treningu": {
+            **ustawienia.do_json(),
+            "preset": argumenty.preset,
+            "urzadzenie_wykonane": str(urzadzenie),
+            "epoki": None,
+            "tryb": "embeddingi + prototypy (bez douczania sieci)",
+        },
         "osoby": {
             nazwa_osoby: {
                 # .tolist() zamienia tensory PyTorch na listy liczb JSON.

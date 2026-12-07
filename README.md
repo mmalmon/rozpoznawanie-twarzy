@@ -176,6 +176,8 @@ rozpoznawanie twarzy/
 │   ├── metryki.py               # metryki FAR/FRR/EER/AUC, k-NN, prototypy i przedziały ufności
 │   ├── modele/                  # modele ONNX/task (YuNet, FER+, MediaPipe Pose i Face; poza Git)
 │   ├── model.py                 # definicja modelu (ekstraktor cech / embeddingi)
+│   ├── ustawienia_treningu.py   # presety CPU/GPU i walidacja ustawień skryptu 03
+│   ├── ustawienia_antyspoofingu.py  # presety i walidacja uczenia skryptu 14
 │   ├── rejestr.py               # rejestr obecności w SQLite (bez zdjęć i emocji)
 │   ├── rozpoznawanie.py         # wspólna logika: wzorce, dopasowanie, emocje (04 + GUI)
 │   ├── xai.py                   # XAI: najbliższe prototypy, mapa okluzji, wizualizacja
@@ -393,7 +395,12 @@ Panel prowadzi cały proces:
 - **Trening** — uruchamia `02_podzial_danych.py`, a potem
   `03_trenowanie_modelu.py --postep` w osobnym procesie; czyta maszynowe
   linie postępu (`[postep-start]`, `[postep]`), pokazuje pasek, etap i log.
-  Trening można przerwać przyciskiem „Przerwij”.
+  Nad panelem postępu jest karta **Ustawienia treningu**: gotowy szablon
+  (automatyczny / CPU / GPU / własny), urządzenie, batch size, margines progu,
+  warianty jasności, limit prototypów i liczbę workerów. Wybranie szablonu
+  wypełnia pola, ale każdą wartość można zmienić ręcznie — panel przełączy
+  się wtedy na „własny”. Pola są blokowane na czas treningu. Trening można
+  przerwać przyciskiem „Przerwij”.
 - **Ewaluacja** — uruchamia `07_ewaluacja.py --postep` w osobnym procesie
   i pokazuje raport: accuracy, FAR/FRR, EER, AUC, metryki na osobę,
   porównanie metod, wykresy PNG i galerię pomyłek. Karty i tabele pokazują
@@ -631,6 +638,50 @@ sekund — w odróżnieniu od poprzedniego podejścia (klasyfikacja) nie ma tu
 na komunikat `[uwaga] Slaba separowalnosc...`, jeśli się pojawi — oznacza
 on, że zdjęcia jakiejś osoby są zbyt podobne do zdjęć "obcych" (np. za mało
 zróżnicowane oświetlenie/kąty) i warto zebrać więcej danych.
+
+### Ustawienia treningu i presety CPU/GPU
+
+Ten krok nie ma epok — MobileNetV3-Small jest zamrożony, a „trening” to
+policzenie embeddingów, zapisanie prototypów i kalibracja progu. Zamiast
+epok ustawiamy więc rzeczy, które naprawdę wpływają na wynik i czas:
+
+| Ustawienie | Znaczenie | Domyślnie |
+| --- | --- | --- |
+| `--urzadzenie` | `auto`, `cpu` albo `gpu` | `auto` |
+| `--batch-size` | ile zdjęć naraz liczy sieć | `32` |
+| `--margines-bezpieczenstwa` | o ile podnieść próg (ostrożność) | `0.03` |
+| `--warianty-jasnosci` | mnożniki jasności (każdy to dodatkowy embedding) | `0.65,1.0,1.4` |
+| `--maks-wzorcow-na-jasnosc` | ile prototypów zachować na wariant i osobę | `128` |
+| `--workers` | ile procesów wczytuje zdjęcia | `2` |
+
+Najszybciej wybrać gotowy szablon:
+
+```powershell
+python 03_trenowanie_modelu.py --preset auto   # GPU, jeśli naprawdę działa
+python 03_trenowanie_modelu.py --preset cpu    # mniejsza paczka, bez CUDA
+python 03_trenowanie_modelu.py --preset gpu    # większa paczka, wymaga CUDA
+```
+
+Preset wypełnia wartości, ale **możesz je nadpisać pojedynczo** — np.
+„CPU, ale większa paczka”:
+
+```powershell
+python 03_trenowanie_modelu.py --preset cpu --batch-size 32
+```
+
+Wybór `--preset gpu` lub `--urzadzenie gpu` jest świadomą deklaracją: jeśli
+CUDA nie jest dostępna albo PyTorch nie ma jąder dla tej karty, skrypt kończy
+się **czytelnym błędem** zamiast po cichu przechodzić na CPU. Tryb `auto`
+zachowuje się ostrożnie: próbuje GPU, a w razie problemu wraca na CPU.
+
+Ustawienia trafiają do `models/wzorce_osob.json` w polu
+`ustawienia_treningu`, więc karta modelu (krok 16) potrafi później powiedzieć,
+na czym i z jakimi parametrami powstał model. Skrypty 07 i 08 czytają stamtąd
+listę wariantów jasności, żeby policzyć trening dokładnie tak samo.
+
+> **Uwaga:** więcej wariantów jasności i większy limit prototypów zwiększają
+> dokładność na różnym oświetleniu, ale też czas i rozmiar pliku wzorców.
+> Zaczynaj od domyślnych wartości, zmieniaj po jednej i porównuj raporty.
 
 ### Krok 4 — rozpoznawanie na żywo
 
@@ -1398,8 +1449,24 @@ python 14_uczony_antyspoofing.py --trening --bez-zapisu
 ```
 
 Ważne flagi: `--seed` (powtarzalny podział), `--iteracje`, `--alfa`
-(regularyzacja), `--augmentacja` (liczba dodatkowych wariantów na zdjęcie),
-`--n-bootstrap` (przedziały ufności), `--prog` (nadpisuje próg z modelu).
+(regularyzacja), `--tempo` (wielkość kroku gradientu), `--augmentacja`
+(liczba dodatkowych wariantów na zdjęcie), `--n-bootstrap` (przedziały
+ufności), `--prog` (nadpisuje próg z modelu).
+
+Zamiast wpisywać wszystko ręcznie, możesz wybrać preset:
+
+```bash
+python 14_uczony_antyspoofing.py --trening --preset szybki
+python 14_uczony_antyspoofing.py --trening --preset dokladny
+python 14_uczony_antyspoofing.py --trening --preset manual --iteracje 1200 --tempo 0.05
+```
+
+Presety to `domyslny` (800 kroków), `szybki` (400 kroków, mniej augmentacji)
+i `dokladny` (1500 kroków, dłuższy bootstrap). Każdą wartość można nadpisać
+osobno. **To nie są epoki sieci neuronowej:** regresja logistyczna wykonuje
+zadaną liczbę kroków gradientu na całym zbiorze, w NumPy, zawsze na CPU.
+Ustawienia są zapisywane w `model.json` i raporcie, żeby było wiadomo, jak
+powstał model.
 
 ### Co powstaje?
 
@@ -1429,9 +1496,16 @@ W zakładce **Bezpieczeństwo → Żywa twarz** możesz:
 
 - przełączać metodę oceny: **Heurystyka** albo **Model uczony**,
 - uruchomić trening **na próbkach** albo **demo** i śledzić log oraz postęp,
+- wybrać **szablon uczenia** (domyślny / szybki / dokładny / własny) i w razie
+  potrzeby zmienić ręcznie iteracje, alfę, tempo, augmentację, seed i bootstrap;
+  pola są blokowane na czas treningu,
 - zobaczyć status modelu (accuracy, FAR, AUC, próg, data treningu),
 - przy metodzie uczonej panel pokazuje **wkład cech** w decyzję: dodatni
   działa na „żywa”, ujemny na „atak”.
+
+Szablony są tylko punktem wyjścia — każdą liczbę można nadpisać. „Iteracje”
+oznaczają kroki gradientu regresji logistycznej, nie epoki sieci; obliczenia
+zawsze odbywają się na CPU.
 
 ### Ćwiczenie
 
@@ -1826,6 +1900,22 @@ Każda pozycja checklisty ma status **Spełnione**, **Uwaga** albo **Brak** oraz
 wagę. Gotowość dokumentacyjna to ważony procent pozycji (spełnione = 1,
 uwaga = 0,5, brak = 0). To **nie jest ocena jakości modelu** — wysoki procent
 oznacza dobrze udokumentowany projekt, a nie wysoki FAR/FRR.
+
+### Ustawienia treningu w karcie
+
+Jeśli `models/wzorce_osob.json` zawiera pole `ustawienia_treningu` (a zawiera
+je każdy model zbudowany po dodaniu presetów), karta wypisuje je w tabeli:
+tryb, urządzenie, preset, batch size, margines progu, warianty jasności, limit
+prototypów i liczbę workerów. Dzięki temu da się odtworzyć warunki, w jakich
+powstał model, bez zaglądania do historii konsoli.
+
+W wierszu **Epoki** karta pokazuje wprost „nie dotyczy (brak douczania
+sieci)”. To celowe: rozpoznawanie twarzy w tym projekcie **nie doucza**
+MobileNetV3-Small. Sieć jest zamrożona i tylko liczy embeddingi, a „trening”
+oznacza policzenie prototypów i kalibrację progu. Epoki pojawiają się
+wyłącznie w klasycznym uczeniu sieci neuronowej — tutaj ich nie ma i nie
+należy ich dopisywać. Uczony antyspoofing (krok 12) ma natomiast **iteracje**
+kroków gradientu, ale to nadal nie epoki.
 
 ### Uruchomienie
 

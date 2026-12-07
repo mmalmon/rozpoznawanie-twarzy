@@ -26,6 +26,12 @@ from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
+from common.ustawienia_treningu import (
+    UstawieniaTreningu,
+    argumenty_cli,
+    podsumowanie,
+)
+
 KORZEN_PROJEKTU = Path(__file__).resolve().parent.parent
 FOLDER_RAW = KORZEN_PROJEKTU / "data" / "raw"
 NAZWA_KLASY_NIEZNAJOMY = "nieznajomy"
@@ -64,13 +70,14 @@ class MenedzerTreningu:
         self._log: deque[str] = deque(maxlen=MAKS_LINII_LOGU)
         self._czas_startu: float | None = None
         self._czas_konca: float | None = None
+        self._ustawienia = UstawieniaTreningu()
 
         # Bieżąca faza z linii [postep-start] i jej mianownik.
         self._faza = ""
         self._faza_total = 0
 
     # --------------------------------------------------------------- start
-    def start(self) -> None:
+    def start(self, ustawienia: UstawieniaTreningu | None = None) -> None:
         """Uruchamia trening w tle. Rzuca RuntimeError, gdy nie można."""
         with self._zamek:
             if self._stan == STAN_DZIALA:
@@ -90,6 +97,7 @@ class MenedzerTreningu:
             self._czas_konca = None
             self._faza = ""
             self._faza_total = 0
+            self._ustawienia = ustawienia or UstawieniaTreningu()
 
         self._watek = threading.Thread(
             target=self._uruchom_trening, name="trening-gui", daemon=True
@@ -127,8 +135,13 @@ class MenedzerTreningu:
             if self._przerwano():
                 return
             self._aktualizuj(etap="Liczenie embeddingów (03)", postep=POSTEP_PO_PODZIALE)
+            self._dopisz_log(
+                "[panel] Ustawienia treningu: " + podsumowanie(self._ustawienia)
+            )
             if not self._uruchom_skrypt(
-                SKRYPT_TRENINGU, ["03_trenowanie_modelu.py", "--postep"], sledz_postep=True
+                SKRYPT_TRENINGU,
+                self._argumenty_skryptu(),
+                sledz_postep=True,
             ):
                 return
 
@@ -147,6 +160,14 @@ class MenedzerTreningu:
                     self._po_zakonczeniu(sukces)
                 except Exception as blad:  # noqa: BLE001 - nie psujemy stanu treningu
                     self._dopisz_log(f"[uwaga] Nie udało się odświeżyć wzorców: {blad}")
+
+    def _argumenty_skryptu(self) -> list[str]:
+        """Buduje polecenie 03 z aktualnymi ustawieniami treningu."""
+        return [
+            "03_trenowanie_modelu.py",
+            "--postep",
+            *argumenty_cli(self._ustawienia),
+        ]
 
     def _przerwano(self) -> bool:
         with self._zamek:
@@ -317,6 +338,7 @@ class MenedzerTreningu:
                 "blad": self._blad,
                 "log": list(self._log)[-150:],
                 "czas_s": round(czas, 1),
+                "ustawienia": self._ustawienia.do_json(),
             }
 
     # ------------------------------------------------------------ pomocnicze

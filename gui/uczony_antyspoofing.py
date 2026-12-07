@@ -20,6 +20,11 @@ from common.uczony_antyspoofing import (
     PLIK_RAPORTU,
     audyt_zbioru,
 )
+from common.ustawienia_antyspoofingu import (
+    UstawieniaAntyspoofingu,
+    argumenty_cli,
+    podsumowanie,
+)
 from gui.ewaluacja import KORZEN_PROJEKTU, MenedzerEwaluacji
 
 PLIK_MODELU = FOLDER_MODELU / "model.json"
@@ -45,14 +50,30 @@ class MenedzerUczonegoAntyspoofingu(MenedzerEwaluacji):
     def __init__(self, po_zakonczeniu=None) -> None:
         super().__init__(po_zakonczeniu)
         self._demo = False
+        self._ustawienia = UstawieniaAntyspoofingu()
 
-    def start(self, demo: bool = False) -> None:
+    def start(
+        self,
+        demo: bool = False,
+        ustawienia: UstawieniaAntyspoofingu | None = None,
+    ) -> None:
         """Uruchamia trening. ``demo=True`` buduje syntetyczny zbiór."""
         self._demo = bool(demo)
+        self._ustawienia = ustawienia or UstawieniaAntyspoofingu()
         super().start()
+        self._dopisz_log(
+            "[panel] Ustawienia antyspoofingu: "
+            + podsumowanie(self._ustawienia)
+        )
 
     def _argumenty_skryptu(self) -> tuple[str, ...]:
-        return ("--demo",) if self._demo else ("--trening",)
+        tryb = ("--demo",) if self._demo else ("--trening",)
+        return (*tryb, *argumenty_cli(self._ustawienia))
+
+    def status(self) -> dict:
+        dane = super().status()
+        dane["ustawienia"] = self._ustawienia.do_json()
+        return dane
 
     def _sprawdz_dane(self) -> str | None:
         if not self.SKRYPT.exists():

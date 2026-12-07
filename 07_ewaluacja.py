@@ -86,7 +86,6 @@ import numpy as np
 import torch
 
 from common.embeddingi import (
-    WSPOLCZYNNIKI_JASNOSCI,
     policz_embeddingi_folderu,
     policz_obrazy,
     transformacja,
@@ -104,6 +103,7 @@ from common.metryki import (
 )
 from common.model import pobierz_urzadzenie, zbuduj_ekstraktor_cech
 from common.rozpoznawanie import NAZWA_NIEZNANEJ, wczytaj_wzorce
+from common.ustawienia_treningu import warianty_z_modelu
 
 KORZEN_PROJEKTU = Path(__file__).resolve().parent
 FOLDER_PRZETWORZONYCH_DANYCH = KORZEN_PROJEKTU / "data" / "processed"
@@ -112,6 +112,11 @@ FOLDER_EWALUACJI = FOLDER_MODELI / "ewaluacja"
 FOLDER_WYKRESOW = FOLDER_EWALUACJI / "wykresy"
 FOLDER_POMYLEK = FOLDER_EWALUACJI / "pomylki"
 PLIK_WZORCOW = FOLDER_MODELI / "wzorce_osob.json"
+
+# Skrypt 03 może zapisać własną listę wariantów jasności. Ewaluacja musi
+# policzyć trening dokładnie tymi samymi wariantami, inaczej porównywałaby
+# prototypy z innymi embeddingami. Stare pliki wzorców -> trzy domyślne.
+WARIANTY_JASNOSCI = warianty_z_modelu(PLIK_WZORCOW)
 PLIK_RAPORTU = FOLDER_EWALUACJI / "raport_ewaluacji.json"
 
 NAZWA_KLASY_NIEZNAJOMY = "nieznajomy"
@@ -641,16 +646,23 @@ def main() -> None:
     postep = Postep(argumenty.postep)
     postep.start(
         "embeddingi",
-        liczba_train * len(WSPOLCZYNNIKI_JASNOSCI) + liczba_val + liczba_test,
+        liczba_train * len(WARIANTY_JASNOSCI) + liczba_val + liczba_test,
     )
 
     # ---------------------------------------------------------- trening
-    print("[info] Liczenie embeddingow zbioru treningowego (3 warianty jasnosci)...")
+    print(
+        "[info] Liczenie embeddingow zbioru treningowego "
+        f"({len(WARIANTY_JASNOSCI)} warianty jasnosci)..."
+    )
     embeddingi_warianty: list[torch.Tensor] = []
     etykiety_trening: list[int] = []
     klasy_trening: list[str] = []
     sciezki_trening_oryginal: list[Path] = []
-    for jasnosc in WSPOLCZYNNIKI_JASNOSCI:
+    indeks_oryginalu = min(
+        range(len(WARIANTY_JASNOSCI)),
+        key=lambda indeks: abs(WARIANTY_JASNOSCI[indeks] - 1.0),
+    )
+    for numer_wariantu, jasnosc in enumerate(WARIANTY_JASNOSCI):
         embeddingi, etykiety, klasy, sciezki = policz_embeddingi_folderu(
             ekstraktor,
             folder_train,
@@ -664,17 +676,16 @@ def main() -> None:
             etykiety_trening = etykiety
         elif klasy != klasy_trening:
             raise SystemExit("Lista klas zmienila sie podczas czytania danych treningowych.")
-        if jasnosc == 1.0:
+        if numer_wariantu == indeks_oryginalu:
             sciezki_trening_oryginal = sciezki
         embeddingi_warianty.append(embeddingi)
 
-    indeks_oryginalu = WSPOLCZYNNIKI_JASNOSCI.index(1.0)
     embeddingi_trening_oryginal = embeddingi_warianty[indeks_oryginalu]
     embeddingi_trening = torch.cat(embeddingi_warianty, dim=0)
-    etykiety_trening_wszystkie = etykiety_trening * len(WSPOLCZYNNIKI_JASNOSCI)
+    etykiety_trening_wszystkie = etykiety_trening * len(WARIANTY_JASNOSCI)
     print(
         f"[info] Trening: {len(etykiety_trening)} zdjec x "
-        f"{len(WSPOLCZYNNIKI_JASNOSCI)} warianty = {len(etykiety_trening_wszystkie)} embeddingow."
+        f"{len(WARIANTY_JASNOSCI)} warianty = {len(etykiety_trening_wszystkie)} embeddingow."
     )
 
     # -------------------------------------------------------- walidacja
@@ -1156,7 +1167,7 @@ def main() -> None:
             "trening": {
                 "zdjecia": len(etykiety_trening),
                 "embeddingi": len(etykiety_trening_wszystkie),
-                "warianty_jasnosci": list(WSPOLCZYNNIKI_JASNOSCI),
+                "warianty_jasnosci": list(WARIANTY_JASNOSCI),
                 "rola": "budowa wzorcow (03)",
             },
             "walidacja": {

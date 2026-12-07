@@ -252,10 +252,36 @@ def policz_podobienstwa_wzorca(
     return (embeddingi @ wzorzec.T).max(dim=1).values
 
 
-def pobierz_urzadzenie() -> torch.device:
-    """Zwraca urzadzenie obliczeniowe, na ktorym powinien dzialac model:
-    karte graficzna (GPU, jesli jest dostepna i realnie obslugiwana przez
-    zainstalowana wersje PyTorch) albo procesor (CPU) w przeciwnym razie.
+def _gpu_jest_uzywalne() -> tuple[bool, str | None]:
+    """Sprawdza, czy GPU z CUDA naprawdę potrafi liczyć.
+
+    Zwraca ``(czy_dziala, opis_bledu)``. Samo ``torch.cuda.is_available()``
+    nie wystarcza - patrz komentarz w ``pobierz_urzadzenie``.
+    """
+    if not torch.cuda.is_available():
+        return False, "nie wykryto GPU z obsluga CUDA"
+    try:
+        # Male, testowe mnozenie macierzy 8x8 na GPU - jesli zainstalowana
+        # wersja PyTorch nie ma kernelow dla tej karty graficznej, ten
+        # wiersz zglosi wyjatek (RuntimeError), zamiast wywalic sie dopiero
+        # w srodku dlugiego treningu.
+        testowy_tensor = torch.rand(8, 8, device="cuda")
+        _ = testowy_tensor @ testowy_tensor
+        torch.cuda.synchronize()
+    except RuntimeError as blad:
+        return False, str(blad)
+    return True, None
+
+
+def pobierz_urzadzenie(preferencja: str = "auto") -> torch.device:
+    """Zwraca urzadzenie obliczeniowe wybrane przez uzytkownika.
+
+    ``preferencja``:
+      - ``"auto"`` - GPU, jesli naprawde dziala, w przeciwnym razie CPU
+        (dotychczasowe zachowanie),
+      - ``"cpu"`` - zawsze CPU,
+      - ``"gpu"`` - zawsze GPU; jesli CUDA jest niedostepna, rzuca
+        ``RuntimeError`` zamiast po cichu przechodzic na CPU.
 
     DLA UCZNIOW: trening sieci neuronowej to w gruncie rzeczy ogromna liczba
     mnozen macierzy - GPU jest zaprojektowane do wykonywania wielu takich
@@ -267,36 +293,46 @@ def pobierz_urzadzenie() -> torch.device:
     "paczka" PyTorch zawiera skompilowane "kernele" (gotowe procedury
     obliczeniowe) dla konkretnego, czasem bardzo nowego, modelu karty
     graficznej (tak jak np. przy najnowszej architekturze Blackwell w chwili
-    pisania tego kodu). Jesli kernele brakuja, `is_available()` nadal zwroci
-    True, ale pierwsza proba wykonania obliczen na GPU zakonczy sie bledem
-    w trakcie treningu. Dlatego ponizej dodatkowo wykonujemy proba malego,
-    "testowego" mnozenia macierzy na GPU - dopiero jej powodzenie oznacza, ze
-    GPU faktycznie mozna bezpiecznie uzyc.
+    pisania tego kodu). Dlatego dodatkowo wykonujemy proba malego, testowego
+    mnozenia macierzy na GPU.
     """
-    if not torch.cuda.is_available():
-        print(
-            "[model] UWAGA: nie wykryto GPU z obsluga CUDA - trening/inferencja "
-            "beda dzialac na CPU i moga byc znacznie wolniejsze."
-        )
+    wybor = (preferencja or "auto").strip().lower()
+    if wybor == "cuda":
+        wybor = "gpu"
+    if wybor not in ("auto", "cpu", "gpu"):
+        raise ValueError("Urzadzenie musi byc jednym z: auto, cpu, gpu.")
+
+    if wybor == "cpu":
+        print("[model] Wybrano CPU - obliczenia beda wykonywane na procesorze.")
         return torch.device("cpu")
 
-    try:
-        # Male, testowe mnozenie macierzy 8x8 na GPU - jesli zainstalowana
-        # wersja PyTorch nie ma kernelow dla tej karty graficznej, ten
-        # wiersz zglosi wyjatek (RuntimeError), zamiast wywalic sie dopiero
-        # w srodku dlugiego treningu.
-        testowy_tensor = torch.rand(8, 8, device="cuda")
-        _ = testowy_tensor @ testowy_tensor
-        torch.cuda.synchronize()
-    except RuntimeError as blad:
-        print(
-            "[model] UWAGA: wykryto GPU, ale zainstalowana wersja PyTorch nie "
-            f"potrafi na nim liczyc ({blad}). "
-            "Prawdopodobnie to bardzo nowy model karty graficznej, dla ktorego "
-            "nie ma jeszcze gotowych 'kernelow' CUDA w tej wersji PyTorch. "
-            "Sprawdz sekcje o instalacji PyTorch w README.md - przelaczam sie "
-            "tymczasowo na CPU."
-        )
+    dziala, blad = _gpu_jest_uzywalne()
+    if wybor == "gpu":
+        if not dziala:
+            raise RuntimeError(
+                "Wybrano GPU, ale nie mozna na nim liczyc: "
+                f"{blad}. Zainstaluj PyTorch z obsluga CUDA albo wybierz "
+                "urzadzenie CPU."
+            )
+        print("[model] Wybrano GPU (CUDA).")
+        return torch.device("cuda")
+
+    # Tryb automatyczny: dotychczasowe, ostrozne zachowanie.
+    if not dziala:
+        if blad == "nie wykryto GPU z obsluga CUDA":
+            print(
+                "[model] UWAGA: nie wykryto GPU z obsluga CUDA - trening/inferencja "
+                "beda dzialac na CPU i moga byc znacznie wolniejsze."
+            )
+        else:
+            print(
+                "[model] UWAGA: wykryto GPU, ale zainstalowana wersja PyTorch nie "
+                f"potrafi na nim liczyc ({blad}). "
+                "Prawdopodobnie to bardzo nowy model karty graficznej, dla ktorego "
+                "nie ma jeszcze gotowych 'kernelow' CUDA w tej wersji PyTorch. "
+                "Sprawdz sekcje o instalacji PyTorch w README.md - przelaczam sie "
+                "tymczasowo na CPU."
+            )
         return torch.device("cpu")
 
     return torch.device("cuda")

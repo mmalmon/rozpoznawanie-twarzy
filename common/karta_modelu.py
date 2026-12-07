@@ -217,6 +217,7 @@ def sprawdz_model(sciezka: Path = PLIK_WZORCOW) -> dict:
         "wymiar_z_metadanych": None,
         "zgodnosc_wymiaru": None,
         "wersja_przygotowania_obrazu": None,
+        "ustawienia_treningu": None,
         "mtime": None,
         "rozmiar_bajtow": None,
     }
@@ -233,6 +234,7 @@ def sprawdz_model(sciezka: Path = PLIK_WZORCOW) -> dict:
     osoby = dane.get("osoby") or {}
     wynik["dostepny"] = True
     wynik["wersja_przygotowania_obrazu"] = dane.get("wersja_przygotowania_obrazu")
+    wynik["ustawienia_treningu"] = dane.get("ustawienia_treningu")
     wynik["wymiar_z_metadanych"] = dane.get("wymiar_cech")
     try:
         wynik["mtime"] = datetime.fromtimestamp(sciezka.stat().st_mtime).isoformat(
@@ -1089,6 +1091,7 @@ def zbuduj_karte(
             "wymiar_embeddingu": model.get("wymiar_z_prototypow"),
             "wymiar_w_metadanych": model.get("wymiar_z_metadanych"),
             "wersja_przygotowania_obrazu": model.get("wersja_przygotowania_obrazu"),
+            "ustawienia_treningu": model.get("ustawienia_treningu") or {},
             "osoby": model.get("osoby") or [],
             "progi": model.get("progi") or {},
             "liczba_prototypow": model.get("liczba_prototypow") or {},
@@ -1193,6 +1196,36 @@ def zbuduj_markdown(karta: dict) -> str:
     ):
         linie.append(f"| {etykieta} | {_md(identyfikacja.get(klucz, '—'))} |")
     linie.append("")
+
+    # Ustawienia treningu: ważne, żeby karta mówiła wprost, że rozpoznawanie
+    # nie ma epok. Inaczej czytelnik dopisze sobie „0 epok” i pomyśli, że
+    # model w ogóle nie był trenowany.
+    ustawienia = identyfikacja.get("ustawienia_treningu") or {}
+    if ustawienia:
+        linie.append("**Ustawienia treningu:**")
+        linie.append("")
+        linie.append("| Ustawienie | Wartość |")
+        linie.append("| --- | --- |")
+        etykiety_ustawien = (
+            ("Tryb", "tryb"),
+            ("Urządzenie", "urzadzenie_wykonane"),
+            ("Preset", "preset"),
+            ("Batch size", "batch_size"),
+            ("Margines progu", "margines_bezpieczenstwa"),
+            ("Warianty jasności", "warianty_jasnosci"),
+            ("Maks. prototypów na wariant", "maks_wzorcow_na_jasnosc"),
+            ("Workers", "liczba_workerow"),
+            ("Epoki", "epoki"),
+        )
+        for etykieta, klucz in etykiety_ustawien:
+            wartosc = ustawienia.get(klucz, "—")
+            if wartosc is None:
+                wartosc = "nie dotyczy (brak douczania sieci)"
+            if isinstance(wartosc, list):
+                wartosc = ", ".join(str(element) for element in wartosc)
+            linie.append(f"| {etykieta} | {_md(wartosc)} |")
+        linie.append("")
+
     osoby = identyfikacja.get("osoby") or []
     progi = identyfikacja.get("progi") or {}
     linie.append("**Osoby i progi:**")

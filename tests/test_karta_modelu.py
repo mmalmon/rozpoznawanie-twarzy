@@ -351,3 +351,47 @@ def test_zbuduj_karte_sklada_spojny_slownik():
     assert isinstance(karta["ryzyka"], list)
     assert karta["wnioski"]
     assert karta["ostrzezenia"]
+
+
+def test_sprawdz_model_czyta_ustawienia_treningu(tmp_path):
+    sciezka = tmp_path / "wzorce.json"
+    ustawienia = {
+        "urzadzenie": "cpu",
+        "batch_size": 16,
+        "warianty_jasnosci": [0.65, 1.0, 1.4],
+        "epoki": None,
+    }
+    _zapisz_json(
+        sciezka,
+        {
+            "wymiar_cech": 3,
+            "ustawienia_treningu": ustawienia,
+            "osoby": {
+                "ala": {"prototypy": [[0.1, 0.2, 0.3]], "prog_podobienstwa": 0.87}
+            },
+        },
+    )
+
+    wynik = sprawdz_model(sciezka)
+    assert wynik["ustawienia_treningu"] == ustawienia
+
+
+def test_markdown_pokazuje_ustawienia_i_brak_epok():
+    karta = _minimalna_karta()
+    karta["identyfikacja"]["ustawienia_treningu"] = {
+        "tryb": "embeddingi + prototypy (bez douczania sieci)",
+        "urzadzenie_wykonane": "cpu",
+        "preset": "cpu",
+        "batch_size": 16,
+        "margines_bezpieczenstwa": 0.03,
+        "warianty_jasnosci": [0.65, 1.0, 1.4],
+        "maks_wzorcow_na_jasnosc": 128,
+        "liczba_workerow": 2,
+        "epoki": None,
+    }
+
+    markdown = zbuduj_markdown(karta)
+    assert "**Ustawienia treningu:**" in markdown
+    assert "| Epoki |" in markdown
+    assert "nie dotyczy" in markdown
+    assert "0.65, 1.0, 1.4" in markdown

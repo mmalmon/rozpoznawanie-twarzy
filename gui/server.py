@@ -110,6 +110,20 @@ from common.liveness import (
 )
 from common.kontrola_dostepu import wczytaj_polityke, zapisz_polityke
 from common.rejestr import RejestrObecnosci, poprawna_data
+from common.ustawienia_antyspoofingu import (
+    OPISY_PRESETOW as OPISY_PRESETOW_ANTYSPOOFINGU,
+    PRESETY_ANTYSPOOFINGU,
+    UstawieniaAntyspoofingu,
+    ZAKRESY as ZAKRESY_ANTYSPOOFINGU,
+    zbuduj_ustawienia as zbuduj_ustawienia_antyspoofingu,
+)
+from common.ustawienia_treningu import (
+    OPISY_PRESETOW as OPISY_PRESETOW_TRENINGU,
+    PRESETY_TRENINGU,
+    UstawieniaTreningu,
+    ZAKRESY as ZAKRESY_TRENINGU,
+    zbuduj_ustawienia as zbuduj_ustawienia_treningu,
+)
 from common.xai import FOLDER_TRENINGU, FOLDER_XAI, KORZEN as KORZEN_PROJEKTU
 from gui.camera_stream import (
     TRYB_ANTYSPOOFING,
@@ -167,6 +181,32 @@ def _bledy_pliku_wzorcow() -> str | None:
     except (OSError, json.JSONDecodeError) as blad:
         return f"Plik wzorców jest uszkodzony: {blad}"
     return None
+
+
+def _opis_presetow(presety: dict, opisy: dict) -> dict:
+    """Wspólny format presetów dla endpointów ustawień treningu."""
+    return {
+        nazwa: {
+            "opis": opisy.get(nazwa, ""),
+            "ustawienia": ustawienia.do_json(),
+        }
+        for nazwa, ustawienia in presety.items()
+    }
+
+
+def _nadpisania_z_zadania(dane: dict, pola: tuple[str, ...]) -> dict:
+    """Zbiera ustawienia z zagnieżdżonego pola ``ustawienia`` i z płaskich pól.
+
+    Dzięki temu API można wywołać zarówno z panelu (zagnieżdżone), jak i
+    ręcznie (np. ``{"preset": "cpu", "batch_size": 8}``).
+    """
+    nadpisania = {
+        pole: dane[pole] for pole in pola if pole in dane
+    }
+    zagniezdzone = dane.get("ustawienia")
+    if isinstance(zagniezdzone, dict):
+        nadpisania.update(zagniezdzone)
+    return nadpisania
 
 
 def _zdjecia_osoby(osoba: str) -> list[Path]:
@@ -508,14 +548,48 @@ def utworz_aplikacje(
         return jsonify({"ok": True, "status": strumien.status()})
 
     # ------------------------------------------------------------ trening
+    @aplikacja.get("/api/trening/ustawienia")
+    def trening_ustawienia():
+        return jsonify(
+            {
+                "ok": True,
+                "domyslne": UstawieniaTreningu().do_json(),
+                "presety": _opis_presetow(PRESETY_TRENINGU, OPISY_PRESETOW_TRENINGU),
+                "zakresy": ZAKRESY_TRENINGU,
+                "informacja": (
+                    "Rozpoznawanie twarzy nie ma epok: MobileNetV3-Small jest "
+                    "zamrożony, a trening liczy embeddingi, prototypy i próg. "
+                    "Epoki występują tylko w klasycznym douczaniu sieci."
+                ),
+            }
+        )
+
     @aplikacja.get("/api/trening/status")
     def trening_status():
         return jsonify(menedzer.status())
 
     @aplikacja.post("/api/trening/start")
     def trening_start():
+        dane = request.get_json(silent=True) or {}
         try:
-            menedzer.start()
+            ustawienia = zbuduj_ustawienia_treningu(
+                dane.get("preset", "manual"),
+                _nadpisania_z_zadania(
+                    dane,
+                    (
+                        "urzadzenie",
+                        "batch_size",
+                        "margines_bezpieczenstwa",
+                        "warianty_jasnosci",
+                        "maks_wzorcow_na_jasnosc",
+                        "liczba_workerow",
+                    ),
+                ),
+            )
+        except ValueError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        try:
+            menedzer.start(ustawienia)
         except RuntimeError as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 409
         return jsonify({"ok": True, "status": menedzer.status()})
@@ -1150,6 +1224,24 @@ def utworz_aplikacje(
         przerwano = menedzer_fuzji.zatrzymaj()
         return jsonify({"ok": True, "przerwano": przerwano})
 
+    @aplikacja.get("/api/antyspoofing/trening/ustawienia")
+    def antyspoofing_trening_ustawienia():
+        return jsonify(
+            {
+                "ok": True,
+                "domyslne": UstawieniaAntyspoofingu().do_json(),
+                "presety": _opis_presetow(
+                    PRESETY_ANTYSPOOFINGU, OPISY_PRESETOW_ANTYSPOOFINGU
+                ),
+                "zakresy": ZAKRESY_ANTYSPOOFINGU,
+                "informacja": (
+                    "To regresja logistyczna uczona gradientem w NumPy. "
+                    "„Iteracje” to kroki gradientu, nie epoki sieci; obliczenia "
+                    "zawsze odbywają się na CPU."
+                ),
+            }
+        )
+
     @aplikacja.get("/api/antyspoofing/trening/status")
     def antyspoofing_trening_status():
         return jsonify(menedzer_uczonego.status())
@@ -1159,7 +1251,24 @@ def utworz_aplikacje(
         dane = request.get_json(silent=True) or {}
         demo = bool(dane.get("demo"))
         try:
-            menedzer_uczonego.start(demo=demo)
+            ustawienia = zbuduj_ustawienia_antyspoofingu(
+                dane.get("preset", "manual"),
+                _nadpisania_z_zadania(
+                    dane,
+                    (
+                        "iteracje",
+                        "alfa",
+                        "tempo",
+                        "augmentacja",
+                        "seed",
+                        "n_bootstrap",
+                    ),
+                ),
+            )
+        except ValueError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        try:
+            menedzer_uczonego.start(demo=demo, ustawienia=ustawienia)
         except RuntimeError as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 409
         return jsonify({"ok": True, "status": menedzer_uczonego.status()})

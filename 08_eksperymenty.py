@@ -87,7 +87,6 @@ import numpy as np
 import torch
 
 from common.embeddingi import (
-    WSPOLCZYNNIKI_JASNOSCI,
     policz_embeddingi_folderu,
     policz_obrazy,
     transformacja,
@@ -104,6 +103,7 @@ from common.metryki import (
 )
 from common.model import pobierz_urzadzenie, zbuduj_ekstraktor_cech
 from common.rozpoznawanie import NAZWA_NIEZNANEJ
+from common.ustawienia_treningu import warianty_z_modelu
 
 KORZEN_PROJEKTU = Path(__file__).resolve().parent
 FOLDER_PRZETWORZONYCH_DANYCH = KORZEN_PROJEKTU / "data" / "processed"
@@ -111,6 +111,14 @@ FOLDER_EKSPERYMENTOW = KORZEN_PROJEKTU / "models" / "eksperymenty"
 FOLDER_WYKRESOW = FOLDER_EKSPERYMENTOW / "wykresy"
 PLIK_RAPORTU = FOLDER_EKSPERYMENTOW / "raport_eksperymentow.json"
 PLIK_CSV = FOLDER_EKSPERYMENTOW / "wyniki.csv"
+PLIK_WZORCOW = KORZEN_PROJEKTU / "models" / "wzorce_osob.json"
+
+# Eksperymenty muszą używać tych samych wariantów jasności co skrypt 03.
+WARIANTY_JASNOSCI = warianty_z_modelu(PLIK_WZORCOW)
+INDEKS_ORYGINALU = min(
+    range(len(WARIANTY_JASNOSCI)),
+    key=lambda indeks: abs(WARIANTY_JASNOSCI[indeks] - 1.0),
+)
 
 NAZWA_KLASY_NIEZNAJOMY = "nieznajomy"
 NAZWA_OBCEGO = "obcy (nieznajomy)"
@@ -122,7 +130,6 @@ ROZMIARY_ZBIORU: tuple[int | None, ...] = (50, 100, 200, None)
 WARTOSCI_K = (1, 3, 5, 9, 15)
 PROGI_DECYZYJNE = tuple(round(0.50 + 0.05 * numer, 2) for numer in range(10))
 MAKS_WZORCOW_NA_JASNOSC = 128
-INDEKS_ORYGINALU = WSPOLCZYNNIKI_JASNOSCI.index(1.0)
 
 
 # =========================================================================
@@ -872,15 +879,18 @@ def main() -> None:
     postep = Postep(argumenty.postep)
     postep.start(
         "embeddingi",
-        liczba_train * len(WSPOLCZYNNIKI_JASNOSCI) + liczba_val + liczba_test,
+        liczba_train * len(WARIANTY_JASNOSCI) + liczba_val + liczba_test,
     )
 
     # ---------------------------------------------------------- trening
-    print("[info] Liczenie embeddingow treningu (3 warianty jasnosci)...")
+    print(
+        "[info] Liczenie embeddingow treningu "
+        f"({len(WARIANTY_JASNOSCI)} warianty jasnosci)..."
+    )
     warianty_wszystkie: list[torch.Tensor] = []
     etykiety_wszystkie: list[int] = []
     klasy_wszystkie: list[str] = []
-    for jasnosc in WSPOLCZYNNIKI_JASNOSCI:
+    for jasnosc in WARIANTY_JASNOSCI:
         embeddingi, etykiety, klasy, _ = policz_embeddingi_folderu(
             ekstraktor,
             folder_train,
@@ -1031,13 +1041,13 @@ def main() -> None:
     for limit in ROZMIARY_ZBIORU:
         wybrane, faktyczne = wybierz_zdjecia(klasy_znane, osoby, limit)
         trening, etykiety = dane_treningu(
-            warianty_znane, etykiety_znane, wybrane, len(WSPOLCZYNNIKI_JASNOSCI)
+            warianty_znane, etykiety_znane, wybrane, len(WARIANTY_JASNOSCI)
         )
         metryki, liczba_prototypow = ocen_prototypy(
             trening,
             etykiety,
             osoby,
-            len(WSPOLCZYNNIKI_JASNOSCI),
+            len(WARIANTY_JASNOSCI),
             embeddingi_val_znane,
             embeddingi_val_obce,
             indeksy_prawdziwe_val,
@@ -1055,7 +1065,7 @@ def main() -> None:
                 "limit_na_osobe": limit,
                 "liczba_zdjec_na_osobe": faktyczne,
                 "liczba_zdjec_treningowych": len(wybrane)
-                * len(WSPOLCZYNNIKI_JASNOSCI),
+                * len(WARIANTY_JASNOSCI),
                 "liczba_prototypow": liczba_prototypow,
                 "metryki": metryki,
             }
@@ -1077,9 +1087,9 @@ def main() -> None:
     warianty_badane = [
         ("tylko oryginal", [INDEKS_ORYGINALU], 1),
         (
-            "3 warianty jasnosci",
-            list(range(len(WSPOLCZYNNIKI_JASNOSCI))),
-            len(WSPOLCZYNNIKI_JASNOSCI),
+            f"{len(WARIANTY_JASNOSCI)} warianty jasnosci",
+            list(range(len(WARIANTY_JASNOSCI))),
+            len(WARIANTY_JASNOSCI),
         ),
     ]
     for etykieta, indeksy_wariantow, liczba_wariantow in warianty_badane:
@@ -1128,7 +1138,7 @@ def main() -> None:
     wybrane, faktyczne = wybierz_zdjecia(klasy_znane, osoby, None)
     trening_knn = torch.cat([wariant[wybrane] for wariant in warianty_znane], dim=0)
     etykiety_knn = [etykiety_znane[numer] for numer in wybrane] * len(
-        WSPOLCZYNNIKI_JASNOSCI
+        WARIANTY_JASNOSCI
     )
     zapytania_val = torch.cat([embeddingi_val_znane, embeddingi_val_obce], dim=0)
     zapytania_test = torch.cat([embeddingi_test_znane, embeddingi_obce], dim=0)
@@ -1179,10 +1189,10 @@ def main() -> None:
     # D. prog decyzyjny (na prototypach ze wszystkich zdjec)
     wybrane, faktyczne = wybierz_zdjecia(klasy_znane, osoby, None)
     trening, etykiety = dane_treningu(
-        warianty_znane, etykiety_znane, wybrane, len(WSPOLCZYNNIKI_JASNOSCI)
+        warianty_znane, etykiety_znane, wybrane, len(WARIANTY_JASNOSCI)
     )
     wzorce = zbuduj_prototypy(
-        trening, etykiety, osoby, len(WSPOLCZYNNIKI_JASNOSCI)
+        trening, etykiety, osoby, len(WARIANTY_JASNOSCI)
     )
     pod_val_znane = podobienstwa_do_osob(embeddingi_val_znane, wzorce, osoby)
     pod_val_obce = podobienstwa_do_osob(embeddingi_val_obce, wzorce, osoby)
@@ -1209,7 +1219,7 @@ def main() -> None:
             {
                 "prog": prog,
                 "liczba_zdjec_treningowych": len(wybrane)
-                * len(WSPOLCZYNNIKI_JASNOSCI),
+                * len(WARIANTY_JASNOSCI),
                 "liczba_prototypow": liczba_prototypow,
                 "accuracy_zamknieta": metryki["accuracy_zamknieta"],
                 "accuracy": metryki["accuracy_otwarta"],
@@ -1303,7 +1313,7 @@ def main() -> None:
                 "zdjecia": len(embeddingi_obce),
                 "zrodlo": "data/processed/{train,test}/nieznajomy",
             },
-            "warianty_jasnosci": list(WSPOLCZYNNIKI_JASNOSCI),
+            "warianty_jasnosci": list(WARIANTY_JASNOSCI),
             "wymiar_cech": int(embeddingi_test_znane.shape[1]),
             "ostrzezenia": ostrzezenia,
         },

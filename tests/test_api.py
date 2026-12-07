@@ -453,3 +453,48 @@ def test_start_kontrola_przekazuje_polityke(strumien_i_klient):
     assert uruchomienie["metoda_zycia"] == "fuzja"
     assert uruchomienie["prog_zycia"] == 0.62
     assert uruchomienie["wymagaj_zycia"] is False
+
+
+# ------------------------------------------------------------- ustawienia treningu
+def test_api_trening_ustawienia_zwraca_presety(klient):
+    odpowiedz = klient.get("/api/trening/ustawienia")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert set(dane["presety"]) >= {"auto", "cpu", "gpu"}
+    assert dane["domyslne"]["batch_size"] == 32
+    assert dane["presety"]["cpu"]["ustawienia"]["urzadzenie"] == "cpu"
+    assert "epok" in dane["informacja"].lower()
+
+
+def test_api_trening_start_odrzuca_zle_ustawienia(klient):
+    zly_batch = klient.post(
+        "/api/trening/start",
+        json={"preset": "manual", "ustawienia": {"batch_size": 0}},
+    )
+    assert zly_batch.status_code == 400
+    assert zly_batch.get_json()["ok"] is False
+
+    zly_preset = klient.post(
+        "/api/trening/start", json={"preset": "kwantowy", "ustawienia": {}}
+    )
+    assert zly_preset.status_code == 400
+
+
+def test_api_antyspoofing_ustawienia_zwraca_presety(klient):
+    odpowiedz = klient.get("/api/antyspoofing/trening/ustawienia")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert set(dane["presety"]) >= {"domyslny", "szybki", "dokladny"}
+    assert dane["domyslne"]["iteracje"] == 800
+    assert dane["domyslne"]["epoki"] is None
+
+
+def test_api_antyspoofing_start_odrzuca_zle_ustawienia(klient):
+    zle = klient.post(
+        "/api/antyspoofing/trening/start",
+        json={"demo": False, "preset": "manual", "ustawienia": {"tempo": 0}},
+    )
+    assert zle.status_code == 400
+    assert zle.get_json()["ok"] is False

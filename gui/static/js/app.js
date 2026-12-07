@@ -96,6 +96,14 @@
     btnFuzjaStop: document.getElementById('btnFuzjaStop'),
     alertFuzji: document.getElementById('alertFuzji'),
     logFuzji: document.getElementById('logFuzji'),
+    presetAntyspoofingu: document.getElementById('presetAntyspoofingu'),
+    iteracjeAntyspoofingu: document.getElementById('iteracjeAntyspoofingu'),
+    alfaAntyspoofingu: document.getElementById('alfaAntyspoofingu'),
+    tempoAntyspoofingu: document.getElementById('tempoAntyspoofingu'),
+    augmentacjaAntyspoofingu: document.getElementById('augmentacjaAntyspoofingu'),
+    seedAntyspoofingu: document.getElementById('seedAntyspoofingu'),
+    bootstrapAntyspoofingu: document.getElementById('bootstrapAntyspoofingu'),
+    opisPresetuAntyspoofingu: document.getElementById('opisPresetuAntyspoofingu'),
 
     panelTestZycia: document.getElementById('panelTestZycia'),
     badgeTestZycia: document.getElementById('badgeTestZycia'),
@@ -160,6 +168,15 @@
     alertTreninguBlad: document.getElementById('alertTreninguBlad'),
     logTreningu: document.getElementById('logTreningu'),
     modelWTreningu: document.getElementById('modelWTreningu'),
+    presetTreningu: document.getElementById('presetTreningu'),
+    badgePresetuTreningu: document.getElementById('badgePresetuTreningu'),
+    urzadzenieTreningu: document.getElementById('urzadzenieTreningu'),
+    batchTreningu: document.getElementById('batchTreningu'),
+    marginesTreningu: document.getElementById('marginesTreningu'),
+    wariantyTreningu: document.getElementById('wariantyTreningu'),
+    maksWzorcowTreningu: document.getElementById('maksWzorcowTreningu'),
+    workersTreningu: document.getElementById('workersTreningu'),
+    opisPresetuTreningu: document.getElementById('opisPresetuTreningu'),
 
     viewEwaluacja: document.getElementById('viewEwaluacja'),
     badgeEwaluacji: document.getElementById('badgeEwaluacji'),
@@ -565,6 +582,8 @@
     treningFuzji: null,
     odswiezanieTreninguFuzji: false,
     ostatniStanTreninguFuzji: '',
+    presetyTreningu: null,
+    presetyAntyspoofingu: null,
     kontrolaPolityka: null,
     kontrolaAudyt: null,
     ostatniAudytKontroli: '',
@@ -785,6 +804,7 @@
     if (nazwa === 'rozpoznawanie' || nazwa === 'kontrola-dostepu') {
       await zapewnijModel();
     } else if (nazwa === 'trening') {
+      await wczytajPresetyTreningu();
       await odswiezTrening();
       await odswiezInfoModelu();
     } else if (nazwa === 'ewaluacja') {
@@ -809,6 +829,7 @@
       await odswiezFrekwencje();
     } else if (nazwa === 'zywa-twarz') {
       stan.ostatniWynikZycia = 'reset';
+      await wczytajPresetyAntyspoofingu();
       await odswiezProbkiZycia();
       await odswiezRaportZycia();
       await odswiezTreningUczony();
@@ -1484,6 +1505,7 @@
     el.btnTreningUczonyStart.disabled = dziala;
     el.btnTreningUczonyDemo.disabled = dziala;
     el.btnTreningUczonyStop.disabled = !dziala;
+    ustawPolaAntyspoofinguAktywne(!dziala);
 
     if (dane && dane.blad) {
       el.alertTreninguUczonego.textContent = dane.blad;
@@ -1527,7 +1549,11 @@
 
   async function startTreninguUczonego(demo) {
     try {
-      const dane = await wyslij('/api/antyspoofing/trening/start', { demo });
+      const dane = await wyslij('/api/antyspoofing/trening/start', {
+        demo,
+        preset: el.presetAntyspoofingu.value,
+        ustawienia: zbierzUstawieniaAntyspoofingu(),
+      });
       renderTreningUczony(dane.status);
       pokazInfo(
         demo
@@ -2665,6 +2691,212 @@
     return `${minuty}:${String(reszta).padStart(2, '0')}`;
   }
 
+  const POLA_TRENINGU = [
+    'urzadzenieTreningu',
+    'batchTreningu',
+    'marginesTreningu',
+    'wariantyTreningu',
+    'maksWzorcowTreningu',
+    'workersTreningu',
+  ];
+  const NAZWY_PRESETOW_TRENINGU = {
+    auto: 'Automatyczny',
+    cpu: 'CPU',
+    gpu: 'GPU',
+    manual: 'Własny',
+  };
+  const POLA_ANTYSPOOFINGU = [
+    'iteracjeAntyspoofingu',
+    'alfaAntyspoofingu',
+    'tempoAntyspoofingu',
+    'augmentacjaAntyspoofingu',
+    'seedAntyspoofingu',
+    'bootstrapAntyspoofingu',
+  ];
+  const NAZWY_PRESETOW_ANTYSPOOFINGU = {
+    domyslny: 'Domyślny',
+    szybki: 'Szybki',
+    dokladny: 'Dokładny',
+    manual: 'Własny',
+  };
+  let ciszaUstawien = false;
+
+  function numerCalkowity(wartosc) {
+    return Number.parseInt(String(wartosc), 10);
+  }
+
+  function numerZmiennoprzecinkowy(wartosc) {
+    return Number.parseFloat(String(wartosc).replace(',', '.'));
+  }
+
+  function zbierzUstawieniaTreningu() {
+    return {
+      urzadzenie: el.urzadzenieTreningu.value,
+      batch_size: numerCalkowity(el.batchTreningu.value),
+      margines_bezpieczenstwa: numerZmiennoprzecinkowy(el.marginesTreningu.value),
+      warianty_jasnosci: el.wariantyTreningu.value,
+      maks_wzorcow_na_jasnosc: numerCalkowity(el.maksWzorcowTreningu.value),
+      liczba_workerow: numerCalkowity(el.workersTreningu.value),
+    };
+  }
+
+  function wypelnijUstawieniaTreningu(ustawienia) {
+    if (!ustawienia) {
+      return;
+    }
+    ciszaUstawien = true;
+    el.urzadzenieTreningu.value = ustawienia.urzadzenie || 'auto';
+    el.batchTreningu.value = ustawienia.batch_size;
+    el.marginesTreningu.value = ustawienia.margines_bezpieczenstwa;
+    el.wariantyTreningu.value = (ustawienia.warianty_jasnosci || []).join(',');
+    el.maksWzorcowTreningu.value = ustawienia.maks_wzorcow_na_jasnosc;
+    el.workersTreningu.value = ustawienia.liczba_workerow;
+    ciszaUstawien = false;
+  }
+
+  function oznaczPresetTreningu(nazwa, opis) {
+    const etykieta = NAZWY_PRESETOW_TRENINGU[nazwa] || nazwa;
+    el.badgePresetuTreningu.textContent = etykieta;
+    el.badgePresetuTreningu.className =
+      nazwa === 'manual'
+        ? 'badge text-bg-secondary ms-auto'
+        : 'badge text-bg-info ms-auto';
+    if (opis) {
+      el.opisPresetuTreningu.textContent = opis;
+    }
+  }
+
+  function zastosujPresetTreningu(nazwa) {
+    if (nazwa === 'manual') {
+      el.presetTreningu.value = 'manual';
+      oznaczPresetTreningu('manual', 'Własny: wszystkie wartości ustawiasz ręcznie.');
+      return;
+    }
+    const preset =
+      stan.presetyTreningu &&
+      stan.presetyTreningu.presety &&
+      stan.presetyTreningu.presety[nazwa];
+    if (!preset) {
+      return;
+    }
+    el.presetTreningu.value = nazwa;
+    wypelnijUstawieniaTreningu(preset.ustawienia);
+    oznaczPresetTreningu(nazwa, preset.opis);
+  }
+
+  function oznaczReczneUstawieniaTreningu() {
+    if (ciszaUstawien) {
+      return;
+    }
+    el.presetTreningu.value = 'manual';
+    oznaczPresetTreningu('manual', 'Własny: wszystkie wartości ustawiasz ręcznie.');
+  }
+
+  async function wczytajPresetyTreningu() {
+    if (stan.presetyTreningu) {
+      return;
+    }
+    try {
+      stan.presetyTreningu = await pobierz('/api/trening/ustawienia');
+      const wybrany = el.presetTreningu.value || 'auto';
+      if (wybrany !== 'manual') {
+        zastosujPresetTreningu(wybrany);
+      } else {
+        oznaczPresetTreningu('manual', 'Własny: wszystkie wartości ustawiasz ręcznie.');
+      }
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function ustawPolaTreninguAktywne(aktywne) {
+    el.presetTreningu.disabled = !aktywne;
+    POLA_TRENINGU.forEach((klucz) => {
+      if (el[klucz]) {
+        el[klucz].disabled = !aktywne;
+      }
+    });
+  }
+
+  function zbierzUstawieniaAntyspoofingu() {
+    return {
+      iteracje: numerCalkowity(el.iteracjeAntyspoofingu.value),
+      alfa: numerZmiennoprzecinkowy(el.alfaAntyspoofingu.value),
+      tempo: numerZmiennoprzecinkowy(el.tempoAntyspoofingu.value),
+      augmentacja: numerCalkowity(el.augmentacjaAntyspoofingu.value),
+      seed: numerCalkowity(el.seedAntyspoofingu.value),
+      n_bootstrap: numerCalkowity(el.bootstrapAntyspoofingu.value),
+    };
+  }
+
+  function wypelnijUstawieniaAntyspoofingu(ustawienia) {
+    if (!ustawienia) {
+      return;
+    }
+    ciszaUstawien = true;
+    el.iteracjeAntyspoofingu.value = ustawienia.iteracje;
+    el.alfaAntyspoofingu.value = ustawienia.alfa;
+    el.tempoAntyspoofingu.value = ustawienia.tempo;
+    el.augmentacjaAntyspoofingu.value = ustawienia.augmentacja;
+    el.seedAntyspoofingu.value = ustawienia.seed;
+    el.bootstrapAntyspoofingu.value = ustawienia.n_bootstrap;
+    ciszaUstawien = false;
+  }
+
+  function zastosujPresetAntyspoofingu(nazwa) {
+    if (nazwa === 'manual') {
+      el.presetAntyspoofingu.value = 'manual';
+      el.opisPresetuAntyspoofingu.textContent =
+        'Własny: wszystkie wartości ustawiasz ręcznie.';
+      return;
+    }
+    const preset =
+      stan.presetyAntyspoofingu &&
+      stan.presetyAntyspoofingu.presety &&
+      stan.presetyAntyspoofingu.presety[nazwa];
+    if (!preset) {
+      return;
+    }
+    el.presetAntyspoofingu.value = nazwa;
+    wypelnijUstawieniaAntyspoofingu(preset.ustawienia);
+    el.opisPresetuAntyspoofingu.textContent = preset.opis || '';
+  }
+
+  function oznaczReczneUstawieniaAntyspoofingu() {
+    if (ciszaUstawien) {
+      return;
+    }
+    el.presetAntyspoofingu.value = 'manual';
+    el.opisPresetuAntyspoofingu.textContent =
+      'Własny: wartości ustawione ręcznie.';
+  }
+
+  async function wczytajPresetyAntyspoofingu() {
+    if (stan.presetyAntyspoofingu) {
+      return;
+    }
+    try {
+      stan.presetyAntyspoofingu = await pobierz(
+        '/api/antyspoofing/trening/ustawienia',
+      );
+      const wybrany = el.presetAntyspoofingu.value || 'domyslny';
+      if (wybrany !== 'manual') {
+        zastosujPresetAntyspoofingu(wybrany);
+      }
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function ustawPolaAntyspoofinguAktywne(aktywne) {
+    el.presetAntyspoofingu.disabled = !aktywne;
+    POLA_ANTYSPOOFINGU.forEach((klucz) => {
+      if (el[klucz]) {
+        el[klucz].disabled = !aktywne;
+      }
+    });
+  }
+
   function renderTrening(dane) {
     const [opis, klasa] = OPIS_TRENINGU[dane.stan] || OPIS_TRENINGU.bezczynny;
     el.badgeTreningu.textContent = opis;
@@ -2676,6 +2908,7 @@
     const trwa = dane.stan === 'dziala';
     el.btnTreningStart.disabled = trwa;
     el.btnTreningStop.disabled = !trwa;
+    ustawPolaTreninguAktywne(!trwa);
     el.pasekTreningu.classList.toggle('progress-bar-animated', trwa);
     el.pasekTreningu.classList.toggle('progress-bar-striped', trwa);
 
@@ -2717,7 +2950,11 @@
   async function startTreningu() {
     el.btnTreningStart.disabled = true;
     try {
-      await wyslij('/api/trening/start');
+      const dane = await wyslij('/api/trening/start', {
+        preset: el.presetTreningu.value,
+        ustawienia: zbierzUstawieniaTreningu(),
+      });
+      renderTrening(dane.status);
       el.logTreningu.textContent = 'Uruchamianie…';
       pokazInfo('Trening uruchomiony.');
       await odswiezTrening();
@@ -4508,6 +4745,26 @@
 
     el.btnTreningStart.addEventListener('click', startTreningu);
     el.btnTreningStop.addEventListener('click', stopTreningu);
+    el.presetTreningu.addEventListener('change', () => {
+      zastosujPresetTreningu(el.presetTreningu.value);
+    });
+    POLA_TRENINGU.forEach((klucz) => {
+      if (!el[klucz]) {
+        return;
+      }
+      el[klucz].addEventListener('input', oznaczReczneUstawieniaTreningu);
+      el[klucz].addEventListener('change', oznaczReczneUstawieniaTreningu);
+    });
+    el.presetAntyspoofingu.addEventListener('change', () => {
+      zastosujPresetAntyspoofingu(el.presetAntyspoofingu.value);
+    });
+    POLA_ANTYSPOOFINGU.forEach((klucz) => {
+      if (!el[klucz]) {
+        return;
+      }
+      el[klucz].addEventListener('input', oznaczReczneUstawieniaAntyspoofingu);
+      el[klucz].addEventListener('change', oznaczReczneUstawieniaAntyspoofingu);
+    });
     el.btnEwaluacjaStart.addEventListener('click', startEwaluacji);
     el.btnEwaluacjaStop.addEventListener('click', stopEwaluacji);
     el.btnEksperymentyStart.addEventListener('click', startEksperymentow);
