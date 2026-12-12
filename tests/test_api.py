@@ -716,9 +716,11 @@ def test_api_quiz_zapisz_i_eksport(klient, monkeypatch, tmp_path):
             "wynik": 7,
             "total": 9,
             "identyfikator": "grupa 1",
+            "bledy": ["p2"],
         },
     )
     assert odpowiedz.status_code == 200
+    assert odpowiedz.get_json()["rekord"]["bledy"] == ["p2"]
     assert odpowiedz.get_json()["ok"] is True
     assert plik.is_file()
 

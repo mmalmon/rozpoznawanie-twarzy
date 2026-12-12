@@ -249,6 +249,18 @@ def test_cli_runs_przekazuje_argumenty(monkeypatch):
     assert przechwycone["argv"] == ["list"]
 
 
+def test_cli_nauczyciel_przekazuje_argumenty(monkeypatch):
+    przechwycone = {}
+
+    def fake_nauczyciel(argv):
+        przechwycone["argv"] = list(argv)
+        return 0
+
+    monkeypatch.setattr(cli, "uruchom_nauczyciel", fake_nauczyciel)
+    assert cli.main(["nauczyciel", "--bez-runow"]) == 0
+    assert przechwycone["argv"] == ["--bez-runow"]
+
+
 def test_cli_bez_komendy_blad():
     with pytest.raises(SystemExit):
         cli.main([])

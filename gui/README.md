@@ -135,6 +135,13 @@ Po każdej odpowiedzi panel pokazuje, czy jest poprawna, jaka jest poprawna
 odpowiedź i krótkie wyjaśnienie. Na końcu uczeń widzi wynik i może zapisać go
 lokalnie (identyfikator opcjonalny). Nauczyciel może pobrać CSV.
 
+Quiz zapisuje także identyfikatory błędnych pytań. Dzięki temu raport
+nauczyciela pokazuje typowe trudności:
+
+```powershell
+python -m projekt nauczyciel --md raport.md --csv oceny.csv
+```
+
 Bank pytań: `materialy_dla_nauczyciela/quizy/quizy.json`.
 Wyniki: `data/quiz/wyniki.jsonl` (lokalnie, ignorowane przez Git).
 

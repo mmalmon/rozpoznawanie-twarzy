@@ -219,7 +219,7 @@ rozpoznawanie twarzy/
 │   ├── antyspoofing/            # raport_antyspoofing.json i wykresy (po 12)
 │   ├── antyspoofing_uczony/     # model.json, raport i wykresy (po 14)
 │   └── fuzja_zycia/             # regula.json, raport i wykresy fuzji (po 15)
-├── materialy_dla_nauczyciela/   # scenariusze lekcji, karty pracy, quizy, rubryka oceny
+├── materialy_dla_nauczyciela/   # scenariusze lekcji, karty pracy, quizy, projekty, rubryka oceny
 ├── tests/                       # testy automatyczne (pytest), bez kamery i GPU
 │   ├── conftest.py              # wspólna konfiguracja i ścieżka projektu
 │   ├── test_active_liveness.py  # EAR, obrót głowy i maszyna stanów na sztucznych landmarkach
@@ -551,6 +551,20 @@ python scripts/lab_02_mala_siec.py --dane data/sandbox --epoki 30
 python scripts/lab_03_embeddingi.py --dane data/sandbox --metoda pca
 ```
 
+Następnie pokaż, że średnia może ukryć nierówności oraz że model można
+„zepsuć” warunkami zdjęcia:
+
+```powershell
+python scripts/lab_04_bias.py --dane data/sandbox
+python scripts/lab_05_red_team.py --dane data/sandbox
+```
+
+Lab 04 liczy accuracy w podgrupach (okulary, czapka, uśmiech, jasność)
+z przedziałami ufności. Lab 05 testuje model pod symulowanymi atakami
+(jasność, rozmycie, szum, JPEG, zasłonięta twarz, mała rozdzielczość)
+i przypomina zasady etyki. Oba zapisują raport Markdown w
+`data/sandbox/wyniki/`.
+
 Jeśli chcesz porównywać warianty, dodaj `--zapisz-run` do laboratorium i użyj
 dziennika:
 
@@ -559,8 +573,16 @@ python scripts/lab_01_okulary.py --dane data/sandbox --zapisz-run
 python -m projekt runs list
 ```
 
+Po lekcji możesz wygenerować raport dla nauczyciela z quizów i eksperymentów:
+
+```powershell
+python -m projekt nauczyciel --md raport.md --csv oceny.csv
+```
+
 W panelu jest też zakładka **Quiz** — cztery zestawy pytań z wyjaśnieniami,
-wynikiem i lokalnym eksportem CSV dla nauczyciela.
+wynikiem i lokalnym eksportem CSV dla nauczyciela. Quiz zapisuje również
+identyfikatory błędnych pytań, więc raport pokazuje typowe trudności.
+Projekty zaliczeniowe: `materialy_dla_nauczyciela/projekty/`.
 
 ### Krok 0 — szybki test detekcji (bez rozpoznawania)
 

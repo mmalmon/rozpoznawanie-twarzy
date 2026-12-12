@@ -3261,6 +3261,7 @@
         pytania: dane.pytania,
         indeks: 0,
         poprawne: 0,
+        bledne: [],
         odpowiedziano: false,
       };
       el.quizStatus.textContent = `Quiz: ${dane.tytul}`;
@@ -3316,6 +3317,8 @@
       });
       if (dane.poprawna) {
         quiz.poprawne += 1;
+      } else {
+        quiz.bledne.push(pytanie.id);
       }
       el.quizOdpowiedzi.querySelectorAll('button[data-wybor]').forEach((przycisk) => {
         przycisk.disabled = true;
@@ -3377,6 +3380,7 @@
         wynik: quiz.poprawne,
         total: quiz.pytania.length,
         identyfikator: el.quizIdentyfikator.value,
+        bledy: quiz.bledne,
       });
       el.quizZapisStatus.textContent =
         `Zapisano: ${dane.rekord.wynik}/${dane.rekord.total} ` +

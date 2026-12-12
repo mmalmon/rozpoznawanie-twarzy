@@ -116,6 +116,56 @@ To laboratorium pokazuje, że „podobieństwo” to odległość w przestrzeni 
 Punkty tej samej osoby powinny leżeć blisko siebie; pomyłki 1-NN pokazują,
 gdzie model myli osoby. Wynik nie jest dowodem tożsamości.
 
+## Lab 04 - bias: czy model myli się tak samo często wszędzie?
+
+```powershell
+python scripts/lab_04_bias.py --dane data/sandbox
+```
+
+Co robi:
+
+- uczy prosty klasyfikator (regresja logistyczna) na syntetycznych twarzach,
+- dzieli zdjęcia testowe na grupy: okulary, czapka, uśmiech, jasność,
+- liczy accuracy i 95% przedział ufności (Wilsona) dla każdej grupy,
+- wskazuje najgorszą grupę i lukę między grupami,
+- zapisuje `wyniki/lab_04.json`, wykres i `wyniki/lab_04_raport.md`.
+
+To laboratorium uczy, że średnia accuracy może ukryć nierówności. Przy
+małych grupach różnica może być przypadkiem — dlatego pokazujemy przedziały
+ufności i pytania do dyskusji.
+
+## Lab 05 - red team: co się stanie, gdy warunki się zmienią?
+
+```powershell
+python scripts/lab_05_red_team.py --dane data/sandbox
+```
+
+Co robi:
+
+- uczy model na czystych danych, a potem testuje go pod symulowanymi
+  warunkami: jasno, ciemno, rozmycie, szum, JPEG, zasłonięta twarz,
+  mała rozdzielczość,
+- porównuje accuracy, średnią pewność i odsetek niepewnych odpowiedzi,
+- zapisuje `wyniki/lab_05.json`, wykres i `wyniki/lab_05_raport.md`
+  z zasadami etyki.
+
+To ćwiczenie uczy odporności i etyki. Ataki wykonujemy **wyłącznie** na
+syntetycznych danych z sandboxa. Wynik nie dowodzi, że prawdziwy system
+jest bezpieczny lub niebezpieczny.
+
+## Raport nauczyciela z quizów
+
+Po lekcji lub dziale:
+
+```powershell
+python -m projekt nauczyciel
+python -m projekt nauczyciel --md raport.md --csv oceny.csv --json raport.json
+```
+
+Raport czyta lokalne `data/quiz/wyniki.jsonl` i `wyniki/runs/`, pokazuje
+średnie per quiz i per identyfikator oraz typowe błędne pytania. Identyfikator
+jest opcjonalny; raportu z imionami nie publikuj bez zgody.
+
 ## Ograniczenia
 
 - To są **rysunki**, nie zdjęcia ludzi. Wynik labu nie dowodzi skuteczności

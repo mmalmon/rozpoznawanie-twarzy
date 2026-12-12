@@ -14,6 +14,7 @@ drukować albo otwierać na ekranie.
 | [`karty_pracy/`](karty_pracy/) | Siedem kart do wydruku dla uczniów (karta 0: AI i dane bez kamery; dalej: obserwacje, dane, metryki, XAI, etyka, karta modelu). |
 | [`quizy/`](quizy/) | Cztery krótkie quizy i klucz odpowiedzi z wyjaśnieniami. |
 | [`ocenianie/rubryka_oceny.md`](ocenianie/rubryka_oceny.md) | Kryteria oceny pracy, prezentacji i projektu. |
+| [`projekty/`](projekty/) | Katalog 10 projektów zaliczeniowych, szablon karty projektu i rubryka oceny. |
 | [`materialy/slownik_pojec.md`](materialy/slownik_pojec.md) | Pojęcia z projektu wyjaśnione prostym językiem. |
 | [`materialy/checklista_przed_lekcja.md`](materialy/checklista_przed_lekcja.md) | Co sprawdzić przed zajęciami i po nich. |
 | [`materialy/scenariusze_awaryjne.md`](materialy/scenariusze_awaryjne.md) | Co zrobić, gdy nie ma kamery, GPU, internetu albo czasu. |

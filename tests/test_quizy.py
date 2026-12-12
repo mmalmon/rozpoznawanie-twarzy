@@ -80,3 +80,24 @@ def test_zapisz_wynik_poza_zakresem(tmp_path):
         quizy.zapisz_wynik(
             "podstawy", 10, 9, sciezka=tmp_path / "wyniki.jsonl"
         )
+
+
+def test_zapisz_wynik_z_bledami_filtruje_nieznane_i_duplikaty(tmp_path):
+    plik = tmp_path / "wyniki.jsonl"
+    rekord = quizy.zapisz_wynik(
+        "podstawy",
+        6,
+        9,
+        sciezka=plik,
+        bledy=["p2", "p2", "nie-ma", "p1"],
+    )
+    assert rekord["bledy"] == ["p1", "p2"]
+    csv_tekst = quizy.eksport_csv(plik)
+    assert "p1;p2" in csv_tekst
+
+
+def test_zapisz_wynik_zly_format_bledow(tmp_path):
+    with pytest.raises(ValueError, match="listą"):
+        quizy.zapisz_wynik(
+            "podstawy", 1, 9, sciezka=tmp_path / "w.jsonl", bledy="p1"
+        )

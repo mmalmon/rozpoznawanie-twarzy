@@ -151,14 +151,32 @@ def _czysty_identyfikator(identyfikator: object) -> str:
     return tekst[:40]
 
 
+def _czyste_bledy(bledy: object, quiz: dict) -> list[str]:
+    """Zostawia tylko znane id pytań, bez powtórzeń i w kolejności quizu."""
+
+    if bledy is None:
+        return []
+    if not isinstance(bledy, (list, tuple, set)):
+        raise ValueError("Pole 'bledy' musi być listą identyfikatorów pytań.")
+    podane = {str(pytanie).strip() for pytanie in bledy}
+    kolejnosc = [pytanie["id"] for pytanie in quiz["pytania"]]
+    return [pytanie_id for pytanie_id in kolejnosc if pytanie_id in podane]
+
+
 def zapisz_wynik(
     quiz_id: str,
     wynik: int,
     total: int,
     identyfikator: str = "",
     sciezka: Path | None = None,
+    *,
+    bledy: list[str] | None = None,
 ) -> dict:
-    """Dopisuje wynik do lokalnego JSONL i zwraca zapisany rekord."""
+    """Dopisuje wynik do lokalnego JSONL i zwraca zapisany rekord.
+
+    ``bledy`` to opcjonalna lista identyfikatorów pytań, na które uczeń
+    odpowiedział źle. Służy nauczycielowi do znajdowania typowych błędów.
+    """
 
     quiz = znajdz_quiz(quiz_id)
     if quiz is None:
@@ -181,6 +199,7 @@ def zapisz_wynik(
         "total": total,
         "procent": round(100.0 * wynik / total, 1),
         "identyfikator": _czysty_identyfikator(identyfikator),
+        "bledy": _czyste_bledy(bledy, quiz),
     }
     cel = Path(sciezka or PLIK_WYNIKOW)
     cel.parent.mkdir(parents=True, exist_ok=True)
@@ -214,7 +233,7 @@ def eksport_csv(sciezka: Path | None = None) -> str:
     bufor = io.StringIO()
     zapis = csv.writer(bufor)
     zapis.writerow(
-        ["czas", "quiz", "wynik", "total", "procent", "identyfikator"]
+        ["czas", "quiz", "wynik", "total", "procent", "identyfikator", "bledy"]
     )
     for rekord in wczytaj_wyniki(sciezka):
         zapis.writerow(
@@ -225,6 +244,7 @@ def eksport_csv(sciezka: Path | None = None) -> str:
                 rekord.get("total", ""),
                 rekord.get("procent", ""),
                 rekord.get("identyfikator", ""),
+                ";".join(str(b) for b in rekord.get("bledy") or []),
             ]
         )
     return bufor.getvalue()

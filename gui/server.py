@@ -1056,6 +1056,7 @@ def utworz_aplikacje(
                 total=dane.get("total"),
                 identyfikator=dane.get("identyfikator", ""),
                 sciezka=PLIK_WYNIKOW_QUIZU,
+                bledy=dane.get("bledy"),
             )
         except (TypeError, ValueError) as blad:
             return jsonify({"ok": False, "komunikat": str(blad)}), 400
