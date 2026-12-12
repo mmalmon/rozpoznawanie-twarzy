@@ -663,3 +663,76 @@ def test_api_prog_wyzszy_prog_zmniejsza_far(klient):
     ).get_json()
     assert wysoki["far"] <= niski["far"]
     assert wysoki["frr"] >= niski["frr"]
+
+
+# -------------------------------------------------------------------- quiz
+def test_api_quiz_lista(klient):
+    odpowiedz = klient.get("/api/quiz/lista")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert any(quiz["id"] == "podstawy" for quiz in dane["quizy"])
+
+
+def test_api_quiz_pobierz_nie_ujawnia_odpowiedzi(klient):
+    odpowiedz = klient.get("/api/quiz/podstawy")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert dane["pytania"]
+    assert "poprawna" not in dane["pytania"][0]
+    assert "wyjasnienie" not in dane["pytania"][0]
+
+
+def test_api_quiz_odpowiedz(klient):
+    dobra = klient.post(
+        "/api/quiz/odpowiedz",
+        json={"quiz_id": "podstawy", "pytanie_id": "p1", "wybor": "B"},
+    )
+    assert dobra.status_code == 200
+    assert dobra.get_json()["poprawna"] is True
+
+    zla = klient.post(
+        "/api/quiz/odpowiedz",
+        json={"quiz_id": "podstawy", "pytanie_id": "p1", "wybor": "A"},
+    )
+    assert zla.status_code == 200
+    assert zla.get_json()["poprawna"] is False
+
+    brak = klient.post(
+        "/api/quiz/odpowiedz",
+        json={"quiz_id": "podstawy", "pytanie_id": "p1", "wybor": "Z"},
+    )
+    assert brak.status_code == 400
+
+
+def test_api_quiz_zapisz_i_eksport(klient, monkeypatch, tmp_path):
+    plik = tmp_path / "wyniki.jsonl"
+    monkeypatch.setattr(serwer, "PLIK_WYNIKOW_QUIZU", plik)
+    odpowiedz = klient.post(
+        "/api/quiz/zapisz",
+        json={
+            "quiz_id": "podstawy",
+            "wynik": 7,
+            "total": 9,
+            "identyfikator": "grupa 1",
+        },
+    )
+    assert odpowiedz.status_code == 200
+    assert odpowiedz.get_json()["ok"] is True
+    assert plik.is_file()
+
+    eksport = klient.get("/api/quiz/eksport.csv")
+    assert eksport.status_code == 200
+    tekst = eksport.get_data(as_text=True)
+    assert "grupa 1" in tekst
+    assert "podstawy" in tekst
+
+
+def test_api_quiz_zapisz_zly_total(klient, monkeypatch, tmp_path):
+    monkeypatch.setattr(serwer, "PLIK_WYNIKOW_QUIZU", tmp_path / "wyniki.jsonl")
+    odpowiedz = klient.post(
+        "/api/quiz/zapisz",
+        json={"quiz_id": "podstawy", "wynik": 1, "total": 99},
+    )
+    assert odpowiedz.status_code == 400

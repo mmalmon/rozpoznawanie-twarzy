@@ -11,7 +11,7 @@ i rozumie epoki, stratę oraz overfitting.
 | S1-2 | Eksplorator progu FAR/FRR | `frontend` | zrobione | `gui/server.py`, `gui/templates/index.html`, `gui/static/js/app.js`, `tests/test_api.py` |
 | S1-3 | Wizualizacja embeddingów | `ml` + `frontend` | zrobione | `scripts/lab_03_embeddingi.py`, `tests/test_lab_03.py`, GUI Sandbox |
 | S1-4 | Dziennik eksperymentów | `rozwoj` | zrobione | `common/eksperymenty.py`, `projekt/runs.py`, `tests/test_eksperymenty.py`, `tests/test_projekt_runs.py` |
-| S1-5 | Quizy interaktywne | `frontend` + `materialy` | planowane | feedback + eksport |
+| S1-5 | Quizy interaktywne | `frontend` + `materialy` | zrobione | `common/quizy.py`, `gui/server.py`, `gui/templates/index.html`, `gui/static/js/app.js`, `tests/test_quizy.py` |
 
 ## Lab 02 — co daje
 
@@ -82,7 +82,7 @@ w cache PyTorcha; w przeciwnym razie przechodzi na cechy pikseli 32×32, żeby
 działać offline. W GUI jest przycisk **Uruchom wizualizację** w zakładce
 Sandbox.
 
-Testy: **346 passed** w lokalnym venvie testowym.
+Testy: **358 passed** w lokalnym venvie testowym.
 
 ## Dziennik eksperymentów (S1-4)
 
@@ -105,7 +105,23 @@ python -m projekt runs compare <id1> <id2>
 
 Szczegóły: `docs/EKSPERYMENTY.md`.
 
+## Quizy interaktywne (S1-5)
+
+W panelu jest zakładka **Quiz**:
+
+- cztery zestawy pytań (podstawy, metryki/XAI, bezpieczeństwo/etyka,
+  karta modelu),
+- natychmiastowe wyjaśnienie po każdej odpowiedzi,
+- wynik na końcu i opcjonalny identyfikator,
+- zapis lokalny do `data/quiz/wyniki.jsonl`,
+- eksport CSV dla nauczyciela.
+
+Bank pytań: `materialy_dla_nauczyciela/quizy/quizy.json`. Szczegóły:
+`docs/QUIZY.md`.
+
+Testy: **358 passed** w lokalnym venvie testowym.
+
 ## Następne kroki
 
-1. Quizy interaktywne (S1-5).
-2. Pilot lekcji 0 w 1–2 klasach — po stronie nauczyciela.
+1. Pilot lekcji 0 w 1–2 klasach — po stronie nauczyciela.
+2. Zbieranie opinii i korekta materiałów na podstawie pilotażu.

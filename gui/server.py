@@ -113,6 +113,14 @@ from common.liveness import (
     policz_zbior as policz_zbior_zycia,
 )
 from common.kontrola_dostepu import wczytaj_polityke, zapisz_polityke
+from common.quizy import (
+    eksport_csv as eksport_csv_quizow,
+    lista_quizow,
+    pytania_bez_odpowiedzi,
+    sprawdz_odpowiedz as sprawdz_odpowiedz_quiz,
+    zapisz_wynik as zapisz_wynik_quiz,
+    znajdz_quiz,
+)
 from common.rejestr import RejestrObecnosci, poprawna_data
 from common.sandbox import generuj_twarze, wczytaj_metryki
 from common.ustawienia_antyspoofingu import (
@@ -176,6 +184,7 @@ from gui.uczony_antyspoofing import (
 ROZSZERZENIA_ZDJEC = {".jpg", ".jpeg", ".png"}
 ROZSZERZENIA_GRAFIK = {".png", ".jpg", ".jpeg", ".webp"}
 FOLDER_SANDBOX = KORZEN_PROJEKTU / "data" / "sandbox"
+PLIK_WYNIKOW_QUIZU = KORZEN_PROJEKTU / "data" / "quiz" / "wyniki.jsonl"
 
 
 def _bledy_pliku_wzorcow() -> str | None:
@@ -980,6 +989,90 @@ def utworz_aplikacje(
                 400,
             )
         return jsonify({"ok": True, **_symulacja_progu(prog, separacja, seed)})
+
+    # -------------------------------------------------------------- quiz
+    @aplikacja.get("/api/quiz/lista")
+    def quiz_lista():
+        try:
+            return jsonify({"ok": True, "quizy": lista_quizow()})
+        except (OSError, ValueError) as blad:
+            return (
+                jsonify({"ok": False, "komunikat": str(blad)}),
+                500,
+            )
+
+    @aplikacja.get("/api/quiz/<quiz_id>")
+    def quiz_pobierz(quiz_id: str):
+        try:
+            quiz = znajdz_quiz(quiz_id)
+        except (OSError, ValueError) as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 500
+        if quiz is None:
+            return (
+                jsonify({"ok": False, "komunikat": "Nie ma takiego quizu."}),
+                404,
+            )
+        return jsonify(
+            {
+                "ok": True,
+                "id": quiz["id"],
+                "tytul": quiz["tytul"],
+                "opis": quiz.get("opis", ""),
+                "pytania": pytania_bez_odpowiedzi(quiz),
+            }
+        )
+
+    @aplikacja.post("/api/quiz/odpowiedz")
+    def quiz_odpowiedz():
+        dane = request.get_json(silent=True) or {}
+        quiz_id = str(dane.get("quiz_id", "")).strip()
+        pytanie_id = str(dane.get("pytanie_id", "")).strip()
+        wybor = str(dane.get("wybor", "")).strip()
+        if not quiz_id or not pytanie_id or not wybor:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Wymagane są quiz_id, pytanie_id i wybor.",
+                    }
+                ),
+                400,
+            )
+        try:
+            wynik = sprawdz_odpowiedz_quiz(quiz_id, pytanie_id, wybor)
+        except KeyError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 404
+        except (OSError, ValueError) as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        return jsonify(wynik)
+
+    @aplikacja.post("/api/quiz/zapisz")
+    def quiz_zapisz():
+        dane = request.get_json(silent=True) or {}
+        try:
+            rekord = zapisz_wynik_quiz(
+                quiz_id=str(dane.get("quiz_id", "")).strip(),
+                wynik=dane.get("wynik"),
+                total=dane.get("total"),
+                identyfikator=dane.get("identyfikator", ""),
+                sciezka=PLIK_WYNIKOW_QUIZU,
+            )
+        except (TypeError, ValueError) as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        return jsonify({"ok": True, "rekord": rekord})
+
+    @aplikacja.get("/api/quiz/eksport.csv")
+    def quiz_eksport():
+        tekst = eksport_csv_quizow(PLIK_WYNIKOW_QUIZU)
+        return Response(
+            tekst,
+            mimetype="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": (
+                    "attachment; filename=wyniki_quizow.csv"
+                )
+            },
+        )
 
     # --------------------------------------------------------- ewaluacja
     @aplikacja.get("/api/ewaluacja/status")

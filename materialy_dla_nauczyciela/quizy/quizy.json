@@ -1,0 +1,465 @@
+{
+  "wersja": 1,
+  "quizy": [
+    {
+      "id": "podstawy",
+      "tytul": "Podstawy",
+      "opis": "Detekcja, embedding, próg, dane treningowe i testowe.",
+      "pytania": [
+        {
+          "id": "p1",
+          "pytanie": "Detekcja twarzy odpowiada przede wszystkim na pytanie:",
+          "opcje": {
+            "A": "Kto to jest?",
+            "B": "Gdzie na obrazie jest twarz?",
+            "C": "Kiedy zrobiono zdjęcie?",
+            "D": "Dlaczego twarz jest niewyraźna?"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Detekcja wskazuje położenie twarzy, nie tożsamość."
+        },
+        {
+          "id": "p2",
+          "pytanie": "Embedding to:",
+          "opcje": {
+            "A": "plik ze zdjęciem",
+            "B": "wektor cech opisujący twarz",
+            "C": "nazwa kamery",
+            "D": "próg decyzyjny"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Embedding to liczbowy wektor cech, nie plik ze zdjęciem."
+        },
+        {
+          "id": "p3",
+          "pytanie": "Próg decyzyjny służy do:",
+          "opcje": {
+            "A": "kompresji zdjęć",
+            "B": "porównania podobieństwa z wartością graniczną",
+            "C": "zapisu logów",
+            "D": "wykrywania ruchu"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Próg porównujemy z podobieństwem; decyduje, kiedy uznać osobę."
+        },
+        {
+          "id": "p4",
+          "pytanie": "Zbiór testowy jest potrzebny, żeby:",
+          "opcje": {
+            "A": "wytrenować model",
+            "B": "ocenić model na danych, których nie widział podczas treningu",
+            "C": "skalibrować kamerę",
+            "D": "zapisać nazwiska"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Zbiór testowy musi być odłożony i niewidziany w treningu."
+        },
+        {
+          "id": "p5",
+          "pytanie": "Który element NIE należy do typowego procesu uczenia maszynowego?",
+          "opcje": {
+            "A": "zbieranie danych",
+            "B": "trening",
+            "C": "ocena",
+            "D": "losowanie wyniku oceny"
+          },
+          "poprawna": "D",
+          "wyjasnienie": "Ocena nie może być losowana — musi wynikać z danych."
+        },
+        {
+          "id": "p6",
+          "pytanie": "Komunikat „Nieznana osoba” oznacza najczęściej, że:",
+          "opcje": {
+            "A": "detektor nie widzi żadnej twarzy",
+            "B": "najwyższe podobieństwo jest poniżej progu",
+            "C": "model się zepsuł",
+            "D": "kamera jest wyłączona"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "„Nieznana osoba” to zwykle wynik poniżej progu."
+        },
+        {
+          "id": "p7",
+          "pytanie": "Który czynnik najbardziej pogarsza rozpoznawanie?",
+          "opcje": {
+            "A": "różnorodne zdjęcia treningowe",
+            "B": "słabe światło i duży obrót głowy",
+            "C": "dobra kamera",
+            "D": "zgoda osoby na zdjęcia"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Słabe światło i duży obrót głowy to typowe trudne warunki."
+        },
+        {
+          "id": "p8",
+          "pytanie": "Dane treningowe to:",
+          "opcje": {
+            "A": "zdjęcia użyte do nauki wzorców",
+            "B": "raport z oceny",
+            "C": "lista nazwisk w rejestrze",
+            "D": "plik konfiguracyjny GUI"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Dane treningowe służą do uczenia wzorców."
+        },
+        {
+          "id": "p9",
+          "pytanie": "Dlaczego nie wolno publikować zdjęć uczniów?",
+          "opcje": {
+            "A": "są za duże",
+            "B": "to dane osobowe i wizerunek",
+            "C": "psują model",
+            "D": "nie da się ich zapisać"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Wizerunek i dane biometryczne są danymi osobowymi."
+        }
+      ]
+    },
+    {
+      "id": "metryki",
+      "tytul": "Metryki i XAI",
+      "opis": "Accuracy, FAR/FRR, EER, AUC, przedziały ufności, overfitting i XAI.",
+      "pytania": [
+        {
+          "id": "p1",
+          "pytanie": "Accuracy 90% oznacza, że:",
+          "opcje": {
+            "A": "90% wszystkich decyzji było poprawnych",
+            "B": "90% to FAR",
+            "C": "model widział 90% zdjęć",
+            "D": "90% osób to „swoi”"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Accuracy to odsetek wszystkich poprawnych decyzji."
+        },
+        {
+          "id": "p2",
+          "pytanie": "FAR to odsetek:",
+          "opcje": {
+            "A": "obcych osób/ataków przepuszczonych jako swoi",
+            "B": "swoich osób odrzuconych",
+            "C": "czasu treningu",
+            "D": "zdjęć w zbiorze testowym"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "FAR = fałszywe akceptacje obcych / wszyscy obcy."
+        },
+        {
+          "id": "p3",
+          "pytanie": "FRR to odsetek:",
+          "opcje": {
+            "A": "swoich osób odrzuconych",
+            "B": "obcych osób przepuszczonych",
+            "C": "błędów kamery",
+            "D": "wartości AUC"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "FRR = fałszywe odrzucenia swoich / wszyscy swoi."
+        },
+        {
+          "id": "p4",
+          "pytanie": "EER to próg, przy którym:",
+          "opcje": {
+            "A": "FAR = FRR",
+            "B": "accuracy = 0",
+            "C": "AUC = 1",
+            "D": "FAR = 1"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "EER to próg równowagi FAR i FRR."
+        },
+        {
+          "id": "p5",
+          "pytanie": "AUC równe 0,5 oznacza wynik:",
+          "opcje": {
+            "A": "idealny",
+            "B": "losowy",
+            "C": "najgorszy możliwy",
+            "D": "brak danych"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "AUC 0,5 oznacza brak zdolności rozróżniania (losowo)."
+        },
+        {
+          "id": "p6",
+          "pytanie": "Podniesienie progu decyzyjnego zwykle:",
+          "opcje": {
+            "A": "zwiększa FAR i zmniejsza FRR",
+            "B": "zmniejsza FAR i zwiększa FRR",
+            "C": "nie zmienia niczego",
+            "D": "zeruje accuracy"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Wyższy próg = mniej akceptacji, więc mniej FAR, ale więcej FRR."
+        },
+        {
+          "id": "p7",
+          "pytanie": "Przedział ufności pokazuje:",
+          "opcje": {
+            "A": "niepewność pomiaru/metriki",
+            "B": "liczbę zdjęć w folderze",
+            "C": "wartość progu",
+            "D": "nazwę modelu"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Przedział ufności opisuje niepewność oszacowania."
+        },
+        {
+          "id": "p8",
+          "pytanie": "Overfitting to sytuacja, w której model:",
+          "opcje": {
+            "A": "dobrze wypada na treningu, a słabo na nowych danych",
+            "B": "ma za mało danych",
+            "C": "nie ma kamery",
+            "D": "działa tylko na CPU"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Overfitting: model zapamiętuje trening, słabo generalizuje."
+        },
+        {
+          "id": "p9",
+          "pytanie": "XAI służy do:",
+          "opcje": {
+            "A": "wyjaśniania decyzji modelu",
+            "B": "trenowania modelu",
+            "C": "szyfrowania danych",
+            "D": "kompresji zdjęć"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "XAI pomaga zrozumieć decyzję, nie trenuje modelu."
+        }
+      ]
+    },
+    {
+      "id": "etyka",
+      "tytul": "Bezpieczeństwo i etyka",
+      "opis": "Ataki prezentacyjne, liveness, RODO, AI Act i nadzór człowieka.",
+      "pytania": [
+        {
+          "id": "p1",
+          "pytanie": "Atak prezentacyjny to:",
+          "opcje": {
+            "A": "pokazanie zdjęcia lub ekranu zamiast żywej twarzy",
+            "B": "atak na sieć komputerową",
+            "C": "zmiana hasła",
+            "D": "awaria kamery"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Atak prezentacyjny to przedstawienie zdjęcia, ekranu lub maski."
+        },
+        {
+          "id": "p2",
+          "pytanie": "Liveness detection sprawdza:",
+          "opcje": {
+            "A": "czy twarz jest żywa, a nie np. wydrukiem",
+            "B": "czy hasło jest silne",
+            "C": "czy model jest szybki",
+            "D": "czy jest internet"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Liveness detection ocenia, czy twarz jest żywa."
+        },
+        {
+          "id": "p3",
+          "pytanie": "Która cecha pomaga wykryć zdjęcie z ekranu?",
+          "opcje": {
+            "A": "regularne piki widma / prążki moiré",
+            "B": "kolor oczu",
+            "C": "nazwa pliku",
+            "D": "rozdzielczość monitora"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Siatka pikseli ekranu daje regularne piki widma/moiré."
+        },
+        {
+          "id": "p4",
+          "pytanie": "Wysoki FAR w systemie wejścia oznacza ryzyko:",
+          "opcje": {
+            "A": "wpuszczenia obcej osoby",
+            "B": "odrzucenia swojej osoby",
+            "C": "awarii kamery",
+            "D": "braku danych treningowych"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Wysoki FAR = więcej obcych przechodzi."
+        },
+        {
+          "id": "p5",
+          "pytanie": "RODO wymaga m.in.:",
+          "opcje": {
+            "A": "celu, minimalizacji i ograniczenia przechowywania",
+            "B": "publikacji wszystkich danych",
+            "C": "zbierania jak najwięcej danych",
+            "D": "rezygnacji ze zgody"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "RODO wymaga celu, minimalizacji, ograniczenia przechowywania itd."
+        },
+        {
+          "id": "p6",
+          "pytanie": "Zasada minimalizacji oznacza:",
+          "opcje": {
+            "A": "zbieraj tylko dane potrzebne do celu",
+            "B": "zbieraj wszystko, co możliwe",
+            "C": "usuwaj model po treningu",
+            "D": "nie pytaj o zgodę"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Minimalizacja = tylko dane niezbędne do celu."
+        },
+        {
+          "id": "p7",
+          "pytanie": "AI Act dotyczy m.in.:",
+          "opcje": {
+            "A": "systemów wysokiego ryzyka, w tym niektórych zastosowań biometrii",
+            "B": "tylko gier komputerowych",
+            "C": "tylko sprzętu",
+            "D": "tylko internetu"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "AI Act reguluje m.in. systemy wysokiego ryzyka; biometria bywa w tej grupie."
+        },
+        {
+          "id": "p8",
+          "pytanie": "Nadzór człowieka jest potrzebny, ponieważ:",
+          "opcje": {
+            "A": "system może się mylić i trzeba móc zakwestionować decyzję",
+            "B": "model jest zawsze doskonały",
+            "C": "prawo tego nie wymaga",
+            "D": "chodzi tylko o estetykę"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Człowiek musi móc zakwestionować decyzję i naprawić błąd."
+        },
+        {
+          "id": "p9",
+          "pytanie": "Które dane są najbardziej wrażliwe w tym projekcie?",
+          "opcje": {
+            "A": "zdjęcia twarzy i wpisy obecności",
+            "B": "kolor kredy",
+            "C": "plan lekcji",
+            "D": "numer sali"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Zdjęcia twarzy i rejestr obecności to dane osobowe."
+        }
+      ]
+    },
+    {
+      "id": "karta",
+      "tytul": "Karta modelu i odpowiedzialne AI",
+      "opis": "Dokumentacja, ryzyka, gotowość, dryf danych i odwołania.",
+      "pytania": [
+        {
+          "id": "p1",
+          "pytanie": "Po co tworzymy kartę modelu?",
+          "opcje": {
+            "A": "żeby zwiększyć accuracy modelu",
+            "B": "żeby w jednym dokumencie opisać przeznaczenie, dane, metryki, ryzyka i ograniczenia",
+            "C": "żeby zastąpić trening modelu",
+            "D": "żeby ukryć słabe wyniki"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Karta zbiera przeznaczenie, dane, metryki, ryzyka i ograniczenia."
+        },
+        {
+          "id": "p2",
+          "pytanie": "„Gotowość dokumentacyjna np. 73,5%” oznacza:",
+          "opcje": {
+            "A": "że model poprawnie rozpoznaje 73,5% osób",
+            "B": "ważony procent spełnionych pozycji checklisty, a nie jakość modelu",
+            "C": "że 73,5% zdjęć nadaje się do treningu",
+            "D": "że system jest gotowy do produkcji"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Gotowość to ważony procent checklisty, nie accuracy ani gotowość produkcyjna."
+        },
+        {
+          "id": "p3",
+          "pytanie": "Raport oznaczony jako demo:",
+          "opcje": {
+            "A": "jest zawsze dokładniejszy od prawdziwego",
+            "B": "można traktować jak wynik produkcyjny",
+            "C": "pokazuje mechanizm, ale nie jest dowodem skuteczności na prawdziwych danych",
+            "D": "nie może być pokazany w panelu"
+          },
+          "poprawna": "C",
+          "wyjasnienie": "Demo pokazuje mechanizm, ale nie jest dowodem na prawdziwych danych."
+        },
+        {
+          "id": "p4",
+          "pytanie": "Jeżeli brakuje raportu testu trudnego, karta modelu powinna:",
+          "opcje": {
+            "A": "jawnie pokazać „brak” i wyjaśnić, czego to dotyczy",
+            "B": "pominąć ten temat",
+            "C": "wpisać wynik z innego raportu",
+            "D": "usunąć całą sekcję metryk"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Brak raportu to ważna informacja audytowa; karta musi go jawnie pokazać."
+        },
+        {
+          "id": "p5",
+          "pytanie": "Wysoki FAR w kontroli dostępu oznacza ryzyko:",
+          "opcje": {
+            "A": "wpuszczenia osoby, która nie powinna wejść",
+            "B": "odrzucenia osoby uprawnionej",
+            "C": "awarii kamery",
+            "D": "zbyt długiego treningu"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "FAR = fałszywe akceptacje obcych, czyli wpuszczenie osoby bez uprawnień."
+        },
+        {
+          "id": "p6",
+          "pytanie": "Przy trzech osobach w bazie największym ryzykiem jest:",
+          "opcje": {
+            "A": "zbyt duży zbiór treningowy",
+            "B": "mała i niereprezentatywna próba, której wyniki nie przenoszą się na innych ludzi",
+            "C": "zbyt niski FAR",
+            "D": "brak wykresów"
+          },
+          "poprawna": "B",
+          "wyjasnienie": "Trzy osoby to zbyt mała próba, by wnioskować o całej populacji."
+        },
+        {
+          "id": "p7",
+          "pytanie": "Procedura odwoławcza jest potrzebna, ponieważ:",
+          "opcje": {
+            "A": "człowiek musi móc zakwestionować automatyczną decyzję i poprawić błąd",
+            "B": "model zawsze działa bezbłędnie",
+            "C": "prawo jej nie wymaga",
+            "D": "służy tylko do zbierania pochwał"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Człowiek w pętli może zakwestionować decyzję i naprawić błąd."
+        },
+        {
+          "id": "p8",
+          "pytanie": "Dryf danych (data drift) to sytuacja, w której:",
+          "opcje": {
+            "A": "model uczy się szybciej",
+            "B": "kamera ma lepszą rozdzielczość",
+            "C": "zmieniają się warunki lub osoby, więc jakość może spadać bez widocznej awarii",
+            "D": "rośnie liczba prototypów"
+          },
+          "poprawna": "C",
+          "wyjasnienie": "Dryf to zmiana warunków lub osób, która obniża jakość bez widocznej awarii."
+        },
+        {
+          "id": "p9",
+          "pytanie": "Które postępowanie z danymi osobowymi jest poprawne?",
+          "opcje": {
+            "A": "zgoda, minimalizacja, ograniczony czas przechowywania i możliwość usunięcia",
+            "B": "zbieranie wszystkiego „na zapas”",
+            "C": "publikowanie zdjęć w repozytorium",
+            "D": "przechowywanie bez terminu usunięcia"
+          },
+          "poprawna": "A",
+          "wyjasnienie": "Zgoda, minimalizacja, retencja i prawo do usunięcia to podstawowe zasady."
+        }
+      ]
+    }
+  ]
+}

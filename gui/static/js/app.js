@@ -209,6 +209,22 @@
     symOpis: document.getElementById('symOpis'),
     symCanvas: document.getElementById('symCanvas'),
 
+    viewQuiz: document.getElementById('viewQuiz'),
+    quizSelect: document.getElementById('quizSelect'),
+    btnQuizStart: document.getElementById('btnQuizStart'),
+    quizStatus: document.getElementById('quizStatus'),
+    quizPostep: document.getElementById('quizPostep'),
+    quizPytanie: document.getElementById('quizPytanie'),
+    quizOdpowiedzi: document.getElementById('quizOdpowiedzi'),
+    quizFeedback: document.getElementById('quizFeedback'),
+    btnQuizNastepne: document.getElementById('btnQuizNastepne'),
+    quizWynik: document.getElementById('quizWynik'),
+    quizIdentyfikatorPole: document.getElementById('quizIdentyfikatorPole'),
+    quizIdentyfikator: document.getElementById('quizIdentyfikator'),
+    btnQuizZapisz: document.getElementById('btnQuizZapisz'),
+    quizZapisStatus: document.getElementById('quizZapisStatus'),
+    quizEksport: document.getElementById('quizEksport'),
+
     viewEwaluacja: document.getElementById('viewEwaluacja'),
     badgeEwaluacji: document.getElementById('badgeEwaluacji'),
     etapEwaluacji: document.getElementById('etapEwaluacji'),
@@ -411,6 +427,11 @@
     prog: {
       tytul: 'Próg decyzyjny (FAR/FRR)',
       podtytul: 'Jak próg zmienia fałszywe dopuszczenia i odrzucenia',
+      kamera: false,
+    },
+    quiz: {
+      tytul: 'Quiz',
+      podtytul: 'Sprawdź zrozumienie pojęć i od razu zobacz wyjaśnienie',
       kamera: false,
     },
     trening: {
@@ -625,6 +646,14 @@
     ostatniStanTreninguFuzji: '',
     presetyTreningu: null,
     presetyAntyspoofingu: null,
+    quiz: {
+      id: null,
+      tytul: '',
+      pytania: [],
+      indeks: 0,
+      poprawne: 0,
+      odpowiedziano: false,
+    },
     kontrolaPolityka: null,
     kontrolaAudyt: null,
     ostatniAudytKontroli: '',
@@ -821,6 +850,7 @@
     el.statRow.classList.toggle('d-none', !opis.kamera);
     el.viewSandbox.classList.toggle('d-none', nazwa !== 'sandbox');
     el.viewProg.classList.toggle('d-none', nazwa !== 'prog');
+    el.viewQuiz.classList.toggle('d-none', nazwa !== 'quiz');
     el.viewTrening.classList.toggle('d-none', nazwa !== 'trening');
     el.viewEwaluacja.classList.toggle('d-none', nazwa !== 'ewaluacja');
     el.viewEksperymenty.classList.toggle('d-none', nazwa !== 'eksperymenty');
@@ -850,6 +880,8 @@
       await odswiezSandbox();
     } else if (nazwa === 'prog') {
       await odswiezProg();
+    } else if (nazwa === 'quiz') {
+      await wczytajQuizy();
     } else if (nazwa === 'trening') {
       await wczytajPresetyTreningu();
       await odswiezTrening();
@@ -3189,6 +3221,176 @@
     ctx.fillText('obcy', w - 77, 21);
   }
 
+  // ---------------------------------------------------------------- quiz
+  async function wczytajQuizy() {
+    try {
+      const dane = await pobierz('/api/quiz/lista');
+      if (!dane.quizy || !dane.quizy.length) {
+        el.quizStatus.textContent = 'Brak quizów.';
+        return;
+      }
+      const wybrany = el.quizSelect.value;
+      el.quizSelect.innerHTML = dane.quizy
+        .map(
+          (quiz) =>
+            `<option value="${quiz.id}">${quiz.tytul} (${quiz.liczba_pytan} pytań)</option>`,
+        )
+        .join('');
+      if (wybrany && dane.quizy.some((quiz) => quiz.id === wybrany)) {
+        el.quizSelect.value = wybrany;
+      }
+      if (!stan.quiz.id) {
+        el.quizStatus.textContent = 'Wybierz quiz i kliknij „Start”.';
+      }
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function startQuiz() {
+    const id = el.quizSelect.value;
+    if (!id) {
+      return;
+    }
+    el.btnQuizStart.disabled = true;
+    try {
+      const dane = await pobierz(`/api/quiz/${encodeURIComponent(id)}`);
+      stan.quiz = {
+        id: dane.id,
+        tytul: dane.tytul,
+        pytania: dane.pytania,
+        indeks: 0,
+        poprawne: 0,
+        odpowiedziano: false,
+      };
+      el.quizStatus.textContent = `Quiz: ${dane.tytul}`;
+      el.quizWynik.textContent = '';
+      el.quizWynik.classList.add('d-none');
+      el.quizIdentyfikator.value = '';
+      el.quizIdentyfikatorPole.classList.add('d-none');
+      el.btnQuizZapisz.classList.add('d-none');
+      el.quizZapisStatus.textContent = '';
+      el.quizEksport.classList.add('d-none');
+      renderQuizPytanie();
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      el.btnQuizStart.disabled = false;
+    }
+  }
+
+  function renderQuizPytanie() {
+    const quiz = stan.quiz;
+    const pytanie = quiz.pytania[quiz.indeks];
+    if (!pytanie) {
+      renderQuizWynik();
+      return;
+    }
+    quiz.odpowiedziano = false;
+    el.quizPostep.textContent = `Pytanie ${quiz.indeks + 1} / ${quiz.pytania.length}`;
+    el.quizPytanie.textContent = pytanie.pytanie;
+    el.quizOdpowiedzi.innerHTML = Object.entries(pytanie.opcje)
+      .map(
+        ([litera, tekst]) =>
+          `<button class="btn btn-outline-secondary btn-sm d-block w-100 text-start mb-2" type="button" data-wybor="${litera}"><strong>${litera}.</strong> ${tekst}</button>`,
+      )
+      .join('');
+    el.quizOdpowiedzi.classList.remove('d-none');
+    el.quizFeedback.className = 'alert d-none';
+    el.quizFeedback.textContent = '';
+    el.btnQuizNastepne.classList.add('d-none');
+  }
+
+  async function odpowiedzQuiz(wybor) {
+    const quiz = stan.quiz;
+    if (!quiz.id || quiz.odpowiedziano) {
+      return;
+    }
+    const pytanie = quiz.pytania[quiz.indeks];
+    quiz.odpowiedziano = true;
+    try {
+      const dane = await wyslij('/api/quiz/odpowiedz', {
+        quiz_id: quiz.id,
+        pytanie_id: pytanie.id,
+        wybor,
+      });
+      if (dane.poprawna) {
+        quiz.poprawne += 1;
+      }
+      el.quizOdpowiedzi.querySelectorAll('button[data-wybor]').forEach((przycisk) => {
+        przycisk.disabled = true;
+        if (przycisk.dataset.wybor === dane.poprawna_odpowiedz) {
+          przycisk.classList.add('btn-success');
+        } else if (przycisk.dataset.wybor === wybor) {
+          przycisk.classList.add('btn-danger');
+        }
+      });
+      el.quizFeedback.className = `alert ${
+        dane.poprawna ? 'alert-success' : 'alert-danger'
+      } mt-2`;
+      el.quizFeedback.textContent =
+        `${dane.poprawna ? 'Dobrze.' : 'Niepoprawnie.'} ` +
+        `Poprawna odpowiedź: ${dane.poprawna_odpowiedz}. ` +
+        `${dane.wyjasnienie || ''}`;
+      el.btnQuizNastepne.classList.remove('d-none');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function nastepneQuizPytanie() {
+    stan.quiz.indeks += 1;
+    if (stan.quiz.indeks >= stan.quiz.pytania.length) {
+      renderQuizWynik();
+    } else {
+      renderQuizPytanie();
+    }
+  }
+
+  function renderQuizWynik() {
+    const quiz = stan.quiz;
+    const total = quiz.pytania.length;
+    const procent = total ? Math.round((quiz.poprawne / total) * 100) : 0;
+    el.quizPostep.textContent = 'Koniec quizu';
+    el.quizPytanie.textContent = '';
+    el.quizOdpowiedzi.classList.add('d-none');
+    el.quizFeedback.className = 'alert d-none';
+    el.btnQuizNastepne.classList.add('d-none');
+    el.quizWynik.textContent = `Wynik: ${quiz.poprawne} / ${total} (${procent}%).`;
+    el.quizWynik.classList.remove('d-none');
+    el.quizIdentyfikatorPole.classList.remove('d-none');
+    el.btnQuizZapisz.classList.remove('d-none');
+    el.quizEksport.classList.remove('d-none');
+    el.quizZapisStatus.textContent =
+      'Możesz zapisać wynik lokalnie (identyfikator opcjonalny).';
+  }
+
+  async function zapiszQuiz() {
+    const quiz = stan.quiz;
+    if (!quiz.id) {
+      return;
+    }
+    el.btnQuizZapisz.disabled = true;
+    try {
+      const dane = await wyslij('/api/quiz/zapisz', {
+        quiz_id: quiz.id,
+        wynik: quiz.poprawne,
+        total: quiz.pytania.length,
+        identyfikator: el.quizIdentyfikator.value,
+      });
+      el.quizZapisStatus.textContent =
+        `Zapisano: ${dane.rekord.wynik}/${dane.rekord.total} ` +
+        `(${dane.rekord.procent}%).`;
+      el.btnQuizZapisz.classList.add('d-none');
+      el.quizIdentyfikatorPole.classList.add('d-none');
+      pokazInfo('Wynik quizu zapisany lokalnie.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      el.btnQuizZapisz.disabled = false;
+    }
+  }
+
   function renderTrening(dane) {
     const [opis, klasa] = OPIS_TRENINGU[dane.stan] || OPIS_TRENINGU.bezczynny;
     el.badgeTreningu.textContent = opis;
@@ -5050,6 +5252,15 @@
     el.btnSandboxGeneruj.addEventListener('click', generujSandbox);
     el.btnSandboxLab.addEventListener('click', uruchomLabSandbox);
     el.btnSandboxEmbeddingi.addEventListener('click', uruchomEmbeddingiSandbox);
+    el.btnQuizStart.addEventListener('click', startQuiz);
+    el.btnQuizNastepne.addEventListener('click', nastepneQuizPytanie);
+    el.btnQuizZapisz.addEventListener('click', zapiszQuiz);
+    el.quizOdpowiedzi.addEventListener('click', (zdarzenie) => {
+      const przycisk = zdarzenie.target.closest('button[data-wybor]');
+      if (przycisk) {
+        odpowiedzQuiz(przycisk.dataset.wybor);
+      }
+    });
     el.btnTreningStart.addEventListener('click', startTreningu);
     el.btnTreningStop.addEventListener('click', stopTreningu);
     el.presetTreningu.addEventListener('change', () => {

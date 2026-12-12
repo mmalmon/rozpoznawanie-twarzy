@@ -41,6 +41,9 @@ logs/
 # Dziennik eksperymentów (lokalne wyniki)
 wyniki/
 
+# Lokalne wyniki quizów
+data/quiz/*
+
 # System
 .DS_Store
 Thumbs.db

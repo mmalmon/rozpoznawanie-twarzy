@@ -559,6 +559,9 @@ python scripts/lab_01_okulary.py --dane data/sandbox --zapisz-run
 python -m projekt runs list
 ```
 
+W panelu jest też zakładka **Quiz** — cztery zestawy pytań z wyjaśnieniami,
+wynikiem i lokalnym eksportem CSV dla nauczyciela.
+
 ### Krok 0 — szybki test detekcji (bez rozpoznawania)
 
 Zanim zaczniecie zbierać dane i trenować model, warto sprawdzić, że kamera

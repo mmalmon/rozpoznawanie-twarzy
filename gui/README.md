@@ -47,6 +47,7 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Rozpoznawanie** | Wczytuje `models/wzorce_osob.json` w tle i pokazuje imię + podobieństwo. Karta **Wynik rozpoznawania** pokazuje TOP-3 kandydatów: paski podobieństwa i znacznik progu. Karta **Wyjaśnienie decyzji (XAI)** pokazuje najbliższe wzorce treningowe i mapę okluzji dla wybranej twarzy. Suwak **Korekta progu** (jak `--korekta-progu` w `04`). Przełącznik **Wykrywanie emocji** (domyślnie OFF). |
 | **Dodaj twarz** | Zapisuje wycięte twarze 224×224 do `data/raw/<osoba>/` co ok. 0,3 s, z licznikiem i celem. Działa jak automatyczny tryb `01_zbieranie_danych.py`. Przełącznik **Zapisz jako test trudny** kieruje zdjęcia do `data/raw_test/<osoba>/` (osobny zbiór do kroku 7). |
 | **Sandbox** | Generuje **syntetyczne twarze** (bez osób rzeczywistych) do `data/sandbox/` i uruchamia lab 01 „czy model widzi okulary?”. Bez kamery i bez danych osobowych; pokazuje accuracy, precision/recall/F1 i macierz pomyłek. |
+| **Quiz** | Cztery interaktywne zestawy pytań z natychmiastowym wyjaśnieniem, wynikiem, opcjonalnym identyfikatorem i eksportem CSV. Bez danych osobowych. |
 | **Trening** | Uruchamia `02_podzial_danych.py` (train/val/test), a potem `03_trenowanie_modelu.py --postep` w osobnym procesie. Pasek postępu, etap, log i przycisk **Przerwij**. |
 | **Ewaluacja** | Uruchamia `07_ewaluacja.py --postep` w osobnym procesie. Pokazuje accuracy, FAR/FRR, EER, AUC, **95% przedziały ufności**, metryki na osobę, porównanie metod, wykresy PNG i galerię pomyłek. |
 | **Eksperymenty** | Uruchamia `08_eksperymenty.py --postep` w osobnym procesie. Pokazuje wpływ liczby zdjęć, jasności, `k` w k-NN i progu decyzyjnego: tabelę wyników (z kolumną CI accuracy), cztery wykresy i automatyczne wnioski. |
@@ -120,6 +121,32 @@ GET /api/prog/symulacja?prog=0.6&separacja=1.0&seed=42
 
 To celowo symulacja, a nie wynik prawdziwego modelu — pozwala ćwiczyć
 kompromis FAR/FRR bez danych osobowych i bez treningu.
+
+## Quiz
+
+Zakładka **Quiz** zawiera cztery zestawy pytań:
+
+- Podstawy,
+- Metryki i XAI,
+- Bezpieczeństwo i etyka,
+- Karta modelu i odpowiedzialne AI.
+
+Po każdej odpowiedzi panel pokazuje, czy jest poprawna, jaka jest poprawna
+odpowiedź i krótkie wyjaśnienie. Na końcu uczeń widzi wynik i może zapisać go
+lokalnie (identyfikator opcjonalny). Nauczyciel może pobrać CSV.
+
+Bank pytań: `materialy_dla_nauczyciela/quizy/quizy.json`.
+Wyniki: `data/quiz/wyniki.jsonl` (lokalnie, ignorowane przez Git).
+
+Endpointy:
+
+```text
+GET  /api/quiz/lista
+GET  /api/quiz/<id>
+POST /api/quiz/odpowiedz
+POST /api/quiz/zapisz
+GET  /api/quiz/eksport.csv
+```
 
 ## Jak to działa
 
