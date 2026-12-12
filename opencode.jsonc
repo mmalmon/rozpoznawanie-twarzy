@@ -1,0 +1,25 @@
+{
+  // Główny mózg projektu. Subagenci są w .opencode/agents/*.md.
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "default_agent": "mozg",
+
+  // Dodatkowe instrukcje ładowane do sesji oprócz AGENTS.md.
+  "instructions": [
+    "docs/PLAN_SUBAGENTOW.md",
+    "docs/MODELE.md"
+  ],
+
+  // Globalne bezpieczniki. Reguły agentów mogą je doprecyzować.
+  "permissions": [
+    { "action": "subagent", "resource": "*", "effect": "allow" },
+
+    { "action": "edit", "resource": "data/**", "effect": "deny" },
+    { "action": "edit", "resource": "models/**", "effect": "deny" },
+    { "action": "edit", "resource": "common/modele/**", "effect": "deny" },
+
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "git reset --hard *", "effect": "ask" },
+    { "action": "shell", "resource": "git clean *", "effect": "ask" }
+  ]
+}

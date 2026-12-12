@@ -9,6 +9,8 @@ data/rejestr/*
 !data/rejestr/.gitkeep
 data/liveness/*
 !data/liveness/.gitkeep
+data/sandbox/*
+!data/sandbox/.gitkeep
 models/*
 !models/.gitkeep
 
@@ -32,6 +34,9 @@ env/
 .coverage
 .coverage.*
 htmlcov/
+
+# Logi watchdogów i stan lokalny
+logs/
 
 # System
 .DS_Store

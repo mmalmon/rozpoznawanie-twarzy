@@ -1,0 +1,66 @@
+# Modele agentów
+
+Ten plik jest źródłem prawdy o **aktualnych modelach** przypisanych do
+agentów. Aktualizuje go `kurator-modeli` po każdej zmianie. Nie edytuj go
+ręcznie, jeśli nie jesteś kuratorem.
+
+## 1. Zasady
+
+- **Mózg:** `opencode-go/deepseek-v4.1-flash#high` (płatny, wybór użytkownika).
+- **Subagenci:** wyłącznie darmowe modele `opencode-go` (koszt 0/0/0).
+- **Dopuszczalne statusy:** `active` i `beta`; `deprecated` i `alpha` są
+  odrzucane.
+- **Warianty:** `#high` dla rozumowania/kodu, `#medium` dla prostych zadań
+  dokumentacyjnych. Jeśli model nie wspiera wariantu, usuń `#wariant`.
+- **Brak ceny ≠ darmowy.** Model bez danych o koszcie jest odrzucany.
+- **Sprawdzanie:** codziennie o 07:00 Europe/Warsaw (automat
+  `Codzienne sprawdzanie darmowych modeli`).
+- **Brak darmowych modeli:** kurator nie zmienia konfiguracji po cichu;
+  zgłasza problem `mozg`.
+
+## 2. Aktualne przypięcia
+
+| Rola | Agent | Model | Wariant | Status | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| mózg | `mozg` | `opencode-go/deepseek-v4.1-flash` | `#high` | płatny (wybór użytkownika) | — |
+| bezpieczeństwo | `bezpieczenstwo` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
+| rozwój | `rozwoj` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
+| testy | `testy` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
+| recenzent | `recenzent` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
+| materiały | `materialy` | `opencode-go/muse-ember-1.1-free` | `#medium` | darmowy | `opencode-go/beam-contributor#medium` |
+| ML | `ml` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
+| frontend | `frontend` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
+| kurator | `kurator-modeli` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/beam-contributor#high` |
+| awaryjny | — | `opencode-go/iceman-contributor-free` | — | darmowy | — |
+
+## 3. Priorytet podmian
+
+Gdy model zniknie lub stanie się płatny:
+
+1. **Rozumowanie/audyt/review:** `muse-ember-1.1-free` → `subq-savant-1.4-free`
+   → `beam-contributor` → `iceman-contributor-free`.
+2. **Kod/testy/ML/frontend:** `beam-contributor` → `muse-ember-1.1-free`
+   → `subq-savant-1.4-free` → `iceman-contributor-free`.
+3. **Dokumentacja:** `muse-ember-1.1-free` (medium) → `beam-contributor`
+   (medium) → `iceman-contributor-free`.
+
+Nie wybieraj modelu, który właśnie stał się płatny lub ma status
+`deprecated`. Nie zmieniaj modelu mózgu.
+
+## 4. Dziennik zmian
+
+| Data | Agent | Stary model | Nowy model | Powód |
+| --- | --- | --- | --- | --- |
+| 2026-12-12 | — | — | — | Utworzenie pliku i pierwszych przypięć |
+
+## 5. Jak sprawdzić ręcznie
+
+W OpenCode poproś o uruchomienie automatu lub sprawdź listę modeli:
+
+```text
+Sprawdź darmowe modele opencode-go: koszt 0, status active/beta.
+Porównaj z docs/MODELE.md i zgłoś różnice.
+```
+
+Albo użyj narzędzia `models` w sesji Code Mode z filtrem
+`provider: "opencode-go"`, `type: "chat"`.
