@@ -587,3 +587,35 @@ def test_api_sandbox_lab_bez_danych(klient, monkeypatch, tmp_path):
     odpowiedz = klient.post("/api/sandbox/lab", json={})
     assert odpowiedz.status_code == 400
     assert odpowiedz.get_json()["ok"] is False
+
+
+# ------------------------------------------------------------- próg decyzyjny
+def test_api_prog_symulacja(klient):
+    odpowiedz = klient.get("/api/prog/symulacja?prog=0.6&separacja=1.0&seed=42")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    for klucz in ("far", "frr", "accuracy", "eer", "tp", "fp", "tn", "fn"):
+        assert klucz in dane
+    assert 0.0 <= dane["far"] <= 1.0
+    assert 0.0 <= dane["frr"] <= 1.0
+    assert 0.0 <= dane["accuracy"] <= 1.0
+    assert len(dane["histogram"]["swoi"]) == 20
+    assert len(dane["histogram"]["obcy"]) == 20
+
+
+def test_api_prog_symulacja_walidacja(klient):
+    assert klient.get("/api/prog/symulacja?prog=1.5").status_code == 400
+    assert klient.get("/api/prog/symulacja?separacja=3").status_code == 400
+    assert klient.get("/api/prog/symulacja?prog=abc").status_code == 400
+
+
+def test_api_prog_wyzszy_prog_zmniejsza_far(klient):
+    niski = klient.get(
+        "/api/prog/symulacja?prog=0.2&separacja=1.0&seed=42"
+    ).get_json()
+    wysoki = klient.get(
+        "/api/prog/symulacja?prog=0.9&separacja=1.0&seed=42"
+    ).get_json()
+    assert wysoki["far"] <= niski["far"]
+    assert wysoki["frr"] >= niski["frr"]

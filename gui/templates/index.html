@@ -30,6 +30,12 @@
         </svg>
         Sandbox (dane syntetyczne)
       </button>
+      <button class="nav-link" type="button" data-view="prog">
+        <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20V4"/><path d="M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>
+        </svg>
+        Próg decyzyjny
+      </button>
 
       <span class="sidebar-heading">Kamera</span>
       <button class="nav-link active" type="button" data-view="detekcja">
@@ -1115,6 +1121,66 @@
               <p><strong>Precision / recall / F1</strong> — jakość klasy „okulary”.</p>
               <p><strong>Macierz pomyłek</strong> — ile razy model pomylił się w każdą stronę.</p>
               <p class="mb-0">Pary „ta sama twarz ± okulary” pomagają odróżnić efekt okularów od tła i jasności.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= próg -->
+      <div class="row g-3 d-none" id="viewProg">
+        <div class="col-lg-8">
+          <div class="card app-card mb-3">
+            <div class="card-header d-flex align-items-center">
+              Próg decyzyjny — symulacja FAR/FRR
+              <span class="badge text-bg-info ms-auto">symulacja edukacyjna</span>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-2">
+                Dwie populacje: „swoi” i „obcy”. Przesuń próg i zobacz, jak zmienia się
+                kompromis między fałszywym dopuszczeniem a odrzuceniem.
+              </p>
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label class="form-label small text-muted" for="progSymulacji">Próg decyzyjny</label>
+                  <input type="range" class="form-range" id="progSymulacji" min="0" max="1" step="0.01" value="0.6">
+                  <div class="small text-mono" id="progSymulacjiWartosc">0.60</div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small text-muted" for="separacjaSymulacji">Separacja rozkładów (trudność)</label>
+                  <input type="range" class="form-range" id="separacjaSymulacji" min="0.5" max="1.5" step="0.1" value="1.0">
+                  <div class="small text-mono" id="separacjaSymulacjiWartosc">1.0</div>
+                </div>
+              </div>
+              <div class="row g-2 mt-3 text-center">
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2"><div class="small text-muted">FAR</div><div class="fs-4" id="symFar">—</div></div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2"><div class="small text-muted">FRR</div><div class="fs-4" id="symFrr">—</div></div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2"><div class="small text-muted">Accuracy</div><div class="fs-4" id="symAccuracy">—</div></div>
+                </div>
+                <div class="col-6 col-md-3">
+                  <div class="border rounded p-2"><div class="small text-muted">EER</div><div class="fs-4" id="symEer">—</div></div>
+                </div>
+              </div>
+              <canvas id="symCanvas" width="720" height="240" class="w-100 mt-3" aria-label="Histogram podobieństw swoi i obcy"></canvas>
+              <div class="table-responsive mt-2">
+                <table class="table table-sm align-middle mb-0"><tbody id="symTabela"></tbody></table>
+              </div>
+              <div class="small text-muted mt-2" id="symOpis"></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card app-card">
+            <div class="card-header">Jak to czytać?</div>
+            <div class="card-body small">
+              <p><strong>FAR</strong> — odsetek obcych, których system wpuścił.</p>
+              <p><strong>FRR</strong> — odsetek swoich, których system odrzucił.</p>
+              <p><strong>EER</strong> — próg, przy którym FAR ≈ FRR.</p>
+              <p class="mb-0">Podnieś próg: mniej fałszywych dopuszczeń, więcej odrzuceń. Obniż: odwrotnie. Mniejsza separacja = większe nakładanie się rozkładów.</p>
             </div>
           </div>
         </div>

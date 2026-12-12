@@ -102,6 +102,21 @@ POST /api/sandbox/lab          uruchom lab 01
 GET  /api/sandbox/macierz.png  macierz pomyłek PNG
 ```
 
+## Próg decyzyjny (FAR/FRR)
+
+Zakładka **Próg decyzyjny** to symulacja edukacyjna dwóch populacji
+podobieństw: „swoi” i „obcy”. Suwak progu i suwak separacji pokazują na
+żywo FAR, FRR, accuracy, EER, histogram i tabelę TP/FP/TN/FN.
+
+Endpoint:
+
+```text
+GET /api/prog/symulacja?prog=0.6&separacja=1.0&seed=42
+```
+
+To celowo symulacja, a nie wynik prawdziwego modelu — pozwala ćwiczyć
+kompromis FAR/FRR bez danych osobowych i bez treningu.
+
 ## Jak to działa
 
 ```

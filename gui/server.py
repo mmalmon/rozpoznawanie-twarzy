@@ -92,6 +92,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
+
 from flask import Flask, Response, jsonify, render_template, request, send_file
 
 from common.dane_osob import (
@@ -211,6 +213,68 @@ def _nadpisania_z_zadania(dane: dict, pola: tuple[str, ...]) -> dict:
     if isinstance(zagniezdzone, dict):
         nadpisania.update(zagniezdzone)
     return nadpisania
+
+
+def _symulacja_progu(prog: float, separacja: float, seed: int = 42) -> dict:
+    """Symuluje rozkłady podobieństw „swoi” i „obcy” oraz metryki progu.
+
+    To celowo **symulacja edukacyjna**, a nie wynik prawdziwego modelu:
+    pokazuje, jak próg zmienia FAR (fałszywe dopuszczenie obcego) i FRR
+    (odrzucenie swojego). Dzięki stałemu seedowi wynik jest powtarzalny.
+    """
+
+    rng = np.random.default_rng(seed)
+    n = 2000
+    srednia_swoi = float(np.clip(0.55 + 0.20 * separacja, 0.0, 1.0))
+    srednia_obcy = float(np.clip(0.45 - 0.20 * separacja, 0.0, 1.0))
+    swoi = np.clip(rng.normal(srednia_swoi, 0.12, n), 0.0, 1.0)
+    obcy = np.clip(rng.normal(srednia_obcy, 0.12, n), 0.0, 1.0)
+
+    tp = int(np.sum(swoi >= prog))
+    fn = n - tp
+    fp = int(np.sum(obcy >= prog))
+    tn = n - fp
+    far = fp / n
+    frr = fn / n
+    accuracy = (tp + tn) / (2 * n)
+
+    najlepszy = None
+    for prog_badany in np.linspace(0.0, 1.0, 101):
+        far_t = float(np.mean(obcy >= prog_badany))
+        frr_t = float(np.mean(swoi < prog_badany))
+        roznica = abs(far_t - frr_t)
+        if najlepszy is None or roznica < najlepszy[0]:
+            najlepszy = (roznica, float(prog_badany), far_t, frr_t)
+    eer = (najlepszy[2] + najlepszy[3]) / 2 if najlepszy else 0.0
+
+    bins = np.linspace(0.0, 1.0, 21)
+    hist_swoi, _ = np.histogram(swoi, bins=bins)
+    hist_obcy, _ = np.histogram(obcy, bins=bins)
+
+    return {
+        "prog": round(float(prog), 3),
+        "separacja": round(float(separacja), 2),
+        "seed": seed,
+        "liczba_swoich": n,
+        "liczba_obcych": n,
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "far": round(far, 4),
+        "frr": round(frr, 4),
+        "accuracy": round(accuracy, 4),
+        "eer": round(float(eer), 4),
+        "histogram": {
+            "bins": [round(float(x), 3) for x in bins],
+            "swoi": hist_swoi.tolist(),
+            "obcy": hist_obcy.tolist(),
+        },
+        "uwaga": (
+            "To symulacja edukacyjna, nie wynik prawdziwego modelu. "
+            "Pokazuje kompromis FAR/FRR, a nie skuteczność systemu."
+        ),
+    }
 
 
 def _status_sandbox() -> dict:
@@ -778,6 +842,45 @@ def utworz_aplikacje(
                 404,
             )
         return send_file(plik, mimetype="image/png", max_age=0)
+
+    # ------------------------------------------------- próg decyzyjny
+    @aplikacja.get("/api/prog/symulacja")
+    def prog_symulacja():
+        try:
+            prog = float(request.args.get("prog", 0.6))
+            separacja = float(request.args.get("separacja", 1.0))
+            seed = int(request.args.get("seed", 42))
+        except (TypeError, ValueError):
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Parametry prog, separacja i seed muszą być liczbami.",
+                    }
+                ),
+                400,
+            )
+        if not 0.0 <= prog <= 1.0:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Próg musi być w zakresie 0-1.",
+                    }
+                ),
+                400,
+            )
+        if not 0.5 <= separacja <= 1.5:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Separacja musi być w zakresie 0.5-1.5.",
+                    }
+                ),
+                400,
+            )
+        return jsonify({"ok": True, **_symulacja_progu(prog, separacja, seed)})
 
     # --------------------------------------------------------- ewaluacja
     @aplikacja.get("/api/ewaluacja/status")

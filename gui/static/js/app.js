@@ -191,6 +191,19 @@
     sandboxTabela: document.getElementById('sandboxTabela'),
     sandboxMacierz: document.getElementById('sandboxMacierz'),
 
+    viewProg: document.getElementById('viewProg'),
+    progSymulacji: document.getElementById('progSymulacji'),
+    progSymulacjiWartosc: document.getElementById('progSymulacjiWartosc'),
+    separacjaSymulacji: document.getElementById('separacjaSymulacji'),
+    separacjaSymulacjiWartosc: document.getElementById('separacjaSymulacjiWartosc'),
+    symFar: document.getElementById('symFar'),
+    symFrr: document.getElementById('symFrr'),
+    symAccuracy: document.getElementById('symAccuracy'),
+    symEer: document.getElementById('symEer'),
+    symTabela: document.getElementById('symTabela'),
+    symOpis: document.getElementById('symOpis'),
+    symCanvas: document.getElementById('symCanvas'),
+
     viewEwaluacja: document.getElementById('viewEwaluacja'),
     badgeEwaluacji: document.getElementById('badgeEwaluacji'),
     etapEwaluacji: document.getElementById('etapEwaluacji'),
@@ -388,6 +401,11 @@
     sandbox: {
       tytul: 'Sandbox — syntetyczne twarze',
       podtytul: 'Dane bez kamery i bez osób rzeczywistych',
+      kamera: false,
+    },
+    prog: {
+      tytul: 'Próg decyzyjny (FAR/FRR)',
+      podtytul: 'Jak próg zmienia fałszywe dopuszczenia i odrzucenia',
       kamera: false,
     },
     trening: {
@@ -797,6 +815,7 @@
     el.sekcjaKamery.classList.toggle('d-none', !opis.kamera);
     el.statRow.classList.toggle('d-none', !opis.kamera);
     el.viewSandbox.classList.toggle('d-none', nazwa !== 'sandbox');
+    el.viewProg.classList.toggle('d-none', nazwa !== 'prog');
     el.viewTrening.classList.toggle('d-none', nazwa !== 'trening');
     el.viewEwaluacja.classList.toggle('d-none', nazwa !== 'ewaluacja');
     el.viewEksperymenty.classList.toggle('d-none', nazwa !== 'eksperymenty');
@@ -824,6 +843,8 @@
       await zapewnijModel();
     } else if (nazwa === 'sandbox') {
       await odswiezSandbox();
+    } else if (nazwa === 'prog') {
+      await odswiezProg();
     } else if (nazwa === 'trening') {
       await wczytajPresetyTreningu();
       await odswiezTrening();
@@ -3017,6 +3038,104 @@
     }
   }
 
+  // ------------------------------------------------------ próg decyzyjny
+  async function odswiezProg() {
+    const prog = Number.parseFloat(el.progSymulacji.value);
+    const separacja = Number.parseFloat(el.separacjaSymulacji.value);
+    try {
+      const dane = await pobierz(
+        `/api/prog/symulacja?prog=${prog}&separacja=${separacja}&seed=42`,
+      );
+      renderProg(dane);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function renderProg(dane) {
+    el.symFar.textContent = formatujProcent(dane.far);
+    el.symFrr.textContent = formatujProcent(dane.frr);
+    el.symAccuracy.textContent = formatujProcent(dane.accuracy);
+    el.symEer.textContent = formatujProcent(dane.eer);
+    const wiersze = [
+      ['TP — swoi poprawnie wpuszczeni', dane.tp],
+      ['FN — swoi odrzuceni (FRR)', dane.fn],
+      ['FP — obcy wpuszczeni (FAR)', dane.fp],
+      ['TN — obcy poprawnie odrzuceni', dane.tn],
+      ['EER', formatujProcent(dane.eer)],
+    ];
+    el.symTabela.innerHTML = wiersze
+      .map(
+        ([nazwa, wartosc]) =>
+          `<tr><th class="small text-muted fw-normal">${nazwa}</th>` +
+          `<td class="text-end">${wartosc}</td></tr>`,
+      )
+      .join('');
+    el.symOpis.textContent = dane.uwaga || '';
+    rysujHistogram(dane);
+  }
+
+  function rysujHistogram(dane) {
+    const canvas = el.symCanvas;
+    if (!canvas || !canvas.getContext) {
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    const margines = 24;
+    const plotW = w - 2 * margines;
+    const plotH = h - 2 * margines;
+    ctx.clearRect(0, 0, w, h);
+
+    const swoi = dane.histogram.swoi;
+    const obcy = dane.histogram.obcy;
+    const maks = Math.max(1, ...swoi, ...obcy);
+
+    ctx.strokeStyle = '#adb5bd';
+    ctx.fillStyle = '#6c757d';
+    ctx.font = '11px sans-serif';
+    ctx.beginPath();
+    ctx.moveTo(margines, margines);
+    ctx.lineTo(margines, h - margines);
+    ctx.lineTo(w - margines, h - margines);
+    ctx.stroke();
+
+    const n = swoi.length;
+    const szerokoscKoszyka = plotW / n;
+    const szerokoscSlupka = szerokoscKoszyka / 2;
+    for (let i = 0; i < n; i += 1) {
+      const x0 = margines + i * szerokoscKoszyka;
+      const hs = (swoi[i] / maks) * plotH;
+      const ho = (obcy[i] / maks) * plotH;
+      ctx.fillStyle = 'rgba(25, 135, 84, 0.72)';
+      ctx.fillRect(x0, h - margines - hs, szerokoscSlupka, hs);
+      ctx.fillStyle = 'rgba(220, 53, 69, 0.62)';
+      ctx.fillRect(x0 + szerokoscSlupka, h - margines - ho, szerokoscSlupka, ho);
+    }
+
+    const tx = margines + dane.prog * plotW;
+    ctx.strokeStyle = '#0d6efd';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(tx, margines);
+    ctx.lineTo(tx, h - margines);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#0d6efd';
+    ctx.fillText(`próg ${Number(dane.prog).toFixed(2)}`, Math.min(tx + 4, w - 72), margines + 12);
+
+    ctx.fillStyle = 'rgba(25, 135, 84, 0.9)';
+    ctx.fillRect(w - 160, 10, 12, 12);
+    ctx.fillStyle = '#212529';
+    ctx.fillText('swoi', w - 142, 21);
+    ctx.fillStyle = 'rgba(220, 53, 69, 0.9)';
+    ctx.fillRect(w - 95, 10, 12, 12);
+    ctx.fillStyle = '#212529';
+    ctx.fillText('obcy', w - 77, 21);
+  }
+
   function renderTrening(dane) {
     const [opis, klasa] = OPIS_TRENINGU[dane.stan] || OPIS_TRENINGU.bezczynny;
     el.badgeTreningu.textContent = opis;
@@ -4863,6 +4982,18 @@
     el.btnOdswiezKamery.addEventListener('click', odswiezKamery);
     el.btnOdswiezKameryModal.addEventListener('click', odswiezKamery);
 
+    el.progSymulacji.addEventListener('input', () => {
+      el.progSymulacjiWartosc.textContent = Number.parseFloat(
+        el.progSymulacji.value,
+      ).toFixed(2);
+    });
+    el.progSymulacji.addEventListener('change', odswiezProg);
+    el.separacjaSymulacji.addEventListener('input', () => {
+      el.separacjaSymulacjiWartosc.textContent = Number.parseFloat(
+        el.separacjaSymulacji.value,
+      ).toFixed(1);
+    });
+    el.separacjaSymulacji.addEventListener('change', odswiezProg);
     el.btnSandboxGeneruj.addEventListener('click', generujSandbox);
     el.btnSandboxLab.addEventListener('click', uruchomLabSandbox);
     el.btnTreningStart.addEventListener('click', startTreningu);
