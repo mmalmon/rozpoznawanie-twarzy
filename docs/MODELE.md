@@ -27,22 +27,24 @@ ręcznie, jeśli nie jesteś kuratorem.
 | rozwój | `rozwoj` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
 | testy | `testy` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
 | recenzent | `recenzent` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
-| materiały | `materialy` | `opencode-go/muse-ember-1.1-free` | `#medium` | darmowy | `opencode-go/beam-contributor#medium` |
+| materiały | `materialy` | `opencode-go/muse-ember-1.1-free` | `#medium` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
 | ML | `ml` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
 | frontend | `frontend` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
-| kurator | `kurator-modeli` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/beam-contributor#high` |
-| awaryjny | — | `opencode-go/iceman-contributor-free` | — | darmowy | — |
+| kurator | `kurator-modeli` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
+| awaryjny | — | `opencode-go/subq-savant-1.4-free` | `#high` | darmowy | — |
 
 ## 3. Priorytet podmian
 
 Gdy model zniknie lub stanie się płatny:
 
-1. **Rozumowanie/audyt/review:** `muse-ember-1.1-free` → `subq-savant-1.4-free`
-   → `beam-contributor` → `iceman-contributor-free`.
-2. **Kod/testy/ML/frontend:** `beam-contributor` → `muse-ember-1.1-free`
-   → `subq-savant-1.4-free` → `iceman-contributor-free`.
-3. **Dokumentacja:** `muse-ember-1.1-free` (medium) → `beam-contributor`
-   (medium) → `iceman-contributor-free`.
+1. **Rozumowanie/audyt/review:** `muse-ember-1.1-free` → `subq-savant-1.4-free`.
+2. **Kod/testy/ML/frontend:** `muse-ember-1.1-free` → `subq-savant-1.4-free`.
+3. **Dokumentacja:** `muse-ember-1.1-free` (medium) → `subq-savant-1.4-free`
+   (high).
+
+Modele `beam-contributor` i `iceman-contributor-free` są **niedozwolone**
+w tej organizacji, dopóki nie zostanie włączone „Allow paid endpoints that
+train on request data”. Nie wybieraj ich w automatycznych podmianach.
 
 Nie wybieraj modelu, który właśnie stał się płatny lub ma status
 `deprecated`. Nie zmieniaj modelu mózgu.
@@ -53,6 +55,7 @@ Nie wybieraj modelu, który właśnie stał się płatny lub ma status
 | --- | --- | --- | --- | --- |
 | 2026-12-12 | — | — | — | Utworzenie pliku i pierwszych przypięć |
 | 2026-12-12 | `rozwoj`, `testy`, `ml`, `frontend` | `beam-contributor` | `muse-ember-1.1-free` | Provider `beam-contributor`/`subq-savant` blokował subagentów polityką „trains on request data”; `muse-ember` działa |
+| 2026-12-12 | `_fallback_` | `iceman-contributor-free` | `subq-savant-1.4-free` | `beam-contributor` i `iceman-contributor-free` wymagają włączenia „trains on request data”; `muse-ember` i `subq-savant` działają bez tego |
 
 ## 5. Jak sprawdzić ręcznie
 

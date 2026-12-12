@@ -34,7 +34,11 @@ konfliktów i chaosu.
 | `ml` | `opencode-go/muse-ember-1.1-free#high` | dane syntetyczne, metryki, notebooki | edytuje kod i `data/sandbox/`; nie `data/raw`, `data/processed`, `models/` | laboratoria, eksperymenty, metryki |
 | `frontend` | `opencode-go/muse-ember-1.1-free#high` | GUI, UX, dostępność | edytuje `gui/**` i dokumentację; nie dane/modele | panel, wykresy, formularze, quizy |
 | `kurator-modeli` | `opencode-go/muse-ember-1.1-free#high` | codzienna podmiana modeli | tylko `.opencode/agents/**`, `opencode.jsonc`, `docs/MODELE.md` | zmiana modeli, dziennik |
-| _fallback_ | `opencode-go/iceman-contributor-free` | awaryjny model | — | gdy główny darmowy model zniknie |
+| _fallback_ | `opencode-go/subq-savant-1.4-free#high` | awaryjny model | — | gdy `muse-ember` zniknie lub stanie się płatny |
+
+> **Uwaga:** `beam-contributor` i `iceman-contributor-free` są blokowane
+> przez politykę organizacji „trains on request data”. Nie używaj ich, dopóki
+> ta opcja nie zostanie włączona w konsoli OpenCode.
 
 Aktualne przypięcia i dziennik: `docs/MODELE.md`.
 
