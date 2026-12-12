@@ -96,8 +96,10 @@ nadal się wczytują.
 python -m pytest -q
 ```
 
-Wynik lokalny: **382 passed** (w tym nowe testy biasu, red teamu,
+Wynik lokalny: **383 passed** (w tym nowe testy biasu, red teamu,
 laboratoriów 04–05, panelu nauczyciela i pola `bledy`).
+
+Commit: `8bc9618` (Sprint 2), push na `origin/main`.
 
 ## Ograniczenia i ryzyka
 
