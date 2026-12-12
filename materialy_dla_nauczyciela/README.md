@@ -31,6 +31,10 @@ opcjonalnie, jeśli plik istnieje w repozytorium i został sprawdzony —
 lab `scripts/lab_01_okulary.py`; w przeciwnym razie wersja papierowa
 z karty 0). Dopiero potem przejdź do scenariusza 1 z kamerą.
 
+W panelu GUI jest też zakładka **Sandbox**: generuje syntetyczne twarze i
+uruchamia lab 01 bez konsoli, kamery i danych osobowych. To wygodny wariant
+dla nauczyciela, który chce pokazać wynik całej klasie na projektorze.
+
 1. Uruchom panel: dwuklik **`Uruchom panel.bat`** albo
    `python gui/main.py`.
 2. Sprawdź, czy działa kamera i czy są wczytane modele (patrz

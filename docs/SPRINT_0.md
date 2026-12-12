@@ -15,6 +15,7 @@ i bez długiej konfiguracji, a pierwsze laboratorium uczy podstaw AI.
 | S0-6 | Lekcja 0 + karta pracy | `materialy` | zrobione | `materialy_dla_nauczyciela/scenariusze/00_...`, `karty_pracy/karta_00_...` |
 | S0-7 | Audyt prywatności i etyki | `bezpieczenstwo` | zrobione | raport w podsumowaniu; blokery B1–B3 |
 | S0-8 | Commit infrastruktury | `mozg` | zrobione | commit `681f8b0` |
+| S0-9 | Tryb sandbox w GUI | `frontend` | zrobione | `gui/server.py`, `gui/templates/index.html`, `gui/static/js/app.js`, testy API |
 
 ### Uwagi z audytu bezpieczeństwa
 
@@ -45,19 +46,21 @@ i bez długiej konfiguracji, a pierwsze laboratorium uczy podstaw AI.
 - `tests/test_sandbox.py`, `test_lab_01.py`, `test_projekt_cli.py`,
   `test_watchdog.py`: **41 passed**.
 - `tests/test_preset_skrypt14.py`: **9 passed**.
+- Nowe testy API sandboxa: **5 passed**.
+- Pełny zestaw testów projektu w lokalnym venvie testowym:
+  **324 passed in 63.69s** (torch CPU, opencv, scikit-learn, matplotlib,
+  flask, pytest).
 - `python -m projekt demo --osoby 2 --zdjec-na-osobe 4` przeszedł end-to-end;
   lab 01 osiągnął accuracy 1.0 na 8 syntetycznych obrazach (to oczekiwane dla
   prostych rysunków, nie dowód skuteczności).
-- Pełny zestaw testów projektu nie został uruchomiony lokalnie, bo `.venv`
-  na dysku sieciowym blokuje ładowanie binarnych DLL; CI na GitHubie
-  uruchomi całość.
 
 ### Ograniczenia i następny krok
 
 - To nadal **rysunki**, nie prawdziwe twarze. Wynik labu nie dowodzi
   skuteczności systemu na ludziach.
-- Tryb sandbox w GUI nie jest jeszcze zaimplementowany — to następny krok
-  (`frontend`).
+- Tryb sandbox w GUI jest zaimplementowany jako osobny widok „Sandbox”:
+  generowanie danych i uruchomienie labu 01 bez kamery.
+- Następny krok: pilot lekcji 0 w 1–2 klasach i zebranie opinii nauczyciela.
 
 ## Następne kroki po Sprincie 0
 

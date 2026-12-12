@@ -7,6 +7,7 @@ sekund, bez otwierania sprzętu ani GPU.
 
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import pytest
@@ -498,3 +499,91 @@ def test_api_antyspoofing_start_odrzuca_zle_ustawienia(klient):
     )
     assert zle.status_code == 400
     assert zle.get_json()["ok"] is False
+
+
+# ------------------------------------------------------------------ sandbox
+def test_api_sandbox_status(klient):
+    odpowiedz = klient.get("/api/sandbox/status")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert "liczba_zdjec" in dane
+    assert "liczba_osob" in dane
+    assert "raport" in dane
+
+
+def test_api_sandbox_generuj_walidacja(klient):
+    assert klient.post("/api/sandbox/generuj", json={"osoby": 0}).status_code == 400
+    assert (
+        klient.post("/api/sandbox/generuj", json={"zdjec_na_osobe": 1}).status_code
+        == 400
+    )
+    assert klient.post("/api/sandbox/generuj", json={"rozmiar": 10}).status_code == 400
+
+
+def test_api_sandbox_generuj_ok(klient, monkeypatch):
+    wywolania: dict = {}
+
+    def fake_generuj(**kwargs):
+        wywolania.update(kwargs)
+        return {
+            "osoby": kwargs["osoby"],
+            "zdjecia": 4,
+            "katalog": str(kwargs["katalog"]),
+        }
+
+    monkeypatch.setattr(serwer, "generuj_twarze", fake_generuj)
+    odpowiedz = klient.post(
+        "/api/sandbox/generuj",
+        json={"osoby": 2, "zdjec_na_osobe": 4, "seed": 1, "rozmiar": 96},
+    )
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert dane["wynik"]["osoby"] == 2
+    assert wywolania["osoby"] == 2
+    assert wywolania["zdjec_na_osobe"] == 4
+    assert "status" in dane
+
+
+def test_api_sandbox_lab_ok(klient, monkeypatch, tmp_path):
+    katalog = tmp_path / "sandbox"
+    (katalog / "wyniki").mkdir(parents=True)
+    (katalog / "metryki.csv").write_text("osoba,plik\n", encoding="utf-8")
+    raport = {
+        "accuracy": 0.9,
+        "precision_okulary": 0.9,
+        "recall_okulary": 0.9,
+        "f1_okulary": 0.9,
+        "liczba_zdjec": 4,
+        "liczba_osob": 2,
+        "liczba_train": 3,
+        "liczba_test": 1,
+        "podzial": "grupowy",
+        "macierz_pomylek": [[1, 0], [0, 1]],
+    }
+    (katalog / "wyniki" / "lab_01.json").write_text(
+        json.dumps(raport), encoding="utf-8"
+    )
+
+    class Wynik:
+        returncode = 0
+        stdout = "ok"
+        stderr = ""
+
+    monkeypatch.setattr(serwer, "FOLDER_SANDBOX", katalog)
+    monkeypatch.setattr(serwer.subprocess, "run", lambda *a, **k: Wynik())
+    odpowiedz = klient.post("/api/sandbox/lab", json={})
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert dane["raport"]["accuracy"] == 0.9
+
+
+def test_api_sandbox_lab_bez_danych(klient, monkeypatch, tmp_path):
+    katalog = tmp_path / "pusty"
+    katalog.mkdir()
+    monkeypatch.setattr(serwer, "FOLDER_SANDBOX", katalog)
+    odpowiedz = klient.post("/api/sandbox/lab", json={})
+    assert odpowiedz.status_code == 400
+    assert odpowiedz.get_json()["ok"] is False

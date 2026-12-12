@@ -178,6 +178,19 @@
     workersTreningu: document.getElementById('workersTreningu'),
     opisPresetuTreningu: document.getElementById('opisPresetuTreningu'),
 
+    viewSandbox: document.getElementById('viewSandbox'),
+    sandboxOsoby: document.getElementById('sandboxOsoby'),
+    sandboxZdjec: document.getElementById('sandboxZdjec'),
+    sandboxSeed: document.getElementById('sandboxSeed'),
+    sandboxRozmiar: document.getElementById('sandboxRozmiar'),
+    btnSandboxGeneruj: document.getElementById('btnSandboxGeneruj'),
+    btnSandboxLab: document.getElementById('btnSandboxLab'),
+    sandboxStatus: document.getElementById('sandboxStatus'),
+    sandboxAlert: document.getElementById('sandboxAlert'),
+    sandboxPodsumowanie: document.getElementById('sandboxPodsumowanie'),
+    sandboxTabela: document.getElementById('sandboxTabela'),
+    sandboxMacierz: document.getElementById('sandboxMacierz'),
+
     viewEwaluacja: document.getElementById('viewEwaluacja'),
     badgeEwaluacji: document.getElementById('badgeEwaluacji'),
     etapEwaluacji: document.getElementById('etapEwaluacji'),
@@ -371,6 +384,11 @@
       tryb: 'kontrola',
       kamera: true,
       panel: el.panelKontrola,
+    },
+    sandbox: {
+      tytul: 'Sandbox — syntetyczne twarze',
+      podtytul: 'Dane bez kamery i bez osób rzeczywistych',
+      kamera: false,
     },
     trening: {
       tytul: 'Trening modelu',
@@ -778,6 +796,7 @@
 
     el.sekcjaKamery.classList.toggle('d-none', !opis.kamera);
     el.statRow.classList.toggle('d-none', !opis.kamera);
+    el.viewSandbox.classList.toggle('d-none', nazwa !== 'sandbox');
     el.viewTrening.classList.toggle('d-none', nazwa !== 'trening');
     el.viewEwaluacja.classList.toggle('d-none', nazwa !== 'ewaluacja');
     el.viewEksperymenty.classList.toggle('d-none', nazwa !== 'eksperymenty');
@@ -803,6 +822,8 @@
 
     if (nazwa === 'rozpoznawanie' || nazwa === 'kontrola-dostepu') {
       await zapewnijModel();
+    } else if (nazwa === 'sandbox') {
+      await odswiezSandbox();
     } else if (nazwa === 'trening') {
       await wczytajPresetyTreningu();
       await odswiezTrening();
@@ -2897,6 +2918,105 @@
     });
   }
 
+  // ------------------------------------------------------------- sandbox
+  function renderSandboxStatus(dane) {
+    if (!dane) {
+      return;
+    }
+    const zdjecia = dane.liczba_zdjec || 0;
+    const osoby = dane.liczba_osob || 0;
+    el.sandboxStatus.textContent = zdjecia
+      ? `Dane: ${zdjecia} zdjęć, ${osoby} syntetycznych osób. Katalog: ${dane.katalog || 'data/sandbox'}`
+      : 'Brak wygenerowanych danych. Kliknij „Wygeneruj dane”.';
+    if (dane.raport) {
+      renderSandboxRaport(dane.raport);
+    }
+    if (dane.macierz) {
+      el.sandboxMacierz.src = `/api/sandbox/macierz.png?t=${Date.now()}`;
+      el.sandboxMacierz.classList.remove('d-none');
+    } else {
+      el.sandboxMacierz.classList.add('d-none');
+      el.sandboxMacierz.removeAttribute('src');
+    }
+  }
+
+  function renderSandboxRaport(raport) {
+    if (!raport) {
+      return;
+    }
+    el.sandboxPodsumowanie.textContent =
+      `Accuracy ${formatujProcent(raport.accuracy)} · ` +
+      `precyzja ${formatujProcent(raport.precision_okulary)} · ` +
+      `recall ${formatujProcent(raport.recall_okulary)} · ` +
+      `F1 ${formatujProcent(raport.f1_okulary)}`;
+    const wiersze = [
+      ['Podział', raport.podzial || '—'],
+      ['Zdjęcia / osoby', `${raport.liczba_zdjec} / ${raport.liczba_osob}`],
+      ['Train / test', `${raport.liczba_train} / ${raport.liczba_test}`],
+      ['Accuracy', formatujProcent(raport.accuracy)],
+      ['Precision (okulary)', formatujProcent(raport.precision_okulary)],
+      ['Recall (okulary)', formatujProcent(raport.recall_okulary)],
+      ['F1 (okulary)', formatujProcent(raport.f1_okulary)],
+    ];
+    el.sandboxTabela.innerHTML = wiersze
+      .map(
+        ([nazwa, wartosc]) =>
+          `<tr><th class="small text-muted fw-normal">${nazwa}</th>` +
+          `<td class="text-end">${wartosc}</td></tr>`,
+      )
+      .join('');
+    if (raport.uwaga) {
+      el.sandboxAlert.textContent = raport.uwaga;
+    }
+  }
+
+  async function odswiezSandbox() {
+    try {
+      const dane = await pobierz('/api/sandbox/status');
+      renderSandboxStatus(dane);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  async function generujSandbox() {
+    el.btnSandboxGeneruj.disabled = true;
+    el.btnSandboxLab.disabled = true;
+    try {
+      const dane = await wyslij('/api/sandbox/generuj', {
+        osoby: numerCalkowity(el.sandboxOsoby.value),
+        zdjec_na_osobe: numerCalkowity(el.sandboxZdjec.value),
+        seed: numerCalkowity(el.sandboxSeed.value),
+        rozmiar: numerCalkowity(el.sandboxRozmiar.value),
+      });
+      renderSandboxStatus(dane.status);
+      pokazInfo('Dane syntetyczne wygenerowane.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      el.btnSandboxGeneruj.disabled = false;
+      el.btnSandboxLab.disabled = false;
+    }
+  }
+
+  async function uruchomLabSandbox() {
+    el.btnSandboxGeneruj.disabled = true;
+    el.btnSandboxLab.disabled = true;
+    try {
+      const dane = await wyslij('/api/sandbox/lab', {});
+      renderSandboxStatus(dane.status);
+      if (dane.raport) {
+        renderSandboxRaport(dane.raport);
+      }
+      pokazInfo('Lab 01 zakończony.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      el.btnSandboxGeneruj.disabled = false;
+      el.btnSandboxLab.disabled = false;
+    }
+  }
+
   function renderTrening(dane) {
     const [opis, klasa] = OPIS_TRENINGU[dane.stan] || OPIS_TRENINGU.bezczynny;
     el.badgeTreningu.textContent = opis;
@@ -4743,6 +4863,8 @@
     el.btnOdswiezKamery.addEventListener('click', odswiezKamery);
     el.btnOdswiezKameryModal.addEventListener('click', odswiezKamery);
 
+    el.btnSandboxGeneruj.addEventListener('click', generujSandbox);
+    el.btnSandboxLab.addEventListener('click', uruchomLabSandbox);
     el.btnTreningStart.addEventListener('click', startTreningu);
     el.btnTreningStop.addEventListener('click', stopTreningu);
     el.presetTreningu.addEventListener('change', () => {

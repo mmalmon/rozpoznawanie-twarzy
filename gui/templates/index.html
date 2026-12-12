@@ -23,6 +23,14 @@
     </a>
 
     <nav class="sidebar-nav nav flex-column" aria-label="Nawigacja główna">
+      <span class="sidebar-heading">Nauka</span>
+      <button class="nav-link" type="button" data-view="sandbox">
+        <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>
+        </svg>
+        Sandbox (dane syntetyczne)
+      </button>
+
       <span class="sidebar-heading">Kamera</span>
       <button class="nav-link active" type="button" data-view="detekcja">
         <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1039,6 +1047,74 @@
                 że metoda jest nie do oszukania. Prawdziwe systemy używają sieci
                 neuronowych albo testu aktywnego (mrugnięcie, obrót głowy).
               </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= sandbox -->
+      <div class="row g-3 d-none" id="viewSandbox">
+        <div class="col-lg-8">
+          <div class="card app-card mb-3">
+            <div class="card-header d-flex align-items-center">
+              Sandbox — syntetyczne twarze
+              <span class="badge text-bg-success ms-auto">bez kamery · bez danych osobowych</span>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-2">
+                Wygeneruj wymyślone rysunki twarzy i sprawdź, czy prosty model
+                nauczy się rozpoznawać okulary. To dane syntetyczne — nie zdjęcia osób.
+              </p>
+              <div class="row g-2">
+                <div class="col-6 col-md-3">
+                  <label class="form-label small text-muted" for="sandboxOsoby">Osoby</label>
+                  <input class="form-control form-control-sm" type="number" id="sandboxOsoby" min="1" max="10" step="1" value="3">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label small text-muted" for="sandboxZdjec">Zdjęć na osobę</label>
+                  <input class="form-control form-control-sm" type="number" id="sandboxZdjec" min="2" max="60" step="2" value="8">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label small text-muted" for="sandboxSeed">Seed</label>
+                  <input class="form-control form-control-sm" type="number" id="sandboxSeed" min="0" step="1" value="42">
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label small text-muted" for="sandboxRozmiar">Rozmiar (px)</label>
+                  <input class="form-control form-control-sm" type="number" id="sandboxRozmiar" min="64" max="512" step="32" value="224">
+                </div>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mt-3">
+                <button class="btn btn-primary btn-sm" type="button" id="btnSandboxGeneruj">Wygeneruj dane</button>
+                <button class="btn btn-outline-primary btn-sm" type="button" id="btnSandboxLab">Uruchom lab 01</button>
+              </div>
+              <div class="small text-muted mt-3" id="sandboxStatus">Brak wygenerowanych danych.</div>
+              <div class="alert alert-info small mt-2 mb-0" id="sandboxAlert">
+                Wynik dotyczy rysunków, a nie prawdziwych osób. To laboratorium
+                pojęć, nie dowód skuteczności systemu.
+              </div>
+            </div>
+          </div>
+          <div class="card app-card">
+            <div class="card-header">Wynik lab 01 — „czy model widzi okulary?”</div>
+            <div class="card-body">
+              <div class="small text-muted" id="sandboxPodsumowanie">Uruchom lab, aby zobaczyć wynik.</div>
+              <div class="table-responsive mt-2">
+                <table class="table table-sm align-middle mb-0">
+                  <tbody id="sandboxTabela"></tbody>
+                </table>
+              </div>
+              <img class="img-fluid rounded mt-3 d-none" id="sandboxMacierz" alt="Macierz pomyłek lab 01">
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card app-card">
+            <div class="card-header">Jak to czytać?</div>
+            <div class="card-body small">
+              <p><strong>Accuracy</strong> — odsetek poprawnych odpowiedzi.</p>
+              <p><strong>Precision / recall / F1</strong> — jakość klasy „okulary”.</p>
+              <p><strong>Macierz pomyłek</strong> — ile razy model pomylił się w każdą stronę.</p>
+              <p class="mb-0">Pary „ta sama twarz ± okulary” pomagają odróżnić efekt okularów od tła i jasności.</p>
             </div>
           </div>
         </div>

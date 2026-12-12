@@ -88,6 +88,8 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, render_template, request, send_file
@@ -110,6 +112,7 @@ from common.liveness import (
 )
 from common.kontrola_dostepu import wczytaj_polityke, zapisz_polityke
 from common.rejestr import RejestrObecnosci, poprawna_data
+from common.sandbox import generuj_twarze, wczytaj_metryki
 from common.ustawienia_antyspoofingu import (
     OPISY_PRESETOW as OPISY_PRESETOW_ANTYSPOOFINGU,
     PRESETY_ANTYSPOOFINGU,
@@ -170,6 +173,7 @@ from gui.uczony_antyspoofing import (
 
 ROZSZERZENIA_ZDJEC = {".jpg", ".jpeg", ".png"}
 ROZSZERZENIA_GRAFIK = {".png", ".jpg", ".jpeg", ".webp"}
+FOLDER_SANDBOX = KORZEN_PROJEKTU / "data" / "sandbox"
 
 
 def _bledy_pliku_wzorcow() -> str | None:
@@ -207,6 +211,34 @@ def _nadpisania_z_zadania(dane: dict, pola: tuple[str, ...]) -> dict:
     if isinstance(zagniezdzone, dict):
         nadpisania.update(zagniezdzone)
     return nadpisania
+
+
+def _status_sandbox() -> dict:
+    """Stan sandboxa: liczba danych i ostatni raport labu (bez wyjątków)."""
+    raport = None
+    plik_raportu = FOLDER_SANDBOX / "wyniki" / "lab_01.json"
+    if plik_raportu.is_file():
+        try:
+            raport = json.loads(plik_raportu.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raport = None
+    try:
+        metryki = wczytaj_metryki(FOLDER_SANDBOX)
+    except (OSError, ValueError):
+        metryki = []
+    osoby = {
+        str(wiersz.get("id_syntetyczne", ""))
+        for wiersz in metryki
+        if wiersz.get("id_syntetyczne")
+    }
+    return {
+        "ok": True,
+        "katalog": str(FOLDER_SANDBOX),
+        "liczba_zdjec": len(metryki),
+        "liczba_osob": len(osoby),
+        "raport": raport,
+        "macierz": (FOLDER_SANDBOX / "wyniki" / "lab_01_macierz.png").is_file(),
+    }
 
 
 def _zdjecia_osoby(osoba: str) -> list[Path]:
@@ -600,6 +632,152 @@ def utworz_aplikacje(
         return jsonify(
             {"ok": True, "przerwano": przerwano, "status": menedzer.status()}
         )
+
+    # ----------------------------------------------------------- sandbox
+    @aplikacja.get("/api/sandbox/status")
+    def sandbox_status():
+        return jsonify(_status_sandbox())
+
+    @aplikacja.post("/api/sandbox/generuj")
+    def sandbox_generuj():
+        dane = request.get_json(silent=True) or {}
+        try:
+            osoby = int(dane.get("osoby", 3))
+            zdjec = int(dane.get("zdjec_na_osobe", 8))
+            seed = int(dane.get("seed", 42))
+            rozmiar = int(dane.get("rozmiar", 224))
+        except (TypeError, ValueError):
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Parametry muszą być liczbami całkowitymi.",
+                    }
+                ),
+                400,
+            )
+        if not 1 <= osoby <= 10:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Liczba osób musi być w zakresie 1-10.",
+                    }
+                ),
+                400,
+            )
+        if not 2 <= zdjec <= 60:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": (
+                            "Liczba zdjęć na osobę musi być w zakresie 2-60."
+                        ),
+                    }
+                ),
+                400,
+            )
+        if not 64 <= rozmiar <= 512:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": (
+                            "Rozmiar obrazu musi być w zakresie 64-512 px."
+                        ),
+                    }
+                ),
+                400,
+            )
+        try:
+            wynik = generuj_twarze(
+                katalog=FOLDER_SANDBOX,
+                osoby=osoby,
+                zdjec_na_osobe=zdjec,
+                seed=seed,
+                rozmiar=rozmiar,
+            )
+        except (OSError, ValueError) as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 500
+        return jsonify({"ok": True, "wynik": wynik, "status": _status_sandbox()})
+
+    @aplikacja.post("/api/sandbox/lab")
+    def sandbox_lab():
+        skrypt = KORZEN_PROJEKTU / "scripts" / "lab_01_okulary.py"
+        if not skrypt.is_file():
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Brak pliku scripts/lab_01_okulary.py.",
+                    }
+                ),
+                500,
+            )
+        if not (FOLDER_SANDBOX / "metryki.csv").is_file():
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Najpierw wygeneruj dane sandbox.",
+                    }
+                ),
+                400,
+            )
+        try:
+            wynik = subprocess.run(
+                [sys.executable, str(skrypt), "--dane", str(FOLDER_SANDBOX)],
+                cwd=str(KORZEN_PROJEKTU),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=180,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as blad:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": f"Nie udało się uruchomić labu: {blad}",
+                    }
+                ),
+                500,
+            )
+        if wynik.returncode != 0:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": (
+                            "Lab 01 zakończył się błędem. Szczegóły w logu."
+                        ),
+                        "stdout": (wynik.stdout or "")[-4000:],
+                        "stderr": (wynik.stderr or "")[-4000:],
+                    }
+                ),
+                500,
+            )
+        return jsonify(
+            {
+                "ok": True,
+                "raport": _status_sandbox().get("raport"),
+                "stdout": (wynik.stdout or "")[-4000:],
+                "status": _status_sandbox(),
+            }
+        )
+
+    @aplikacja.get("/api/sandbox/macierz.png")
+    def sandbox_macierz():
+        plik = FOLDER_SANDBOX / "wyniki" / "lab_01_macierz.png"
+        if not plik.is_file():
+            return (
+                jsonify({"ok": False, "komunikat": "Brak macierzy pomyłek."}),
+                404,
+            )
+        return send_file(plik, mimetype="image/png", max_age=0)
 
     # --------------------------------------------------------- ewaluacja
     @aplikacja.get("/api/ewaluacja/status")
