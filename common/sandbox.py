@@ -7,8 +7,9 @@ używać na lekcji bez zgód i bez kamery. Każda twarz ma metadane w
 uśmiech i jaką jasność.
 
 DLA NAUCZYCIELA: generator tworzy **pary** „ta sama twarz ± okulary”.
-Dzięki temu laboratorium może sprawdzić, czy model nauczył się okularów,
-a nie przypadkiem koloru tła albo jasności.
+Każda syntetyczna osoba ma stałe proporcje twarzy (szerokość, rozstaw oczu,
+nos, usta), dzięki czemu lab 02 może uczyć się rozpoznawania tożsamości.
+Pary „± okulary” pozwalają labowi 01 odróżnić efekt okularów od tła.
 
 Uruchomienie::
 
@@ -22,11 +23,12 @@ from __future__ import annotations
 import argparse
 import csv
 import random
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance
 
-__all__ = ["generuj_twarze", "wczytaj_metryki"]
+__all__ = ["CechyOsoby", "generuj_twarze", "wczytaj_metryki"]
 
 # Neutralna paleta — nie kodujemy koloru skóry jako etykiety osoby.
 TLA = (
@@ -57,9 +59,35 @@ KOLUMNY = (
 )
 
 
+@dataclass(frozen=True)
+class CechyOsoby:
+    """Stałe proporcje twarzy dla jednej syntetycznej osoby."""
+
+    twarz_szer: float
+    twarz_wys: float
+    oczy_odstep: float
+    oczy_rozmiar: float
+    nos_dlugosc: float
+    usta_szer: float
+
+
+def _losuj_cechy_osoby(losowy: random.Random) -> CechyOsoby:
+    """Losuje geometrię twarzy, która pozostaje stała dla całej osoby."""
+
+    return CechyOsoby(
+        twarz_szer=losowy.uniform(0.24, 0.32),
+        twarz_wys=losowy.uniform(0.33, 0.41),
+        oczy_odstep=losowy.uniform(0.09, 0.13),
+        oczy_rozmiar=losowy.uniform(0.028, 0.042),
+        nos_dlugosc=losowy.uniform(0.02, 0.05),
+        usta_szer=losowy.uniform(0.05, 0.09),
+    )
+
+
 def _rysuj_twarz(
     rysownik: ImageDraw.ImageDraw,
     rozmiar: int,
+    cechy: CechyOsoby,
     *,
     czapka: bool,
     usmiech: bool,
@@ -71,8 +99,8 @@ def _rysuj_twarz(
     wysokosc = rozmiar
     cx = szerokosc // 2 + przesuniecie
     cy = int(wysokosc * 0.56)
-    tw = int(szerokosc * 0.28)
-    th = int(wysokosc * 0.36)
+    tw = int(szerokosc * cechy.twarz_szer)
+    th = int(wysokosc * cechy.twarz_wys)
     grubosc = max(1, rozmiar // 140)
 
     rysownik.ellipse(
@@ -82,9 +110,9 @@ def _rysuj_twarz(
         width=grubosc,
     )
 
-    eye_dx = int(szerokosc * 0.11)
+    eye_dx = int(szerokosc * cechy.oczy_odstep)
     eye_y = cy - int(wysokosc * 0.10)
-    eye_r = max(2, int(szerokosc * 0.035))
+    eye_r = max(2, int(szerokosc * cechy.oczy_rozmiar))
     for strona in (-1, 1):
         ex = cx + strona * eye_dx
         rysownik.ellipse(
@@ -92,24 +120,21 @@ def _rysuj_twarz(
             fill=OKO,
         )
 
+    nos_dlugosc = max(2, int(wysokosc * cechy.nos_dlugosc))
     rysownik.line(
-        (
-            cx,
-            eye_y + eye_r,
-            cx - int(szerokosc * 0.02),
-            cy + int(wysokosc * 0.03),
-        ),
+        (cx, eye_y + eye_r, cx - int(szerokosc * 0.02), eye_y + eye_r + nos_dlugosc),
         fill=NOS,
         width=max(1, rozmiar // 160),
     )
 
     usta_y = cy + int(wysokosc * 0.10)
+    usta_szer = int(szerokosc * cechy.usta_szer)
     if usmiech:
         rysownik.arc(
             (
-                cx - int(szerokosc * 0.08),
+                cx - usta_szer,
                 usta_y - int(wysokosc * 0.04),
-                cx + int(szerokosc * 0.08),
+                cx + usta_szer,
                 usta_y + int(wysokosc * 0.04),
             ),
             10,
@@ -119,7 +144,7 @@ def _rysuj_twarz(
         )
     else:
         rysownik.line(
-            (cx - int(szerokosc * 0.06), usta_y, cx + int(szerokosc * 0.06), usta_y),
+            (cx - usta_szer, usta_y, cx + usta_szer, usta_y),
             fill=USTA,
             width=max(2, rozmiar // 100),
         )
@@ -145,16 +170,21 @@ def _rysuj_twarz(
         )
 
 
-def _rysuj_okulary(rysownik: ImageDraw.ImageDraw, rozmiar: int, przesuniecie: int) -> None:
-    """Dorysowuje okulary na istniejącej twarzy."""
+def _rysuj_okulary(
+    rysownik: ImageDraw.ImageDraw,
+    rozmiar: int,
+    cechy: CechyOsoby,
+    przesuniecie: int,
+) -> None:
+    """Dorysowuje okulary dopasowane do geometrii twarzy."""
 
     szerokosc = rozmiar
     wysokosc = rozmiar
     cx = szerokosc // 2 + przesuniecie
     cy = int(wysokosc * 0.56)
-    eye_dx = int(szerokosc * 0.11)
+    eye_dx = int(szerokosc * cechy.oczy_odstep)
     eye_y = cy - int(wysokosc * 0.10)
-    lens_w = int(szerokosc * 0.105)
+    lens_w = max(4, int(szerokosc * (cechy.oczy_odstep + 0.012)))
     lens_h = int(wysokosc * 0.075)
     grubosc = max(2, rozmiar // 90)
 
@@ -171,12 +201,22 @@ def _rysuj_okulary(rysownik: ImageDraw.ImageDraw, rozmiar: int, przesuniecie: in
         width=grubosc,
     )
     rysownik.line(
-        (cx - eye_dx - lens_w, eye_y, cx - int(szerokosc * 0.28), eye_y - int(wysokosc * 0.02)),
+        (
+            cx - eye_dx - lens_w,
+            eye_y,
+            cx - int(szerokosc * 0.28),
+            eye_y - int(wysokosc * 0.02),
+        ),
         fill=OKULARY,
         width=max(1, rozmiar // 120),
     )
     rysownik.line(
-        (cx + eye_dx + lens_w, eye_y, cx + int(szerokosc * 0.28), eye_y - int(wysokosc * 0.02)),
+        (
+            cx + eye_dx + lens_w,
+            eye_y,
+            cx + int(szerokosc * 0.28),
+            eye_y - int(wysokosc * 0.02),
+        ),
         fill=OKULARY,
         width=max(1, rozmiar // 120),
     )
@@ -218,6 +258,7 @@ def generuj_twarze(
         id_syntetyczne = f"SYN-{numer_osoby:02d}"
         folder = katalog / "raw" / osoba
         folder.mkdir(parents=True, exist_ok=True)
+        cechy = _losuj_cechy_osoby(losowy)
 
         for numer_pary in range(zdjec_na_osobe // 2):
             tlo = losowy.choice(TLA)
@@ -232,6 +273,7 @@ def generuj_twarze(
             _rysuj_twarz(
                 ImageDraw.Draw(baza),
                 rozmiar,
+                cechy,
                 czapka=czapka,
                 usmiech=usmiech,
                 przesuniecie=przesuniecie,
@@ -241,7 +283,9 @@ def generuj_twarze(
             for okulary in (False, True):
                 obraz = baza.copy()
                 if okulary:
-                    _rysuj_okulary(ImageDraw.Draw(obraz), rozmiar, przesuniecie)
+                    _rysuj_okulary(
+                        ImageDraw.Draw(obraz), rozmiar, cechy, przesuniecie
+                    )
 
                 indeks = numer_pary * 2 + int(okulary)
                 nazwa = f"{osoba}_{indeks:04d}.jpg"

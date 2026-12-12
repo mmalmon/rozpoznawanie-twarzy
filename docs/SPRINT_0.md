@@ -61,6 +61,8 @@ i bez długiej konfiguracji, a pierwsze laboratorium uczy podstaw AI.
 - Tryb sandbox w GUI jest zaimplementowany jako osobny widok „Sandbox”:
   generowanie danych i uruchomienie labu 01 bez kamery.
 - Następny krok: pilot lekcji 0 w 1–2 klasach i zebranie opinii nauczyciela.
+- Sprint 1 (mała sieć, próg, embeddingi, dziennik, quizy):
+  `docs/SPRINT_1.md`.
 
 ## Następne kroki po Sprincie 0
 

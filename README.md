@@ -543,6 +543,13 @@ zdjęcia prawdziwych osób** — można ich używać bez zgód i bez kamery.
 Szczegóły i ograniczenia: `docs/SANDBOX.md`. Scenariusz lekcji:
 `materialy_dla_nauczyciela/scenariusze/00_ai_wokol_nas_45min.md`.
 
+Po pierwszym labie możesz pokazać prawdziwe uczenie sieci (epoki, strata,
+overfitting):
+
+```powershell
+python scripts/lab_02_mala_siec.py --dane data/sandbox --epoki 30
+```
+
 ### Krok 0 — szybki test detekcji (bez rozpoznawania)
 
 Zanim zaczniecie zbierać dane i trenować model, warto sprawdzić, że kamera

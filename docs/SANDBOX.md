@@ -70,6 +70,33 @@ okularów, a nie przypadkowego tła.
 Dzięki temu ta sama syntetyczna osoba nie trafia jednocześnie do treningu i
 testu.
 
+## Lab 02 — mała sieć: epoki, strata i overfitting
+
+Po labie 01 warto pokazać prawdziwe uczenie sieci:
+
+```powershell
+python scripts/lab_02_mala_siec.py --dane data/sandbox --epoki 30
+```
+
+Co robi:
+
+- wczytuje te same syntetyczne twarze, standaryzuje każdy obraz (usuwa tło
+  i jasność, zostawia geometrię),
+- uczy mały perceptron (MLP) rozpoznawania **syntetycznej tożsamości**,
+- pokazuje co epokę stratę i accuracy na treningu oraz walidacji,
+- zapisuje `wyniki/lab_02.json` i wykres `wyniki/lab_02_krzywe.png`,
+- na końcu mierzy accuracy na teście.
+
+To laboratorium uczy trzech rzeczy:
+
+1. **Epoka** to jedno przejście przez dane treningowe.
+2. **Strata** powinna spadać; jeśli nie, coś jest nie tak z danymi lub modelem.
+3. **Overfitting**: accuracy na treningu może dojść do 1.0, a na walidacji
+   zatrzymać się niżej. To normalne — model zaczyna pamiętać przykłady.
+
+Ważne: to **zamknięty zbiór 5 syntetycznych osób**. Model nie rozpozna nowej
+osoby; wynik nie dowodzi skuteczności na prawdziwych twarzach.
+
 ## Ograniczenia
 
 - To są **rysunki**, nie zdjęcia ludzi. Wynik labu nie dowodzi skuteczności

@@ -40,7 +40,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     demo.add_argument(
         "--zdjec-na-osobe",
         type=int,
-        default=8,
+        default=12,
         metavar="N",
         help="Zdjęć na osobę w danych syntetycznych.",
     )

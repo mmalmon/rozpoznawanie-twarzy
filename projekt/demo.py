@@ -48,7 +48,7 @@ def uruchom_demo(
     *,
     gui: bool = False,
     osoby: int = 5,
-    zdjec_na_osobe: int = 8,
+    zdjec_na_osobe: int = 12,
     seed: int = 42,
     rozmiar: int = 224,
     katalog: Path | None = None,
