@@ -209,7 +209,20 @@ Nie wyłączaj watchdoga bez powodu. Jeśli zabija coś, co jest potrzebne,
 dopisz wzorzec do listy `DOZWOLONE` w `scripts/watchdog.py` i opisz zmianę
 w `docs/PLAN_SUBAGENTOW.md`.
 
-## 11. Odnośniki
+## 11. Polityka pushy
+
+- Push wykonuj **po zielonym zestawie testów** i domkniętym, spójnym
+  kamieniu milowym — nie po każdym drobnym edytowaniu.
+- Przed pushem sprawdź `git status -sb` i `git diff --name-only origin/main..HEAD`.
+- Nigdy nie pushuj `data/`, `models/`, `common/modele/`, `logs/`, sekretów
+  ani wygenerowanych danych sandbox.
+- Nie pushuj nieśledzonego `zgoda_pokaz_na_lekcji.md` bez wyraźnej prośby.
+- Nie używaj `git push --force` ani nie przepisuj historii.
+- Po pushu sprawdź, że `main...origin/main` nie ma already ahead/behind.
+- Jeśli testy nie przechodzą albo praca jest w toku — zostaw commit lokalnie
+  i nie pushuj.
+
+## 12. Odnośniki
 
 - `docs/PLAN_ROZWOJU_EDUKACYJNEGO.md` — co i w jakiej kolejności rozwijać.
 - `docs/PLAN_SUBAGENTOW.md` — kto co robi i jak delegować.
