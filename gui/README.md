@@ -87,6 +87,8 @@ zgód. Pozwala:
 - wygenerować syntetyczne twarze (`common/sandbox.py`) z parametrami:
   liczba osób, zdjęć na osobę, seed i rozmiar,
 - uruchomić `scripts/lab_01_okulary.py` bezpośrednio z panelu,
+- uruchomić `scripts/lab_03_embeddingi.py` (PCA/t-SNE) i zobaczyć
+  przestrzeń cech z podświetlonymi pomyłkami 1-NN,
 - zobaczyć accuracy, precision/recall/F1, macierz pomyłek i PNG.
 
 Dane trafiają wyłącznie do `data/sandbox/` (ignorowane przez Git). Panel nie
@@ -96,10 +98,12 @@ a nie prawdziwych osób — to laboratorium pojęć, nie dowód skuteczności.
 Endpointy:
 
 ```text
-GET  /api/sandbox/status       stan danych i ostatni raport
-POST /api/sandbox/generuj      wygeneruj dane (JSON: osoby, zdjec_na_osobe, seed, rozmiar)
-POST /api/sandbox/lab          uruchom lab 01
-GET  /api/sandbox/macierz.png  macierz pomyłek PNG
+GET  /api/sandbox/status          stan danych i ostatnie raporty
+POST /api/sandbox/generuj         wygeneruj dane (JSON: osoby, zdjec_na_osobe, seed, rozmiar)
+POST /api/sandbox/lab             uruchom lab 01
+GET  /api/sandbox/macierz.png     macierz pomyłek lab 01
+POST /api/sandbox/lab3            uruchom lab 03 (PCA/t-SNE)
+GET  /api/sandbox/embeddingi.png  wizualizacja cech lab 03
 ```
 
 ## Próg decyzyjny (FAR/FRR)

@@ -510,6 +510,8 @@ def test_api_sandbox_status(klient):
     assert "liczba_zdjec" in dane
     assert "liczba_osob" in dane
     assert "raport" in dane
+    assert "raport_embeddingi" in dane
+    assert "embeddingi_png" in dane
 
 
 def test_api_sandbox_generuj_walidacja(klient):
@@ -585,6 +587,48 @@ def test_api_sandbox_lab_bez_danych(klient, monkeypatch, tmp_path):
     katalog.mkdir()
     monkeypatch.setattr(serwer, "FOLDER_SANDBOX", katalog)
     odpowiedz = klient.post("/api/sandbox/lab", json={})
+    assert odpowiedz.status_code == 400
+    assert odpowiedz.get_json()["ok"] is False
+
+
+def test_api_sandbox_lab3_ok(klient, monkeypatch, tmp_path):
+    katalog = tmp_path / "sandbox"
+    (katalog / "wyniki").mkdir(parents=True)
+    (katalog / "metryki.csv").write_text("osoba,plik\n", encoding="utf-8")
+    raport = {
+        "zrodlo": "piksele 32×32",
+        "metoda": "pca",
+        "liczba_zdjec": 4,
+        "liczba_osob": 2,
+        "accuracy_1nn_loo": 0.75,
+        "liczba_pomylek": 1,
+        "punkty": [],
+        "uwaga": "test",
+    }
+    (katalog / "wyniki" / "lab_03.json").write_text(
+        json.dumps(raport), encoding="utf-8"
+    )
+
+    class Wynik:
+        returncode = 0
+        stdout = "ok"
+        stderr = ""
+
+    monkeypatch.setattr(serwer, "FOLDER_SANDBOX", katalog)
+    monkeypatch.setattr(serwer.subprocess, "run", lambda *a, **k: Wynik())
+    odpowiedz = klient.post("/api/sandbox/lab3", json={})
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert dane["raport"]["zrodlo"] == "piksele 32×32"
+    assert dane["status"]["raport_embeddingi"]["accuracy_1nn_loo"] == 0.75
+
+
+def test_api_sandbox_lab3_bez_danych(klient, monkeypatch, tmp_path):
+    katalog = tmp_path / "pusty3"
+    katalog.mkdir()
+    monkeypatch.setattr(serwer, "FOLDER_SANDBOX", katalog)
+    odpowiedz = klient.post("/api/sandbox/lab3", json={})
     assert odpowiedz.status_code == 400
     assert odpowiedz.get_json()["ok"] is False
 

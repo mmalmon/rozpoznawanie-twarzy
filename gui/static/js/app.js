@@ -190,6 +190,11 @@
     sandboxPodsumowanie: document.getElementById('sandboxPodsumowanie'),
     sandboxTabela: document.getElementById('sandboxTabela'),
     sandboxMacierz: document.getElementById('sandboxMacierz'),
+    btnSandboxEmbeddingi: document.getElementById('btnSandboxEmbeddingi'),
+    sandboxEmbeddingiStatus: document.getElementById('sandboxEmbeddingiStatus'),
+    sandboxEmbeddingiTabela: document.getElementById('sandboxEmbeddingiTabela'),
+    sandboxEmbeddingiObraz: document.getElementById('sandboxEmbeddingiObraz'),
+    sandboxEmbeddingiOpis: document.getElementById('sandboxEmbeddingiOpis'),
 
     viewProg: document.getElementById('viewProg'),
     progSymulacji: document.getElementById('progSymulacji'),
@@ -2959,6 +2964,54 @@
       el.sandboxMacierz.classList.add('d-none');
       el.sandboxMacierz.removeAttribute('src');
     }
+    if (dane.raport_embeddingi) {
+      renderSandboxEmbeddingi(dane.raport_embeddingi);
+    }
+    if (dane.embeddingi_png) {
+      el.sandboxEmbeddingiObraz.src = `/api/sandbox/embeddingi.png?t=${Date.now()}`;
+      el.sandboxEmbeddingiObraz.classList.remove('d-none');
+    } else {
+      el.sandboxEmbeddingiObraz.classList.add('d-none');
+      el.sandboxEmbeddingiObraz.removeAttribute('src');
+    }
+  }
+
+  function renderSandboxEmbeddingi(raport) {
+    if (!raport) {
+      return;
+    }
+    el.sandboxEmbeddingiStatus.textContent =
+      `Źródło: ${raport.zrodlo} · ${raport.liczba_zdjec} zdjęć, ` +
+      `${raport.liczba_osob} osób`;
+    const wiersze = [
+      ['Metoda', String(raport.metoda || '').toUpperCase()],
+      ['Accuracy 1-NN', formatujProcent(raport.accuracy_1nn_loo)],
+      ['Pomyłki', raport.liczba_pomylek],
+    ];
+    el.sandboxEmbeddingiTabela.innerHTML = wiersze
+      .map(
+        ([nazwa, wartosc]) =>
+          `<tr><th class="small text-muted fw-normal">${nazwa}</th>` +
+          `<td class="text-end">${wartosc}</td></tr>`,
+      )
+      .join('');
+    el.sandboxEmbeddingiOpis.textContent = raport.uwaga || '';
+  }
+
+  async function uruchomEmbeddingiSandbox() {
+    el.btnSandboxEmbeddingi.disabled = true;
+    try {
+      const dane = await wyslij('/api/sandbox/lab3', {});
+      renderSandboxStatus(dane.status);
+      if (dane.raport) {
+        renderSandboxEmbeddingi(dane.raport);
+      }
+      pokazInfo('Wizualizacja cech gotowa.');
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      el.btnSandboxEmbeddingi.disabled = false;
+    }
   }
 
   function renderSandboxRaport(raport) {
@@ -4996,6 +5049,7 @@
     el.separacjaSymulacji.addEventListener('change', odswiezProg);
     el.btnSandboxGeneruj.addEventListener('click', generujSandbox);
     el.btnSandboxLab.addEventListener('click', uruchomLabSandbox);
+    el.btnSandboxEmbeddingi.addEventListener('click', uruchomEmbeddingiSandbox);
     el.btnTreningStart.addEventListener('click', startTreningu);
     el.btnTreningStop.addEventListener('click', stopTreningu);
     el.presetTreningu.addEventListener('change', () => {

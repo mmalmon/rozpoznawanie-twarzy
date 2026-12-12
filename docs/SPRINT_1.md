@@ -9,7 +9,7 @@ i rozumie epoki, stratę oraz overfitting.
 | --- | --- | --- | --- | --- |
 | S1-1 | Laboratorium małej sieci (MLP) | `ml` | zrobione | `scripts/lab_02_mala_siec.py`, `tests/test_lab_02.py`, `docs/SANDBOX.md` |
 | S1-2 | Eksplorator progu FAR/FRR | `frontend` | zrobione | `gui/server.py`, `gui/templates/index.html`, `gui/static/js/app.js`, `tests/test_api.py` |
-| S1-3 | Wizualizacja embeddingów | `ml` + `frontend` | planowane | PCA/t-SNE |
+| S1-3 | Wizualizacja embeddingów | `ml` + `frontend` | zrobione | `scripts/lab_03_embeddingi.py`, `tests/test_lab_03.py`, GUI Sandbox |
 | S1-4 | Dziennik eksperymentów | `rozwoj` | planowane | `wyniki/runs/` + porównanie |
 | S1-5 | Quizy interaktywne | `frontend` + `materialy` | planowane | feedback + eksport |
 
@@ -69,9 +69,23 @@ GET /api/prog/symulacja?prog=0.6&separacja=1.0&seed=42
 To nie jest wynik prawdziwego modelu — celowo, żeby można było ćwiczyć
 kompromis FAR/FRR bez danych osobowych.
 
+## Wizualizacja cech (S1-3)
+
+Lab 03 redukuje cechy do dwóch wymiarów (PCA albo t-SNE) i rysuje punkty:
+
+- kolor = syntetyczna osoba,
+- kształt = okulary / bez okularów,
+- czarny krzyżyk = pomyłka najbliższego sąsiada (1-NN leave-one-out).
+
+Domyślnie używa prawdziwych embeddingów MobileNetV3-Small, jeśli wagi są
+w cache PyTorcha; w przeciwnym razie przechodzi na cechy pikseli 32×32, żeby
+działać offline. W GUI jest przycisk **Uruchom wizualizację** w zakładce
+Sandbox.
+
+Testy: **335 passed** w lokalnym venvie testowym.
+
 ## Następne kroki
 
-1. Wizualizacja embeddingów (S1-3).
-2. Dziennik eksperymentów (S1-4).
-3. Quizy interaktywne (S1-5).
-4. Pilot lekcji 0 w 1–2 klasach — po stronie nauczyciela.
+1. Dziennik eksperymentów (S1-4).
+2. Quizy interaktywne (S1-5).
+3. Pilot lekcji 0 w 1–2 klasach — po stronie nauczyciela.

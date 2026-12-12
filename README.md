@@ -548,6 +548,7 @@ overfitting):
 
 ```powershell
 python scripts/lab_02_mala_siec.py --dane data/sandbox --epoki 30
+python scripts/lab_03_embeddingi.py --dane data/sandbox --metoda pca
 ```
 
 ### Krok 0 — szybki test detekcji (bez rozpoznawania)

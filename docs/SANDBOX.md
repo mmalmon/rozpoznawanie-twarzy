@@ -97,6 +97,25 @@ To laboratorium uczy trzech rzeczy:
 Ważne: to **zamknięty zbiór 5 syntetycznych osób**. Model nie rozpozna nowej
 osoby; wynik nie dowodzi skuteczności na prawdziwych twarzach.
 
+## Lab 03 — przestrzeń cech (PCA/t-SNE)
+
+```powershell
+python scripts/lab_03_embeddingi.py --dane data/sandbox --metoda pca
+```
+
+Co robi:
+
+- liczy cechy/embeddingi dla syntetycznych twarzy,
+- domyślnie używa MobileNetV3-Small, jeśli wagi są już w cache,
+- w razie braku cache przechodzi na cechy pikseli 32×32 (offline),
+- redukuje cechy do 2D metodą PCA albo t-SNE,
+- kolor = osoba, kształt = okulary/bez, czarny krzyżyk = pomyłka 1-NN,
+- zapisuje `wyniki/lab_03.json` i `wyniki/lab_03_embeddingi.png`.
+
+To laboratorium pokazuje, że „podobieństwo” to odległość w przestrzeni cech.
+Punkty tej samej osoby powinny leżeć blisko siebie; pomyłki 1-NN pokazują,
+gdzie model myli osoby. Wynik nie jest dowodem tożsamości.
+
 ## Ograniczenia
 
 - To są **rysunki**, nie zdjęcia ludzi. Wynik labu nie dowodzi skuteczności

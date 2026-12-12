@@ -286,6 +286,15 @@ def _status_sandbox() -> dict:
             raport = json.loads(plik_raportu.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             raport = None
+    raport_embeddingi = None
+    plik_embeddingi = FOLDER_SANDBOX / "wyniki" / "lab_03.json"
+    if plik_embeddingi.is_file():
+        try:
+            raport_embeddingi = json.loads(
+                plik_embeddingi.read_text(encoding="utf-8")
+            )
+        except (OSError, json.JSONDecodeError):
+            raport_embeddingi = None
     try:
         metryki = wczytaj_metryki(FOLDER_SANDBOX)
     except (OSError, ValueError):
@@ -302,6 +311,10 @@ def _status_sandbox() -> dict:
         "liczba_osob": len(osoby),
         "raport": raport,
         "macierz": (FOLDER_SANDBOX / "wyniki" / "lab_01_macierz.png").is_file(),
+        "raport_embeddingi": raport_embeddingi,
+        "embeddingi_png": (
+            FOLDER_SANDBOX / "wyniki" / "lab_03_embeddingi.png"
+        ).is_file(),
     }
 
 
@@ -839,6 +852,92 @@ def utworz_aplikacje(
         if not plik.is_file():
             return (
                 jsonify({"ok": False, "komunikat": "Brak macierzy pomyłek."}),
+                404,
+            )
+        return send_file(plik, mimetype="image/png", max_age=0)
+
+    @aplikacja.post("/api/sandbox/lab3")
+    def sandbox_lab3():
+        skrypt = KORZEN_PROJEKTU / "scripts" / "lab_03_embeddingi.py"
+        if not skrypt.is_file():
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Brak pliku scripts/lab_03_embeddingi.py.",
+                    }
+                ),
+                500,
+            )
+        if not (FOLDER_SANDBOX / "metryki.csv").is_file():
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Najpierw wygeneruj dane sandbox.",
+                    }
+                ),
+                400,
+            )
+        try:
+            wynik = subprocess.run(
+                [
+                    sys.executable,
+                    str(skrypt),
+                    "--dane",
+                    str(FOLDER_SANDBOX),
+                    "--zrodlo",
+                    "auto",
+                ],
+                cwd=str(KORZEN_PROJEKTU),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=300,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as blad:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": (
+                            f"Nie udało się uruchomić wizualizacji: {blad}"
+                        ),
+                    }
+                ),
+                500,
+            )
+        if wynik.returncode != 0:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": (
+                            "Lab 03 zakończył się błędem. Szczegóły w logu."
+                        ),
+                        "stdout": (wynik.stdout or "")[-4000:],
+                        "stderr": (wynik.stderr or "")[-4000:],
+                    }
+                ),
+                500,
+            )
+        return jsonify(
+            {
+                "ok": True,
+                "raport": _status_sandbox().get("raport_embeddingi"),
+                "stdout": (wynik.stdout or "")[-4000:],
+                "status": _status_sandbox(),
+            }
+        )
+
+    @aplikacja.get("/api/sandbox/embeddingi.png")
+    def sandbox_embeddingi():
+        plik = FOLDER_SANDBOX / "wyniki" / "lab_03_embeddingi.png"
+        if not plik.is_file():
+            return (
+                jsonify({"ok": False, "komunikat": "Brak wizualizacji cech."}),
                 404,
             )
         return send_file(plik, mimetype="image/png", max_age=0)
