@@ -24,12 +24,12 @@ ręcznie, jeśli nie jesteś kuratorem.
 | --- | --- | --- | --- | --- | --- |
 | mózg | `mozg` | `opencode-go/deepseek-v4.1-flash` | `#high` | płatny (wybór użytkownika) | — |
 | bezpieczeństwo | `bezpieczenstwo` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
-| rozwój | `rozwoj` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
-| testy | `testy` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
+| rozwój | `rozwoj` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
+| testy | `testy` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
 | recenzent | `recenzent` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
 | materiały | `materialy` | `opencode-go/muse-ember-1.1-free` | `#medium` | darmowy | `opencode-go/beam-contributor#medium` |
-| ML | `ml` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
-| frontend | `frontend` | `opencode-go/beam-contributor` | `#high` | darmowy | `opencode-go/muse-ember-1.1-free#high` |
+| ML | `ml` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
+| frontend | `frontend` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/subq-savant-1.4-free#high` |
 | kurator | `kurator-modeli` | `opencode-go/muse-ember-1.1-free` | `#high` | darmowy | `opencode-go/beam-contributor#high` |
 | awaryjny | — | `opencode-go/iceman-contributor-free` | — | darmowy | — |
 
@@ -52,6 +52,7 @@ Nie wybieraj modelu, który właśnie stał się płatny lub ma status
 | Data | Agent | Stary model | Nowy model | Powód |
 | --- | --- | --- | --- | --- |
 | 2026-12-12 | — | — | — | Utworzenie pliku i pierwszych przypięć |
+| 2026-12-12 | `rozwoj`, `testy`, `ml`, `frontend` | `beam-contributor` | `muse-ember-1.1-free` | Provider `beam-contributor`/`subq-savant` blokował subagentów polityką „trains on request data”; `muse-ember` działa |
 
 ## 5. Jak sprawdzić ręcznie
 

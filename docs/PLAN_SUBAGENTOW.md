@@ -27,12 +27,12 @@ konfliktów i chaosu.
 | --- | --- | --- | --- | --- |
 | `mozg` | `opencode-go/deepseek-v4.1-flash#high` | mózg, orkiestracja, scalanie | wszystko poza danymi/modelami; subagenci | start zadania, decyzje, konflikty |
 | `bezpieczenstwo` | `opencode-go/muse-ember-1.1-free#high` | audyt bezpieczeństwa i prywatności | czyta kod; edytuje tylko `docs/`, `materialy_dla_nauczyciela/`, `zgoda_*.md` | dane, uprawnienia, wizerunek, RODO, AI Act, bias, red team |
-| `rozwoj` | `opencode-go/beam-contributor#high` | rozwój i ulepszenia, implementacja | edytuje kod poza `data/`, `models/`, `.opencode/` | nowe funkcje, refaktor, architektura, roadmapa |
-| `testy` | `opencode-go/beam-contributor#high` | testy, CI, regresje | edytuje testy i kod pomocniczy; nie dane/modele | po każdej zmianie logiki |
+| `rozwoj` | `opencode-go/muse-ember-1.1-free#high` | rozwój i ulepszenia, implementacja | edytuje kod poza `data/`, `models/`, `.opencode/` | nowe funkcje, refaktor, architektura, roadmapa |
+| `testy` | `opencode-go/muse-ember-1.1-free#high` | testy, CI, regresje | edytuje testy i kod pomocniczy; nie dane/modele | po każdej zmianie logiki |
 | `recenzent` | `opencode-go/muse-ember-1.1-free#high` | niezależny review | read-only | przed scaleniem |
 | `materialy` | `opencode-go/muse-ember-1.1-free#medium` | scenariusze, karty, quizy, README | edytuje tylko `materialy_dla_nauczyciela/`, `docs/`, `README.md`, `zgoda_*.md` | zmiany widoczne dla ucznia/nauczyciela |
-| `ml` | `opencode-go/beam-contributor#high` | dane syntetyczne, metryki, notebooki | edytuje kod i `data/sandbox/`; nie `data/raw`, `data/processed`, `models/` | laboratoria, eksperymenty, metryki |
-| `frontend` | `opencode-go/beam-contributor#high` | GUI, UX, dostępność | edytuje `gui/**` i dokumentację; nie dane/modele | panel, wykresy, formularze, quizy |
+| `ml` | `opencode-go/muse-ember-1.1-free#high` | dane syntetyczne, metryki, notebooki | edytuje kod i `data/sandbox/`; nie `data/raw`, `data/processed`, `models/` | laboratoria, eksperymenty, metryki |
+| `frontend` | `opencode-go/muse-ember-1.1-free#high` | GUI, UX, dostępność | edytuje `gui/**` i dokumentację; nie dane/modele | panel, wykresy, formularze, quizy |
 | `kurator-modeli` | `opencode-go/muse-ember-1.1-free#high` | codzienna podmiana modeli | tylko `.opencode/agents/**`, `opencode.jsonc`, `docs/MODELE.md` | zmiana modeli, dziennik |
 | _fallback_ | `opencode-go/iceman-contributor-free` | awaryjny model | — | gdy główny darmowy model zniknie |
 

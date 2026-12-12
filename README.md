@@ -521,6 +521,28 @@ implementacji.
 > Poniższe kroki pokazują, co dokładnie dzieje się pod spodem — warto je
 > przejść przynajmniej raz z konsoli, żeby zobaczyć surowe komunikaty.
 
+### Krok -1 — bezpieczny start bez kamery (sandbox)
+
+Jeśli chcesz zacząć lekcję bez zgód, kamery i danych osobowych, użyj
+syntetycznych twarzy:
+
+```powershell
+python -m projekt doctor   # sprawdź środowisko
+python -m projekt demo     # wygeneruj dane i uruchom lab 01
+```
+
+Ręcznie:
+
+```powershell
+python -m common.sandbox --katalog data/sandbox --osoby 3 --zdjec 24 --seed 42
+python scripts/lab_01_okulary.py --dane data/sandbox
+```
+
+Powstanie `data/sandbox/` z rysunkami twarzy i `metryki.csv`. To **nie są
+zdjęcia prawdziwych osób** — można ich używać bez zgód i bez kamery.
+Szczegóły i ograniczenia: `docs/SANDBOX.md`. Scenariusz lekcji:
+`materialy_dla_nauczyciela/scenariusze/00_ai_wokol_nas_45min.md`.
+
 ### Krok 0 — szybki test detekcji (bez rozpoznawania)
 
 Zanim zaczniecie zbierać dane i trenować model, warto sprawdzić, że kamera
@@ -1453,17 +1475,23 @@ Ważne flagi: `--seed` (powtarzalny podział), `--iteracje`, `--alfa`
 (liczba dodatkowych wariantów na zdjęcie), `--n-bootstrap` (przedziały
 ufności), `--prog` (nadpisuje próg z modelu).
 
-Zamiast wpisywać wszystko ręcznie, możesz wybrać preset:
+Skrypt 14 nie ma flagi `--preset` — presety (domyślny / szybki / dokładny)
+są dostępne w panelu GUI jako szablony uczenia, a do konsoli przekładają się
+na zwykłe flagi poniżej. Chcesz krótszy trening? Ustaw je ręcznie, np.:
 
 ```bash
-python 14_uczony_antyspoofing.py --trening --preset szybki
-python 14_uczony_antyspoofing.py --trening --preset dokladny
-python 14_uczony_antyspoofing.py --trening --preset manual --iteracje 1200 --tempo 0.05
+# odpowiednik szablonu „szybki” z panelu: 400 kroków, mniej augmentacji, krótszy bootstrap
+python 14_uczony_antyspoofing.py --trening --iteracje 400 --augmentacja 1 --n-bootstrap 100
+
+# odpowiednik szablonu „dokladny” z panelu: 1500 kroków, więcej augmentacji, dłuższy bootstrap
+python 14_uczony_antyspoofing.py --trening --iteracje 1500 --augmentacja 3 --n-bootstrap 400
+
+# własny wariant: powtarzalny podział (seed) + tempo uczenia
+python 14_uczony_antyspoofing.py --trening --iteracje 1200 --tempo 0.05 --seed 42
 ```
 
-Presety to `domyslny` (800 kroków), `szybki` (400 kroków, mniej augmentacji)
-i `dokladny` (1500 kroków, dłuższy bootstrap). Każdą wartość można nadpisać
-osobno. **To nie są epoki sieci neuronowej:** regresja logistyczna wykonuje
+Domyślnie skrypt używa 800 kroków, augmentacji 2, tempa 0.1, seeda 42
+i 200 prób bootstrap. **To nie są epoki sieci neuronowej:** regresja logistyczna wykonuje
 zadaną liczbę kroków gradientu na całym zbiorze, w NumPy, zawsze na CPU.
 Ustawienia są zapisywane w `model.json` i raporcie, żeby było wiadomo, jak
 powstał model.

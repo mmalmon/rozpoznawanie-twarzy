@@ -1,0 +1,88 @@
+# Sandbox: syntetyczne twarze bez danych osobowych
+
+Sandbox to zestaw **wymyślonych rysunków twarzy**, które pozwalają uczyć
+podstaw AI bez kamery, bez zgód i bez wizerunku uczniów. To nie są zdjęcia
+prawdziwych osób.
+
+## Po co
+
+- pierwsza lekcja może odbyć się bez kamer i bez RODO,
+- uczeń widzi dane, etykiety, podział train/test i błąd modelu,
+- nauczyciel może bezpiecznie ćwiczyć bias i ograniczenia modelu,
+- cały cykl jest odtwarzalny z seeda.
+
+## Szybki start
+
+```powershell
+# 1. wygeneruj dane
+python -m common.sandbox --katalog data/sandbox --osoby 3 --zdjec 24 --seed 42
+
+# 2. uruchom laboratorium „czy model widzi okulary?”
+python scripts/lab_01_okulary.py --dane data/sandbox
+```
+
+Albo jednym poleceniem:
+
+```powershell
+python -m projekt demo
+```
+
+`python -m projekt doctor` sprawdzi wcześniej środowisko (Python, biblioteki,
+modele, dysk, Git).
+
+## Co powstaje
+
+```text
+data/sandbox/
+  raw/
+    osoba_01/
+      osoba_01_0000.jpg
+      osoba_01_0001.jpg
+      ...
+    osoba_02/
+      ...
+  metryki.csv
+  wyniki/
+    lab_01.json
+    lab_01_macierz.png
+```
+
+`metryki.csv` zawiera kolumny:
+
+| Kolumna | Znaczenie |
+| --- | --- |
+| `osoba` | etykieta syntetycznej osoby (np. `osoba_01`) |
+| `plik` | ścieżka względna obrazu |
+| `okulary` | 0/1 — etykieta ćwiczona w labie 01 |
+| `czapka` | 0/1 — dodatkowy atrybut |
+| `usmiech` | 0/1 — dodatkowy atrybut |
+| `jasnosc` | mnożnik jasności użyty przy generowaniu |
+| `id_syntetyczne` | identyfikator osoby do podziału grupowego |
+| `seed` | ziarno generatora |
+
+## Pary „ta sama twarz ± okulary”
+
+Generator tworzy pary: ta sama twarz, tło, jasność i uśmiech, tylko z
+okularami i bez. Dzięki temu laboratorium może sprawdzić, czy model uczy się
+okularów, a nie przypadkowego tła.
+
+`lab_01_okulary.py` dzieli dane **po `id_syntetyczne`**, jeśli to możliwe.
+Dzięki temu ta sama syntetyczna osoba nie trafia jednocześnie do treningu i
+testu.
+
+## Ograniczenia
+
+- To są **rysunki**, nie zdjęcia ludzi. Wynik labu nie dowodzi skuteczności
+  systemu na prawdziwych twarzach.
+- Wysoka accuracy na rysunkach nie oznacza, że model „rozumie” osoby.
+- Generator nie koduje płci, pochodzenia ani innych cech wrażliwych.
+- Sandbox nie zastępuje testów na prawdziwych, zróżnicowanych danych — te
+  wymagają zgód, celu i procedury usunięcia.
+
+## Bezpieczeństwo
+
+- `data/sandbox/` jest ignorowane przez Git (poza `.gitkeep`).
+- Generator zapisuje wyłącznie do podanego katalogu; nie dotyka
+  `data/raw`, `data/processed` ani `models/`.
+- Po lekcji można usunąć cały `data/sandbox/` — dane odtworzysz z seeda.
+- Nie wrzucaj wyników z prawdziwymi twarzami do repozytorium ani do chmury.

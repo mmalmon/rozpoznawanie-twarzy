@@ -1,7 +1,7 @@
 ---
 description: Właściciel rozwoju i ulepszeń — roadmapa, architektura, implementacja.
 mode: subagent
-model: "opencode-go/beam-contributor#high"
+model: "opencode-go/muse-ember-1.1-free#high"
 steps: 28
 permissions:
   - action: edit

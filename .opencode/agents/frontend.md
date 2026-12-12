@@ -1,7 +1,7 @@
 ---
 description: Frontend panelu GUI — Flask, HTML/JS/CSS, UX i dostępność.
 mode: subagent
-model: "opencode-go/beam-contributor#high"
+model: "opencode-go/muse-ember-1.1-free#high"
 steps: 24
 permissions:
   - action: edit

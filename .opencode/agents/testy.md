@@ -1,7 +1,7 @@
 ---
 description: Inżynier testów — regresje, CI, pokrycie, reprodukcje błędów.
 mode: subagent
-model: "opencode-go/beam-contributor#high"
+model: "opencode-go/muse-ember-1.1-free#high"
 steps: 22
 permissions:
   - action: edit

@@ -10,8 +10,8 @@ drukować albo otwierać na ekranie.
 | Plik / folder | Do czego służy |
 | --- | --- |
 | [`mapa_etapow.md`](mapa_etapow.md) | Który etap projektu pokazać na której lekcji i jakie pojęcia wprowadza. |
-| [`scenariusze/`](scenariusze/) | Pięć gotowych scenariuszy: dwie lekcje 45-minutowe oraz trzy lekcje 90-minutowe. |
-| [`karty_pracy/`](karty_pracy/) | Sześć kart do wydruku dla uczniów (obserwacje, dane, metryki, XAI, etyka, karta modelu). |
+| [`scenariusze/`](scenariusze/) | Sześć gotowych scenariuszy: trzy lekcje 45-minutowe (w tym scenariusz 0 — bezpieczny start bez kamery) oraz trzy lekcje 90-minutowe. |
+| [`karty_pracy/`](karty_pracy/) | Siedem kart do wydruku dla uczniów (karta 0: AI i dane bez kamery; dalej: obserwacje, dane, metryki, XAI, etyka, karta modelu). |
 | [`quizy/`](quizy/) | Cztery krótkie quizy i klucz odpowiedzi z wyjaśnieniami. |
 | [`ocenianie/rubryka_oceny.md`](ocenianie/rubryka_oceny.md) | Kryteria oceny pracy, prezentacji i projektu. |
 | [`materialy/slownik_pojec.md`](materialy/slownik_pojec.md) | Pojęcia z projektu wyjaśnione prostym językiem. |
@@ -20,11 +20,23 @@ drukować albo otwierać na ekranie.
 
 ## Szybki start
 
+### Bezpieczny start — bez kamery i bez danych osobowych (scenariusz 0)
+
+Zacznij od [`scenariusze/00_ai_wokol_nas_45min.md`](scenariusze/00_ai_wokol_nas_45min.md)
+i karty [`karty_pracy/karta_00_ai_i_dane.md`](karty_pracy/karta_00_ai_i_dane.md).
+Lekcja (45 min) nie potrzebuje kamery, GPU ani internetu: pojęcia AI vs
+programowanie, detekcja vs rozpoznawanie, dane i etykiety oraz bias są
+ćwiczone na danych syntetycznych (rysunki / liczby nauczyciela oraz —
+opcjonalnie, jeśli plik istnieje w repozytorium i został sprawdzony —
+lab `scripts/lab_01_okulary.py`; w przeciwnym razie wersja papierowa
+z karty 0). Dopiero potem przejdź do scenariusza 1 z kamerą.
+
 1. Uruchom panel: dwuklik **`Uruchom panel.bat`** albo
    `python gui/main.py`.
 2. Sprawdź, czy działa kamera i czy są wczytane modele (patrz
    [checklista](materialy/checklista_przed_lekcja.md)).
 3. Wybierz scenariusz do swojej liczby godzin:
+   - bezpieczny start bez kamery → [`scenariusze/00_ai_wokol_nas_45min.md`](scenariusze/00_ai_wokol_nas_45min.md),
    - 1 lekcja pokazowa → [`scenariusze/01_detekcja_i_rozpoznawanie_45min.md`](scenariusze/01_detekcja_i_rozpoznawanie_45min.md),
    - 1 lekcja o odpowiedzialnym AI → [`scenariusze/05_karta_modelu_i_ai_45min.md`](scenariusze/05_karta_modelu_i_ai_45min.md),
    - 2 lekcje → scenariusz 1 + 2,
@@ -47,8 +59,8 @@ ciekawość. Uczniowie nie trenują modelu, tylko obserwują i zadają pytania.
 
 Cel: przejść całą ścieżkę AI — dane, trening, ocena, bezpieczeństwo.
 
-- scenariusze 1–5,
-- karty pracy 1–6,
+- scenariusze 0–5 (scenariusz 0 opcjonalnie jako bezpieczne wprowadzenie bez kamery),
+- karty pracy 0–6,
 - quizy 1–4,
 - rubryka oceny do pracy grupowej.
 

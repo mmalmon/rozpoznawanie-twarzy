@@ -37,7 +37,7 @@ jobs:
 
       - name: Zainstaluj pozostałe zależności testowe
         run: |
-          pip install numpy opencv-python-headless pillow flask
+          pip install numpy opencv-python-headless pillow flask scikit-learn matplotlib
           pip install -r requirements-dev.txt
 
       - name: Uruchom testy

@@ -23,6 +23,9 @@ Uzycie:
     # ocena zapisanego modelu na folderze ze zdjeciami
     python 14_uczony_antyspoofing.py --ocen --folder data/liveness
 
+    # szybki trening na presecie (pojedyncze flagi nadpisuja preset)
+    python 14_uczony_antyspoofing.py --demo --preset szybki --iteracje 300
+
     # pojedyncze zdjecie
     python 14_uczony_antyspoofing.py --zdjecie twarz.jpg
 
@@ -47,6 +50,7 @@ import numpy as np
 
 from common.imgio import wczytaj_obraz
 from common.liveness import FOLDER_PROBEK, KLASY, ROZSZERZENIA, ocen_zycie
+from common.ustawienia_antyspoofingu import PRESETY_ANTYSPOOFINGU, zbuduj_ustawienia
 from common.uczony_antyspoofing import (
     DOMYSLNA_ALFA,
     DOMYSLNA_AUGMENTACJA,
@@ -69,7 +73,7 @@ from common.uczony_antyspoofing import (
 )
 
 
-def parsuj_argumenty() -> argparse.Namespace:
+def parsuj_argumenty(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Uczony antyspoofing: trening i ocena modelu zywej twarzy."
     )
@@ -118,30 +122,46 @@ def parsuj_argumenty() -> argparse.Namespace:
         help="Prog decyzyjny 0-1 (domyslnie prog zapisany w modelu).",
     )
     parser.add_argument(
+        "--preset",
+        choices=[*PRESETY_ANTYSPOOFINGU, "manual"],
+        default=None,
+        metavar="NAZWA",
+        help=(
+            "Gotowy zestaw ustawien treningu "
+            f"({', '.join([*PRESETY_ANTYSPOOFINGU, 'manual'])}). "
+            "Pojedyncze wartosci ponizej nadpisuja preset. "
+            "Bez tej flagi dziala jak dotychczas (preset domyslny/manual)."
+        ),
+    )
+    # Domyslne wartosci (default=None) pozwalaja odroznic "uzytkownik nie podal"
+    # od "uzytkownik podal wartosc rowna domyslnej" - dzieki temu preset i
+    # reczne nadpisania laczy zbuduj_ustawienia(), a zachowanie bez --preset
+    # pozostaje identyczne jak wczesniej.
+    parser.add_argument(
         "--seed",
         type=int,
-        default=DOMYSLNY_SEED,
+        default=None,
         metavar="N",
         help=f"Ziarno losowania podzialu (domyslnie {DOMYSLNY_SEED}).",
     )
     parser.add_argument(
         "--iteracje",
         type=int,
-        default=DOMYSLNE_ITERACJE,
+        default=None,
         metavar="N",
         help=f"Liczba krokow gradientu (domyslnie {DOMYSLNE_ITERACJE}).",
     )
     parser.add_argument(
         "--alfa",
         type=float,
-        default=DOMYSLNA_ALFA,
+        default=None,
         metavar="A",
         help=f"Regularyzacja L2 (domyslnie {DOMYSLNA_ALFA}).",
     )
     parser.add_argument(
         "--tempo",
         type=float,
-        default=DOMYSLNE_TEMPO,
+        default=None,
         metavar="T",
         help=(
             "Tempo uczenia (wielkosc kroku gradientu, "
@@ -151,7 +171,7 @@ def parsuj_argumenty() -> argparse.Namespace:
     parser.add_argument(
         "--augmentacja",
         type=int,
-        default=DOMYSLNA_AUGMENTACJA,
+        default=None,
         metavar="N",
         help=(
             "Ile dodatkowych wariantow na zdjecie treningowe "
@@ -161,7 +181,7 @@ def parsuj_argumenty() -> argparse.Namespace:
     parser.add_argument(
         "--n-bootstrap",
         type=int,
-        default=200,
+        default=None,
         metavar="N",
         help="Prob bootstrap dla przedzialow ufnosci (domyslnie 200).",
     )
@@ -187,20 +207,36 @@ def parsuj_argumenty() -> argparse.Namespace:
         action="store_true",
         help="Wysylaj maszynowe linie [postep] dla panelu GUI.",
     )
-    argumenty = parser.parse_args()
+    argumenty = parser.parse_args(argv)
 
     if argumenty.prog is not None and not 0.0 <= argumenty.prog <= 1.0:
         parser.error("--prog musi byc w zakresie 0-1.")
-    if argumenty.iteracje < 1:
-        parser.error("--iteracje musi byc dodatnie.")
-    if argumenty.alfa < 0:
-        parser.error("--alfa nie moze byc ujemne.")
-    if not 0.0 < argumenty.tempo <= 1.0:
-        parser.error("--tempo musi byc w zakresie (0, 1].")
-    if argumenty.augmentacja < 0:
-        parser.error("--augmentacja nie moze byc ujemna.")
-    if argumenty.n_bootstrap < 50:
-        parser.error("--n-bootstrap musi byc co najmniej 50.")
+
+    # Preset (albo "manual", gdy --preset nie podano) + reczne nadpisania.
+    # Bez --preset i bez flag recznych daje to dokladnie dotychczasowe
+    # wartosci domyslne, wiec stare komendy dzialaja bez zmian.
+    nadpisania = {
+        nazwa: wartosc
+        for nazwa, wartosc in {
+            "seed": argumenty.seed,
+            "iteracje": argumenty.iteracje,
+            "alfa": argumenty.alfa,
+            "tempo": argumenty.tempo,
+            "augmentacja": argumenty.augmentacja,
+            "n_bootstrap": argumenty.n_bootstrap,
+        }.items()
+        if wartosc is not None
+    }
+    try:
+        ustawienia = zbuduj_ustawienia(argumenty.preset or "manual", nadpisania)
+    except ValueError as blad:
+        parser.error(str(blad))
+    argumenty.seed = ustawienia.seed
+    argumenty.iteracje = ustawienia.iteracje
+    argumenty.alfa = ustawienia.alfa
+    argumenty.tempo = ustawienia.tempo
+    argumenty.augmentacja = ustawienia.augmentacja
+    argumenty.n_bootstrap = ustawienia.n_bootstrap
     return argumenty
 
 
