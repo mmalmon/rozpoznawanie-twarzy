@@ -41,6 +41,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 
+from common.eksperymenty import zapisz_run
 from common.sandbox import wczytaj_metryki
 
 ROZMIAR_WEJSCIA = 32
@@ -157,6 +158,7 @@ def uruchom_lab(
     seed: int = 42,
     test_size: float = 0.25,
     bez_wykresu: bool = False,
+    zapisz_do_dziennika: bool = False,
 ) -> int:
     """Uruchamia laboratorium; zwraca 0 przy sukcesie, 1 przy błędzie."""
 
@@ -229,6 +231,36 @@ def uruchom_lab(
         "[lab 01] Pamiętaj: to wynik na rysunkach, nie dowód skuteczności "
         "na prawdziwych twarzach."
     )
+
+    if zapisz_do_dziennika:
+        try:
+            cel = zapisz_run(
+                "lab01_okulary",
+                konfiguracja={
+                    "seed": seed,
+                    "test_size": test_size,
+                    "dane": str(katalog),
+                },
+                metryki={
+                    klucz: raport[klucz]
+                    for klucz in (
+                        "accuracy",
+                        "precision_okulary",
+                        "recall_okulary",
+                        "f1_okulary",
+                        "liczba_zdjec",
+                        "liczba_osob",
+                    )
+                },
+                artefakty=(
+                    [plik_json, plik_png]
+                    if raport.get("wykres")
+                    else [plik_json]
+                ),
+            )
+            print(f"[lab 01] Run zapisany: {cel}")
+        except Exception as blad:  # noqa: BLE001 - dziennik nie może psuć labu
+            print(f"[uwaga] Nie udało się zapisać runu: {blad}")
     return 0
 
 
@@ -251,6 +283,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Nie zapisuj PNG z macierzą pomyłek.",
     )
+    parser.add_argument(
+        "--zapisz-run",
+        action="store_true",
+        help="Zapisz eksperyment w dzienniku wyniki/runs/.",
+    )
     argumenty = parser.parse_args(argv)
     if not 0.05 <= argumenty.test_size <= 0.65:
         print("[błąd] --test-size musi być w zakresie 0.05-0.65.")
@@ -260,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:
         seed=argumenty.seed,
         test_size=argumenty.test_size,
         bez_wykresu=argumenty.bez_wykresu,
+        zapisz_do_dziennika=argumenty.zapisz_run,
     )
 
 

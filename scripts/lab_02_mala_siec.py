@@ -36,6 +36,7 @@ KORZEN_PROJEKTU = Path(__file__).resolve().parents[1]
 if str(KORZEN_PROJEKTU) not in sys.path:
     sys.path.insert(0, str(KORZEN_PROJEKTU))
 
+from common.eksperymenty import zapisz_run
 from common.sandbox import wczytaj_metryki
 
 ROZMIAR_WEJSCIA = 32
@@ -187,6 +188,7 @@ def uruchom_lab(
     val_size: float = 0.2,
     bez_wykresu: bool = False,
     cicho: bool = False,
+    zapisz_do_dziennika: bool = False,
 ) -> int:
     """Trenuje małą sieć i zapisuje raport; zwraca 0/1."""
 
@@ -300,6 +302,42 @@ def uruchom_lab(
         json.dumps(raport, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
+    if zapisz_do_dziennika:
+        try:
+            cel = zapisz_run(
+                "lab02_mala_siec",
+                konfiguracja={
+                    "seed": seed,
+                    "epoki": epoki,
+                    "lr": lr,
+                    "batch": batch,
+                    "ukryte": ukryte,
+                    "test_size": test_size,
+                    "val_size": val_size,
+                },
+                metryki={
+                    klucz: raport[klucz]
+                    for klucz in (
+                        "epoki",
+                        "test_accuracy",
+                        "liczba_zdjec",
+                        "liczba_osob",
+                        "liczba_train",
+                        "liczba_val",
+                        "liczba_test",
+                    )
+                },
+                artefakty=(
+                    [plik_json, plik_png]
+                    if raport.get("wykres")
+                    else [plik_json]
+                ),
+            )
+            if not cicho:
+                print(f"[lab 02] Run zapisany: {cel}")
+        except Exception as blad:  # noqa: BLE001 - dziennik nie może psuć labu
+            print(f"[uwaga] Nie udało się zapisać runu: {blad}")
+
     if not cicho:
         print()
         print(f"[lab 02] Klasy: {', '.join(klasy)}")
@@ -325,6 +363,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--test-size", type=float, default=0.2)
     parser.add_argument("--val-size", type=float, default=0.2)
     parser.add_argument("--bez-wykresu", action="store_true")
+    parser.add_argument(
+        "--zapisz-run",
+        action="store_true",
+        help="Zapisz eksperyment w dzienniku wyniki/runs/.",
+    )
     argumenty = parser.parse_args(argv)
     return uruchom_lab(
         Path(argumenty.dane),
@@ -336,6 +379,7 @@ def main(argv: list[str] | None = None) -> int:
         test_size=argumenty.test_size,
         val_size=argumenty.val_size,
         bez_wykresu=argumenty.bez_wykresu,
+        zapisz_do_dziennika=argumenty.zapisz_run,
     )
 
 

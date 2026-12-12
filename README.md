@@ -551,6 +551,14 @@ python scripts/lab_02_mala_siec.py --dane data/sandbox --epoki 30
 python scripts/lab_03_embeddingi.py --dane data/sandbox --metoda pca
 ```
 
+Jeśli chcesz porównywać warianty, dodaj `--zapisz-run` do laboratorium i użyj
+dziennika:
+
+```powershell
+python scripts/lab_01_okulary.py --dane data/sandbox --zapisz-run
+python -m projekt runs list
+```
+
 ### Krok 0 — szybki test detekcji (bez rozpoznawania)
 
 Zanim zaczniecie zbierać dane i trenować model, warto sprawdzić, że kamera

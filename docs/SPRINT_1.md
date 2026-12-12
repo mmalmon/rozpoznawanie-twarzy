@@ -10,7 +10,7 @@ i rozumie epoki, stratę oraz overfitting.
 | S1-1 | Laboratorium małej sieci (MLP) | `ml` | zrobione | `scripts/lab_02_mala_siec.py`, `tests/test_lab_02.py`, `docs/SANDBOX.md` |
 | S1-2 | Eksplorator progu FAR/FRR | `frontend` | zrobione | `gui/server.py`, `gui/templates/index.html`, `gui/static/js/app.js`, `tests/test_api.py` |
 | S1-3 | Wizualizacja embeddingów | `ml` + `frontend` | zrobione | `scripts/lab_03_embeddingi.py`, `tests/test_lab_03.py`, GUI Sandbox |
-| S1-4 | Dziennik eksperymentów | `rozwoj` | planowane | `wyniki/runs/` + porównanie |
+| S1-4 | Dziennik eksperymentów | `rozwoj` | zrobione | `common/eksperymenty.py`, `projekt/runs.py`, `tests/test_eksperymenty.py`, `tests/test_projekt_runs.py` |
 | S1-5 | Quizy interaktywne | `frontend` + `materialy` | planowane | feedback + eksport |
 
 ## Lab 02 — co daje
@@ -82,10 +82,30 @@ w cache PyTorcha; w przeciwnym razie przechodzi na cechy pikseli 32×32, żeby
 działać offline. W GUI jest przycisk **Uruchom wizualizację** w zakładce
 Sandbox.
 
-Testy: **335 passed** w lokalnym venvie testowym.
+Testy: **346 passed** w lokalnym venvie testowym.
+
+## Dziennik eksperymentów (S1-4)
+
+Laboratoria mogą zapisywać wyniki flagą `--zapisz-run`:
+
+```powershell
+python scripts/lab_01_okulary.py --dane data/sandbox --zapisz-run
+python scripts/lab_02_mala_siec.py --dane data/sandbox --epoki 30 --zapisz-run
+python scripts/lab_03_embeddingi.py --dane data/sandbox --zapisz-run
+```
+
+Run trafia do `wyniki/runs/<id>/` z `run.json` (konfiguracja, metryki, commit
+Git, artefakty). Porównanie:
+
+```powershell
+python -m projekt runs list
+python -m projekt runs show <id>
+python -m projekt runs compare <id1> <id2>
+```
+
+Szczegóły: `docs/EKSPERYMENTY.md`.
 
 ## Następne kroki
 
-1. Dziennik eksperymentów (S1-4).
-2. Quizy interaktywne (S1-5).
-3. Pilot lekcji 0 w 1–2 klasach — po stronie nauczyciela.
+1. Quizy interaktywne (S1-5).
+2. Pilot lekcji 0 w 1–2 klasach — po stronie nauczyciela.

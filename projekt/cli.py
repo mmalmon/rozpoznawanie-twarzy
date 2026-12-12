@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from projekt.demo import uruchom_demo
 from projekt.doctor import uruchom_doctor
+from projekt.runs import uruchom_runs
 
 
 def zbuduj_parser() -> argparse.ArgumentParser:
@@ -24,6 +25,11 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     podkomendy.add_parser(
         "doctor", help="Sprawdź środowisko (Python, importy, modele, dysk, git)."
     )
+
+    runs = podkomendy.add_parser(
+        "runs", help="Dziennik eksperymentów: list, show, compare."
+    )
+    runs.add_argument("argumenty", nargs=argparse.REMAINDER)
 
     demo = podkomendy.add_parser(
         "demo",
@@ -65,6 +71,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if argumenty.komenda == "doctor":
         return uruchom_doctor()
+    if argumenty.komenda == "runs":
+        return uruchom_runs(argumenty.argumenty)
     if argumenty.komenda == "demo":
         return uruchom_demo(
             gui=argumenty.gui,

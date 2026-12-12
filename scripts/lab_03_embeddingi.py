@@ -35,6 +35,7 @@ KORZEN_PROJEKTU = Path(__file__).resolve().parents[1]
 if str(KORZEN_PROJEKTU) not in sys.path:
     sys.path.insert(0, str(KORZEN_PROJEKTU))
 
+from common.eksperymenty import zapisz_run
 from common.sandbox import wczytaj_metryki
 
 ROZMIAR_WEJSCIA = 32
@@ -202,6 +203,7 @@ def uruchom_lab(
     seed: int = 42,
     bez_wykresu: bool = False,
     cicho: bool = False,
+    zapisz_do_dziennika: bool = False,
 ) -> int:
     """Uruchamia wizualizację; zwraca 0/1/2."""
 
@@ -291,6 +293,36 @@ def uruchom_lab(
         json.dumps(raport, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
+    if zapisz_do_dziennika:
+        try:
+            cel = zapisz_run(
+                "lab03_embeddingi",
+                konfiguracja={
+                    "metoda": metoda,
+                    "zrodlo": opis_zrodla,
+                    "seed": seed,
+                    "dane": str(katalog),
+                },
+                metryki={
+                    klucz: raport[klucz]
+                    for klucz in (
+                        "accuracy_1nn_loo",
+                        "liczba_pomylek",
+                        "liczba_zdjec",
+                        "liczba_osob",
+                    )
+                },
+                artefakty=(
+                    [plik_json, plik_png]
+                    if raport.get("wykres")
+                    else [plik_json]
+                ),
+            )
+            if not cicho:
+                print(f"[lab 03] Run zapisany: {cel}")
+        except Exception as blad:  # noqa: BLE001 - dziennik nie może psuć labu
+            print(f"[uwaga] Nie udało się zapisać runu: {blad}")
+
     if not cicho:
         print(f"[lab 03] Źródło cech: {opis_zrodla}")
         print(f"[lab 03] Metoda: {metoda.upper()}, osób: {len(osoby)}, zdjęć: {len(punkty)}")
@@ -317,6 +349,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--seed", type=int, default=42, help="Ziarno redukcji.")
     parser.add_argument("--bez-wykresu", action="store_true")
+    parser.add_argument(
+        "--zapisz-run",
+        action="store_true",
+        help="Zapisz eksperyment w dzienniku wyniki/runs/.",
+    )
     argumenty = parser.parse_args(argv)
     return uruchom_lab(
         Path(argumenty.dane),
@@ -324,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         zrodlo=argumenty.zrodlo,
         seed=argumenty.seed,
         bez_wykresu=argumenty.bez_wykresu,
+        zapisz_do_dziennika=argumenty.zapisz_run,
     )
 
 

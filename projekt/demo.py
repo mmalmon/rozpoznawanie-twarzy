@@ -70,7 +70,7 @@ def uruchom_demo(
         print(f"[błąd] {blad}")
         return 1
 
-    print(f"[demo] Generuję syntetyczne twarze do: {katalog}")
+    print(f"[demo] Generuję syntetyczne twarze do: {katalog}", flush=True)
     try:
         wynik = generuj_twarze(
             katalog=katalog,
@@ -94,16 +94,29 @@ def uruchom_demo(
         podsumowanie = ", ".join(
             f"{klucz}={wartosc}" for klucz, wartosc in wynik.items()
         )
-        print(f"[demo] Wygenerowano dane sandbox: {podsumowanie or 'OK'}")
+        print(
+            f"[demo] Wygenerowano dane sandbox: {podsumowanie or 'OK'}",
+            flush=True,
+        )
     else:
         print(f"[demo] Wygenerowano dane sandbox: {wynik}")
 
     skrypt_lab = korzen / "scripts" / "lab_01_okulary.py"
-    print(f"[demo] Uruchamiam laboratorium: {skrypt_lab} --dane {katalog}")
+    print(
+        f"[demo] Uruchamiam laboratorium: {skrypt_lab} --dane {katalog} "
+        "--zapisz-run",
+        flush=True,
+    )
     uruchom = runner or subprocess.run
     try:
         rezultat = uruchom(
-            [sys.executable, str(skrypt_lab), "--dane", str(katalog)],
+            [
+                sys.executable,
+                str(skrypt_lab),
+                "--dane",
+                str(katalog),
+                "--zapisz-run",
+            ],
             cwd=str(korzen),
         )
     except Exception as blad:

@@ -176,7 +176,11 @@ def test_demo_sukces_generuje_i_uruchamia_lab(tmp_path, monkeypatch, capsys):
             "rozmiar": 128,
         }
     ]
-    assert komendy and komendy[0][-2:] == ["--dane", str(tmp_path / "data" / "sandbox")]
+    assert komendy and komendy[0][-3:] == [
+        "--dane",
+        str(tmp_path / "data" / "sandbox"),
+        "--zapisz-run",
+    ]
     assert "lab_01_okulary" in komendy[0][1]
     wyjscie = capsys.readouterr().out
     assert "GOTOWE" in wyjscie
@@ -231,6 +235,18 @@ def test_cli_demo_przekazuje_argumenty(monkeypatch):
     assert przechwycone["gui"] is True
     assert przechwycone["osoby"] == 2
     assert przechwycone["seed"] == 5
+
+
+def test_cli_runs_przekazuje_argumenty(monkeypatch):
+    przechwycone = {}
+
+    def fake_runs(argv):
+        przechwycone["argv"] = list(argv)
+        return 0
+
+    monkeypatch.setattr(cli, "uruchom_runs", fake_runs)
+    assert cli.main(["runs", "list"]) == 0
+    assert przechwycone["argv"] == ["list"]
 
 
 def test_cli_bez_komendy_blad():

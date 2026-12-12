@@ -51,6 +51,11 @@ python 14_uczony_antyspoofing.py --trening
 # watchdog zasobów (podgląd / wykonanie)
 python scripts/watchdog.py --dry-run
 python scripts/watchdog.py --yes
+
+# dziennik eksperymentów
+python -m projekt runs list
+python -m projekt runs show <id>
+python -m projekt runs compare <id1> <id2>
 ```
 
 Planowane (jeszcze nieistniejące) komendy z roadmapy:
@@ -222,7 +227,23 @@ w `docs/PLAN_SUBAGENTOW.md`.
 - Jeśli testy nie przechodzą albo praca jest w toku — zostaw commit lokalnie
   i nie pushuj.
 
-## 12. Odnośniki
+## 12. Polityka kontekstu
+
+- Przy przejściu do kolejnego etapu/sprintu **kompaktuj albo czyść kontekst**,
+  żeby nie przepalać tokenów na historię poprzedniego etapu.
+- Najpierw domknij etap: zielone testy, commit, push i wpis w
+  `docs/SPRINT_*.md`.
+- Potem użyj `/compact` albo rozpocznij nową sesję z krótkim handoffem.
+- Handoff powinien zawierać: cel etapu, ostatni commit, wynik testów, znane
+  ryzyka i następny krok.
+- Nie przenoś do nowej sesji dużych diffów, logów ani całych plików.
+  Źródłem prawdy są `AGENTS.md`, `docs/SPRINT_*.md` i kod.
+- Jeśli kontekst rośnie w trakcie etapu, najpierw zapisz stan w
+  `docs/SPRINT_*.md`, a dopiero potem kompaktuj.
+- Nie kompaktuj w środku niezakończonej zmiany, jeśli grozi to utratą
+  ważnych ustaleń — najpierw je zapisz.
+
+## 13. Odnośniki
 
 - `docs/PLAN_ROZWOJU_EDUKACYJNEGO.md` — co i w jakiej kolejności rozwijać.
 - `docs/PLAN_SUBAGENTOW.md` — kto co robi i jak delegować.

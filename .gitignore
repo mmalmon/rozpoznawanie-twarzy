@@ -38,6 +38,9 @@ htmlcov/
 # Logi watchdogów i stan lokalny
 logs/
 
+# Dziennik eksperymentów (lokalne wyniki)
+wyniki/
+
 # System
 .DS_Store
 Thumbs.db
