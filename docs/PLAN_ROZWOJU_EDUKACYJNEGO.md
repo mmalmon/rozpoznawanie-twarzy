@@ -404,6 +404,9 @@ osobowych**, **jedną komendę uruchomienia**, **automatyczne porządki** i
 
 ## 13. Załącznik: mapowanie etapów na kompetencje
 
+Szczegółowa wersja z efektami uczenia i sposobem oceny (F/S/P) znajduje się
+w [`materialy_dla_nauczyciela/macierz_kompetencji.md`](../materialy_dla_nauczyciela/macierz_kompetencji.md).
+
 | Etap projektu | Kompetencja ucznia | Forma sprawdzenia |
 | --- | --- | --- |
 | 0 Detekcja | rozumie detekcję i próg pewności | obserwacja + quiz 1 |
@@ -449,3 +452,44 @@ w `docs/MODELE.md`. Najważniejsze ustalenia:
 
 Zadania A1–D6 z tego dokumentu mają przypisanych właścicieli i kryteria
 akceptacji w macierzy w `docs/PLAN_SUBAGENTOW.md`.
+
+---
+
+## 16. Stan realizacji
+
+Poniższa tabela podsumowuje kamienie milowe zakończone w repozytorium.
+Szczegóły każdego etapu są w `docs/SPRINT_*.md`.
+
+| Sprint | Zakres | Główne efekty |
+| --- | --- | --- |
+| 0–4 | fundamenty i laboratoria | `doctor`, `demo`, sandbox, laby 01–05, testy, quizy, panel nauczyciela, katalog projektów, i18n, LMS, pilotaż |
+| 5 | A3 | `python -m projekt cleanup` z dry-run i raportem pozostałości |
+| 6 | B5 (GUI) | dziennik eksperymentów w panelu: lista, szczegóły, porównanie |
+| 7 | C4 | lab 06: aktywne uczenie kontra losowe etykiety |
+| 8 | A6 | `pyproject.toml`, ruff, próg pokrycia 55% i CI |
+| 9 | B2 | sześć notebooków 01–06 z asercjami i testem wykonania |
+| 10 | B7 | `python -m projekt lab N --sprawdz` dla labów 01–06 |
+| 11 | C5 | dashboard porównania trzech metod, macierze i FAR/FRR |
+| 12 | B1 | macierz kompetencji: etap ↔ efekt ↔ ocena |
+
+### Zadania wymagające człowieka
+
+Te elementy są przygotowane, ale nie mogą być wykonane autonomicznie:
+
+- **D2 — ręczny audyt dostępności:** test z czytnikiem ekranu, kontrastem,
+  powiększeniem 200% i telefonem. Automatyczny audyt
+  (`scripts/audyt_dostepnosci.py`) już działa.
+- **D5 — filmy instruktażowe:** przewodnik i scenariusze są gotowe,
+  nagrania wymagają osoby przed kamerą.
+- **D6 — pilotaż w szkołach:** protokół, arkusz i analiza
+  (`python -m projekt pilotaz`) są gotowe; potrzebne są klasy, zgody i
+  nauczyciel.
+- **Test z prawdziwą kamerą i zgodami:** sandbox i testy nie zastępują
+  sprawdzenia sprzętu oraz procedury zgód w konkretnej szkole.
+
+### Następne kroki
+
+1. Przeprowadzić pilotaż i zebrać pre/post/SUS.
+2. Uzupełnić filmy i materiały wideo.
+3. Podnieść próg pokrycia po dodaniu testów GUI.
+4. Rozważyć notebooki XAI, liveness i karty modelu jako rozszerzenie B2.
