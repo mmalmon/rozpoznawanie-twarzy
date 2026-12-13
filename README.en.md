@@ -82,6 +82,12 @@ python 03_trenowanie_modelu.py --preset niski
 Each lab writes a JSON/PNG report under `data/sandbox/wyniki/` or
 `wyniki/`. Nothing is uploaded.
 
+Notebook versions of labs 01–06 are in `notebooks/`. They include goals,
+tasks, assertions and discussion questions, and generate a small synthetic
+sandbox on first run. See [`notebooks/README.md`](notebooks/README.md).
+`python -m pytest -q tests/test_notebooks.py` checks their structure and
+executes all code cells in CI.
+
 ## 5. Teacher report and grades
 
 ```powershell

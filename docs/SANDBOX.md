@@ -191,6 +191,25 @@ python scripts/lab_06_aktywne_uczenie.py --dane data/sandbox ^
 - `--max-etykiet` — limit łącznej liczby etykiet (domyślnie cały trening),
 - `--zapisz-run` — zapis wyniku w dzienniku `wyniki/runs/`.
 
+## Notebooki laboratoryjne
+
+Te same tematy (lab 01–06) są też w sześciu notebookach w katalogu
+`notebooks/`. Każdy ma cele, zadania, asercje i pytania do dyskusji, a
+pierwsza komórka sama generuje mały sandbox, jeśli dane nie istnieją.
+
+```powershell
+pip install jupyterlab
+jupyter lab notebooks
+```
+
+Notebooki nie są wymagane do uruchomienia projektu; to alternatywna forma
+lekcji dla klas pracujących w Jupyter Lab albo VS Code. Test w CI uruchamia
+wszystkie komórki na katalogu tymczasowym:
+
+```powershell
+python -m pytest -q tests/test_notebooks.py
+```
+
 ## Raport nauczyciela z quizów
 
 Po lekcji lub dziale:

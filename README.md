@@ -223,6 +223,7 @@ rozpoznawanie twarzy/
 │   ├── antyspoofing_uczony/     # model.json, raport i wykresy (po 14)
 │   └── fuzja_zycia/             # regula.json, raport i wykresy fuzji (po 15)
 ├── materialy_dla_nauczyciela/   # scenariusze lekcji, karty pracy, quizy, projekty, rubryka oceny
+├── notebooks/                   # 6 notebooków laboratoryjnych (Jupyter / VS Code)
 ├── tests/                       # testy automatyczne (pytest), bez kamery i GPU
 │   ├── conftest.py              # wspólna konfiguracja i ścieżka projektu
 │   ├── test_active_liveness.py  # EAR, obrót głowy i maszyna stanów na sztucznych landmarkach
@@ -628,6 +629,30 @@ python -m projekt runs list
 
 Ten sam dziennik jest też w panelu: zakładka **Dziennik eksperymentów**
 pokazuje listę runów, szczegóły z artefaktami i porównanie 2–6 runów.
+
+#### Notebooki laboratoryjne
+
+Dla uczniów, którzy wolą pracę krok po kroku w Jupyter Lab albo VS Code,
+te same tematy są w sześciu notebookach:
+
+| Notebook | Temat |
+| --- | --- |
+| `notebooks/01_dane_i_etykiety.ipynb` | dane, etykiety i podział trening/test |
+| `notebooks/02_mala_siec.ipynb` | epoki, strata i overfitting |
+| `notebooks/03_embeddingi.ipynb` | PCA i 1-NN w przestrzeni cech |
+| `notebooks/04_bias.ipynb` | accuracy w podgrupach i przedziały ufności |
+| `notebooks/05_red_team.ipynb` | symulowane ataki i zasady etyki |
+| `notebooks/06_aktywne_uczenie.ipynb` | aktywne uczenie kontra losowe etykiety |
+
+Każdy notebook ma cele, zadania, asercje i pytania do dyskusji. Pierwsza
+komórka sama wygeneruje dane syntetyczne, jeśli ich nie ma. Szczegóły i
+sposób uruchomienia: [`notebooks/README.md`](notebooks/README.md).
+
+Test struktury i wykonania notebooków:
+
+```powershell
+python -m pytest -q tests/test_notebooks.py
+```
 
 Po lekcji możesz wygenerować raport dla nauczyciela z quizów i eksperymentów:
 
