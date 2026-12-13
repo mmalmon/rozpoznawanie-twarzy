@@ -44,9 +44,11 @@ przelacz_na_venv_jesli_trzeba()
 
 # argparse - obsluga argumentow uruchomieniowych skryptu (--osoba, --kamera itd.).
 import argparse
+
 # time - do mierzenia uplywu czasu (np. czy minelo juz 0.3s od ostatniego
 # automatycznego zapisu zdjecia).
 import time
+
 # Path - obiektowa reprezentacja sciezek plikow/folderow.
 from pathlib import Path
 

@@ -6,8 +6,6 @@ import importlib.util
 import time
 from pathlib import Path
 
-import pytest
-
 KORZEN = Path(__file__).resolve().parents[1]
 SCIEZKA = KORZEN / "scripts" / "watchdog.py"
 

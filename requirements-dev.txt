@@ -8,3 +8,4 @@
 # i opencv-python-headless), zeby testy nie pobieraly paczek CUDA ani GUI.
 pytest>=8.0
 pytest-cov>=5.0
+ruff>=0.9

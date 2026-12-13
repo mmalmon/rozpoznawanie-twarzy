@@ -41,12 +41,15 @@ przelacz_na_venv_jesli_trzeba()
 
 # argparse - obsluga argumentow uruchomieniowych (--cel, --nazwa-klasy).
 import argparse
+
 # random - do wymieszania kolejnosci pobieranych portretow, zeby przy
 # malej liczbie --cel nie zawsze brac tych samych pierwszych zdjec.
 import random
+
 # time - do odczekania chwili miedzy kolejnymi pobraniami (uprzejmosc wobec
 # darmowego serwisu - nie chcemy zasypac go zbyt szybkimi zadaniami).
 import time
+
 # urllib.request to modul standardowej biblioteki Pythona do pobierania
 # danych z internetu (adresow URL) - uzywamy go zamiast dodatkowej
 # biblioteki (np. requests), zeby projekt mial jak najmniej zaleznosci.

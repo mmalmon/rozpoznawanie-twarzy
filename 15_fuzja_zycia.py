@@ -46,11 +46,10 @@ from common.fuzja_zycia import (
     wczytaj_regule,
 )
 from common.imgio import wczytaj_obraz
-from common.liveness import DOMYSLNY_PROG, FOLDER_PROBEK, KLASY, ROZSZERZENIA
+from common.liveness import FOLDER_PROBEK, KLASY, ROZSZERZENIA
 from common.uczony_antyspoofing import (
     FOLDER_DEMO,
     PLIK_MODELU,
-    BrakDanych,
     BrakModeluUczonego,
     metryki_binarne,
     przygotuj_dane_demo,

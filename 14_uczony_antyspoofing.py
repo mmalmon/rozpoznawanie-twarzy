@@ -50,7 +50,6 @@ import numpy as np
 
 from common.imgio import wczytaj_obraz
 from common.liveness import FOLDER_PROBEK, KLASY, ROZSZERZENIA, ocen_zycie
-from common.ustawienia_antyspoofingu import PRESETY_ANTYSPOOFINGU, zbuduj_ustawienia
 from common.uczony_antyspoofing import (
     DOMYSLNA_ALFA,
     DOMYSLNA_AUGMENTACJA,
@@ -69,8 +68,8 @@ from common.uczony_antyspoofing import (
     przygotuj_dane_demo,
     trenuj,
     wczytaj_model,
-    zapisz_model,
 )
+from common.ustawienia_antyspoofingu import PRESETY_ANTYSPOOFINGU, zbuduj_ustawienia
 
 
 def parsuj_argumenty(argv: list[str] | None = None) -> argparse.Namespace:

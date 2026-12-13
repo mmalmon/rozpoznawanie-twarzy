@@ -48,10 +48,7 @@ from common.dane_osob import (
     poprawna_nazwa,
 )
 from common.face_detector import DetektorTwarzy, WykrytaTwarz
-from common.fuzja_zycia import (
-    status_reguly as status_fuzji,
-    wczytaj_regule,
-)
+from common.fuzja_zycia import status_reguly as status_fuzji, wczytaj_regule
 from common.imgio import zapisz_obraz
 from common.kontrola_dostepu import (
     DOMYSLNA_POLITYKA,

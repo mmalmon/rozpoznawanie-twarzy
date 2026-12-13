@@ -33,6 +33,7 @@ przelacz_na_venv_jesli_trzeba()
 # konsoli, np. "--kamera 1") - dzieki niemu nie musimy recznie parsowac
 # tekstu wpisanego przez uzytkownika.
 import argparse
+
 # time udostepnia funkcje zwiazane z czasem, tutaj uzywana do zmierzenia,
 # ile sekund minelo miedzy kolejnymi klatkami obrazu (do wyliczenia FPS).
 import time

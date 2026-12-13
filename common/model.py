@@ -40,16 +40,19 @@ from __future__ import annotations
 # neuronowych, dzialajacy zarowno na CPU, jak i na GPU (kartach graficznych
 # obslugujacych CUDA, np. RTX PRO Blackwell).
 import torch
+
 # nn (od "neural network") to podmodul torch zawierajacy gotowe "klocki" do
 # budowy sieci neuronowych - warstwy (np. nn.Linear), funkcje straty
 # (np. nn.CrossEntropyLoss) itd.
 from torch import nn
+
 # functional (importowany jako "F" - powszechna konwencja) zawiera funkcje
 # matematyczne uzywane w sieciach neuronowych - tutaj potrzebujemy
 # F.normalize() do zamiany wektora "cech twarzy" na wektor jednostkowy
 # (dlugosci 1), co jest niezbedne, zeby podobienstwo kosinusowe dzialalo
 # poprawnie (patrz oblicz_znormalizowane_cechy ponizej).
 from torch.nn import functional as F
+
 # models to podmodul biblioteki torchvision z gotowymi, popularnymi
 # architekturami sieci neuronowych do przetwarzania obrazu (w tym
 # MobileNetV3-Small uzywana w tym projekcie), czesto razem z wagami

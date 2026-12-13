@@ -98,7 +98,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-
 from flask import Flask, Response, jsonify, render_template, request, send_file
 
 from common import eksperymenty as dziennik
@@ -111,6 +110,7 @@ from common.dane_osob import (
     poprawna_nazwa,
     usun_dane_osoby,
 )
+from common.kontrola_dostepu import wczytaj_polityke, zapisz_polityke
 from common.liveness import (
     DOMYSLNY_PROG as DOMYSLNY_PROG_ZYCIE,
     FOLDER_RAPORTU as FOLDER_RAPORTU_ZYCIE,
@@ -118,7 +118,6 @@ from common.liveness import (
     ocen_zbior as ocen_zbior_zycia,
     policz_zbior as policz_zbior_zycia,
 )
-from common.kontrola_dostepu import wczytaj_polityke, zapisz_polityke
 from common.quizy import (
     eksport_csv as eksport_csv_quizow,
     lista_quizow,
@@ -132,36 +131,34 @@ from common.sandbox import generuj_twarze, wczytaj_metryki
 from common.ustawienia_antyspoofingu import (
     OPISY_PRESETOW as OPISY_PRESETOW_ANTYSPOOFINGU,
     PRESETY_ANTYSPOOFINGU,
-    UstawieniaAntyspoofingu,
     ZAKRESY as ZAKRESY_ANTYSPOOFINGU,
+    UstawieniaAntyspoofingu,
     zbuduj_ustawienia as zbuduj_ustawienia_antyspoofingu,
 )
 from common.ustawienia_treningu import (
     OPISY_PRESETOW as OPISY_PRESETOW_TRENINGU,
     PRESETY_TRENINGU,
-    UstawieniaTreningu,
     ZAKRESY as ZAKRESY_TRENINGU,
+    UstawieniaTreningu,
     zbuduj_ustawienia as zbuduj_ustawienia_treningu,
 )
 from common.xai import FOLDER_TRENINGU, FOLDER_XAI, KORZEN as KORZEN_PROJEKTU
 from gui.camera_stream import (
-    TRYB_ANTYSPOOFING,
     TRYB_DETEKCJA,
-    TRYB_ROZPOZNAWANIE,
     TRYB_ZBIERANIE,
     TRYBY,
     StrumienKamery,
+)
+from gui.eksperymenty import (
+    FOLDER_WYKRESOW as FOLDER_WYKRESOW_EKSPERYMENTOW,
+    PLIK_RAPORTU as PLIK_RAPORTU_EKSPERYMENTOW,
+    MenedzerEksperymentow,
 )
 from gui.ewaluacja import (
     FOLDER_POMYLEK,
     FOLDER_WYKRESOW,
     PLIK_RAPORTU,
     MenedzerEwaluacji,
-)
-from gui.eksperymenty import (
-    FOLDER_WYKRESOW as FOLDER_WYKRESOW_EKSPERYMENTOW,
-    PLIK_RAPORTU as PLIK_RAPORTU_EKSPERYMENTOW,
-    MenedzerEksperymentow,
 )
 from gui.fuzja_zycia import MenedzerFuzjiZycia, status_fuzji
 from gui.karta_modelu import (

@@ -133,8 +133,11 @@ lesson materials stay in Polish on purpose: they are part of the course.
 
 ```powershell
 python -m pytest -q
+python -m pytest --cov --cov-report=term-missing
+python -m ruff check .
 python scripts/audyt_dostepnosci.py
 ```
 
 Tests use synthetic data, `tmp_path` and mocks. They never need a GPU, a
-camera, the internet or files from `common/modele/`.
+camera, the internet or files from `common/modele/`. CI runs lint, tests and
+the coverage threshold defined in `pyproject.toml`.

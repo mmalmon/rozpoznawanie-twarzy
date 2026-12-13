@@ -44,13 +44,16 @@ przelacz_na_venv_jesli_trzeba()
 
 # argparse - obsluga argumentow uruchomieniowych (--val-split, --seed).
 import argparse
+
 # random - generator liczb (i wyborow) pseudolosowych z biblioteki
 # standardowej Pythona; uzywamy go do losowego, ale powtarzalnego
 # przemieszania zdjec przed podzialem na train/val/test.
 import random
+
 # shutil - operacje na plikach wyzszego poziomu: kopiowanie (copy2) i
 # usuwanie calych folderow z zawartoscia (rmtree).
 import shutil
+
 # Path - obiektowa reprezentacja sciezek plikow/folderow.
 from pathlib import Path
 

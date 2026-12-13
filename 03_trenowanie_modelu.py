@@ -68,9 +68,11 @@ przelacz_na_venv_jesli_trzeba()
 
 # argparse - obsluga argumentow uruchomieniowych (--margines-bezpieczenstwa itd.).
 import argparse
+
 # json - zapis wzorcow tozsamosci (embeddingow) i progow w czytelnym,
 # tekstowym formacie, ktory potem odczyta skrypt 04.
 import json
+
 # Path - obiektowa reprezentacja sciezek plikow/folderow.
 from pathlib import Path
 
@@ -78,10 +80,12 @@ from pathlib import Path
 # wielowymiarowych), tutaj uzywany wylacznie do "odczytu" (inferencji) -
 # nie trenujemy juz zadnej sieci w tym skrypcie.
 import torch
+
 # DataLoader automatycznie dzieli caly zbior danych na mniejsze paczki
 # (batch) i w tle rownolegle wczytuje/przygotowuje kolejne paczki - tutaj
 # przyspiesza to liczenie embeddingow dla setek zdjec naraz.
 from torch.utils.data import DataLoader
+
 # datasets.ImageFolder automatycznie wczytuje zdjecia z folderow (klasa =
 # nazwa podfolderu). Wspolne przeksztalcenie obrazu pochodzi z common.model.
 from torchvision import datasets, transforms
@@ -89,9 +93,9 @@ from torchvision import datasets, transforms
 from common.model import (
     WERSJA_PRZYGOTOWANIA_OBRAZU,
     oblicz_znormalizowane_cechy,
+    pobierz_urzadzenie,
     policz_podobienstwa_wzorca,
     przygotuj_przeksztalcenie,
-    pobierz_urzadzenie,
     zbuduj_ekstraktor_cech,
 )
 from common.ustawienia_treningu import (

@@ -144,7 +144,6 @@ def cechy_uczone(twarz_bgr: np.ndarray) -> dict:
     )
     szary = cv2.cvtColor(obraz, cv2.COLOR_BGR2GRAY)
     szary_f = szary.astype(np.float32)
-    hsv = cv2.cvtColor(obraz, cv2.COLOR_BGR2HSV)
     lab = cv2.cvtColor(obraz, cv2.COLOR_BGR2LAB)
 
     # Cechy z heurystyki (ostrość, widmo, nasycenie, kontrast).

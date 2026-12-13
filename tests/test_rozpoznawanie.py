@@ -20,9 +20,9 @@ from common.model import (
     przygotuj_przeksztalcenie,
 )
 from common.rozpoznawanie import (
+    NAZWA_NIEZNANEJ,
     BrakWzorcowError,
     NiepoprawneWzorceError,
-    NAZWA_NIEZNANEJ,
     ocen_kandydatow,
     przygotuj_obrazy_kamery,
     rozpoznaj_twarz,

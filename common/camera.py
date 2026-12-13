@@ -36,6 +36,7 @@ from __future__ import annotations
 # wylaczenia automatycznego skalowania DPI okien naszej aplikacji (patrz
 # ustaw_swiadomosc_dpi() ponizej).
 import ctypes
+
 # sys - uzywamy tylko do sprawdzenia, czy program dziala na Windows
 # (sys.platform) - funkcja DPI ponizej jest specyficzna dla tego systemu.
 import sys
@@ -47,7 +48,6 @@ import sys
 # "list[int]" zamiast starszego "List[int]") nawet na starszych wersjach
 # Pythona. To nie zmienia dzialania programu - tylko ulatwia czytanie kodu
 # i podpowiedzi w edytorze.
-
 # dataclass to "dekorator" (funkcja ozdabiajaca inna funkcje/klase) z
 # biblioteki standardowej Pythona. Automatycznie generuje dla naszej klasy
 # metody takie jak __init__ (konstruktor) czy __repr__ (wyswietlanie),
@@ -60,6 +60,7 @@ from dataclasses import dataclass
 # projektu - obsluguje kamere, przetwarzanie obrazu i (w common/face_detector.py)
 # detekcje twarzy.
 import cv2
+
 # numpy - typ tablicy obrazu uzywany w adnotacjach typu funkcji pomocniczych.
 import numpy as np
 

@@ -1,0 +1,49 @@
+# Konfiguracja narzędzi deweloperskich.
+#
+# Projekt nie jest instalowany jako pakiet — plik trzyma ustawienia ruff,
+# pytest i coverage, żeby CI i lokalne środowisko działały tak samo.
+# Zależności runtime są nadal w requirements.txt.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["."]
+extend-exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    "build",
+    "dist",
+    "data",
+    "models",
+    "common/modele",
+]
+
+[tool.ruff.lint]
+# Świadomie zaczynamy od klasycznego zestawu: błędy, importy i styl.
+# Nowe reguły można dodawać stopniowo, bez przepisywania całego projektu.
+select = ["E", "F", "W", "I"]
+# E402: skrypty najpierw dodają katalog projektu do sys.path, potem importują.
+# E501: długość linii pilnujemy w nowym kodzie, ale nie blokujemy starszych plików.
+ignore = ["E402", "E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["common", "detection", "gui", "projekt"]
+# Trzymaj aliasy razem w jednym bloku, np. `from x import A as B, C as D`.
+combine-as-imports = true
+
+[tool.coverage.run]
+source = ["common", "projekt", "gui", "detection"]
+branch = false
+
+[tool.coverage.report]
+# Próg jest celowo konserwatywny: projekt zawiera dużo kodu GUI i kamer,
+# którego testy jednostkowe nie uruchamiają. Podnosimy go wraz z nowymi testami.
+fail_under = 55
+show_missing = true
+skip_covered = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise SystemExit",
+]

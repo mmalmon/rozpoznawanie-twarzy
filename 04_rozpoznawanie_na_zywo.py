@@ -39,18 +39,22 @@ przelacz_na_venv_jesli_trzeba()
 
 # argparse - obsluga argumentow uruchomieniowych (--kamera, --korekta-progu itd.).
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+
 # sys - sprawdzenie, czy program dziala w interaktywnym terminalu (przed
 # pytaniem o usuniecie danych osoby po zakonczeniu podgladu).
 import sys
+
 # time - do mierzenia FPS (klatek na sekunde).
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 # cv2 - OpenCV: obsluga kamery, rysowanie ramek/tekstu, konwersja kolorow.
 import cv2
+
 # torch - glowny silnik PyTorch, tu uzywany do uruchomienia zamrozonego
 # ekstraktora cech na obrazie z kamery (tzw. inferencja).
 import torch
+
 from common.camera import dopasuj_do_ekranu, otworz_kamere, wybierz_kamere_interaktywnie
 from common.dane_osob import (
     lista_osob,
@@ -61,6 +65,7 @@ from common.dane_osob import (
 from common.emotions import RozpoznawaczEmocji
 from common.face_detector import DetektorTwarzy, WykrytaTwarz
 from common.model import pobierz_urzadzenie, zbuduj_ekstraktor_cech
+
 # Wspolna logika rozpoznawania (ta sama, ktorej uzywa panel GUI):
 # wczytanie wzorcow, dopasowanie do osob i analiza pojedynczej klatki.
 from common.rozpoznawanie import (

@@ -29,6 +29,7 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
+            pyproject.toml
 
       - name: Zainstaluj PyTorch CPU
         run: |
@@ -40,5 +41,8 @@ jobs:
           pip install numpy opencv-python-headless pillow flask scikit-learn matplotlib
           pip install -r requirements-dev.txt
 
-      - name: Uruchom testy
-        run: python -m pytest -q
+      - name: Sprawdź styl (ruff)
+        run: python -m ruff check .
+
+      - name: Uruchom testy z pokryciem
+        run: python -m pytest -q --cov --cov-report=term-missing

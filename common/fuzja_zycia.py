@@ -38,9 +38,9 @@ from common.imgio import wczytaj_obraz
 from common.liveness import FOLDER_PROBEK, ocen_zycie
 from common.metryki import krzywa_i_eer
 from common.uczony_antyspoofing import (
+    DOMYSLNY_SEED,
     BrakDanych,
     BrakModeluUczonego,
-    DOMYSLNY_SEED,
     metryki_binarne,
     ocen_zycie_uczony,
     podziel_probki,

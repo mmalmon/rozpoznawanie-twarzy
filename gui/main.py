@@ -47,8 +47,8 @@ except ImportError as blad:  # pragma: no cover - zależne od środowiska
         "    python gui/tkinter_app.py"
     ) from blad
 
-from common.rejestr import RejestrObecnosci
 from common.audyt_dostepu import AudytDostepu
+from common.rejestr import RejestrObecnosci
 from gui.camera_stream import StrumienKamery
 from gui.rozpoznawanie import SilnikRozpoznawania
 from gui.server import utworz_aplikacje

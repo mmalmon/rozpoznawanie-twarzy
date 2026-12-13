@@ -37,7 +37,7 @@ przelacz_na_venv_jesli_trzeba()
 import cv2
 from PIL import Image, ImageTk
 
-from common.camera import wykryj_dostepne_kamery, otworz_kamere
+from common.camera import otworz_kamere, wykryj_dostepne_kamery
 from src.detection.detector import detect_face
 
 SZEROKOSC_KAMERY = 1280

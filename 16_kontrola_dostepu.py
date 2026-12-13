@@ -42,8 +42,8 @@ przelacz_na_venv_jesli_trzeba()
 import argparse
 from pathlib import Path
 
-from common.audyt_dostepu import AudytDostepu, PLIK_AUDYTU
-from common.fuzja_zycia import status_reguly as status_fuzji
+from common.audyt_dostepu import PLIK_AUDYTU, AudytDostepu
+from common.fuzja_zycia import status_reguly as status_fuzji, wczytaj_regule
 from common.imgio import wczytaj_obraz
 from common.kontrola_dostepu import (
     METODY_ZYCIE,
@@ -64,7 +64,6 @@ from common.uczony_antyspoofing import (
     status_modelu as status_modelu_uczonego,
     wczytaj_model,
 )
-from common.fuzja_zycia import wczytaj_regule
 
 
 def _ascii(tekst: str) -> str:

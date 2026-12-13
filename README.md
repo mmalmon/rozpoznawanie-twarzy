@@ -239,7 +239,8 @@ rozpoznawanie twarzy/
 │   ├── test_rejestr.py          # rejestr obecności w tymczasowej bazie SQLite
 │   ├── test_rozpoznawanie.py    # wzorce, progi i przygotowanie obrazu
 │   └── test_xai.py              # podobieństwo prototypów i mapa okluzji
-├── .github/workflows/testy.yml  # CI: testy przy każdym push i pull request
+├── .github/workflows/testy.yml  # CI: lint, testy i próg pokrycia
+├── pyproject.toml               # konfiguracja ruff, coverage i metadanych
 ├── pytest.ini                   # konfiguracja pytest
 ├── requirements-dev.txt         # zależności tylko do testów
 ├── requirements.txt
@@ -442,7 +443,7 @@ lit. f); patrz uwagi o prywatności wyżej.
 
 ## Testy automatyczne i CI
 
-Projekt ma ponad 130 testów `pytest`, które nie potrzebują kamery, GPU ani
+Projekt ma ponad 450 testów `pytest`, które nie potrzebują kamery, GPU ani
 prawdziwych zdjęć uczniów. To pierwsza linia obrony przed sytuacją, w której
 poprawka jednego kroku po cichu psuje inny — np. zmiana progu w rejestrze
 albo formatu pliku wzorców.
@@ -490,8 +491,14 @@ Przydatne warianty:
 # tylko jeden plik, z nazwami testów
 python -m pytest tests/test_metryki.py -v
 
-# pokrycie kodu (co testy naprawdę uruchamiają)
-python -m pytest --cov=common --cov=gui --cov-report=term-missing
+# pokrycie kodu (progi i zakresy są w pyproject.toml)
+python -m pytest --cov --cov-report=term-missing
+
+# styl i kolejność importów
+python -m ruff check .
+
+# automatyczne poprawki bezpiecznych uwag
+python -m ruff check . --fix
 
 # zatrzymaj się na pierwszym błędzie
 python -m pytest -x
@@ -499,16 +506,16 @@ python -m pytest -x
 
 Testy nie zapisują nic w `data/` ani `models/`: używają katalogów
 tymczasowych (`tmp_path`), a strumień kamery i silnik modelu są podstawiane
-przez proste obiekty testowe. Dzięki temu cały zestaw trwa kilka sekund i nie
-wymaga GPU.
+przez proste obiekty testowe. Dzięki temu cały zestaw nie wymaga GPU.
 
 ### CI na GitHubie
 
 Plik [`.github/workflows/testy.yml`](.github/workflows/testy.yml) uruchamia
-`pytest` po każdym pushu do `main` i przy każdym pull requeście. CI używa
-Ubuntu, Pythona 3.12, lekkiego PyTorcha CPU oraz `opencv-python-headless` —
-czyli środowiska bez karty graficznej i bez kamery. Zielony znaczek przy
-commicie oznacza, że testy przeszły.
+`ruff` i `pytest --cov` po każdym pushu do `main` i przy każdym pull
+requeście. CI używa Ubuntu, Pythona 3.12, lekkiego PyTorcha CPU oraz
+`opencv-python-headless` — czyli środowiska bez karty graficznej i bez
+kamery. Zielony znaczek przy commicie oznacza, że lint, testy i próg
+pokrycia (obecnie 55%) przeszły.
 
 ### Jak dodać własny test
 

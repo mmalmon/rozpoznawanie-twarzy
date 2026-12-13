@@ -1045,7 +1045,6 @@ def zbuduj_karte(
     liczba_osob = len(model.get("osoby") or [])
     liczba_zdjec_test = dane.get("suma", {}).get("test", 0)
     zycie_prawdziwe = dane.get("zycie", {}).get("prawdziwe", {})
-    zycie_demo = dane.get("zycie", {}).get("demo", {})
     ma_prawdziwe_zycie = bool(
         zycie_prawdziwe.get("zywe") and zycie_prawdziwe.get("atak")
     )

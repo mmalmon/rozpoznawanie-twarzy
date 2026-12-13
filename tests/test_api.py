@@ -15,7 +15,6 @@ import pytest
 import gui.server as serwer
 from common.audyt_dostepu import AudytDostepu
 from common.rejestr import RejestrObecnosci
-from gui.camera_stream import TRYB_ZBIERANIE
 from gui.server import utworz_aplikacje
 
 

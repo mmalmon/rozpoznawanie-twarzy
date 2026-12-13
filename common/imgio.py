@@ -25,6 +25,7 @@ from pathlib import Path
 # (imencode/imdecode dzialaja na danych w pamieci, wiec omijaja blad z
 # polskimi znakami w sciezce, opisany w docstringu modulu ponizej).
 import cv2
+
 # numpy - biblioteka do tablic liczbowych; jej funkcje tofile()/fromfile()
 # to zwykly, w pelni obslugujacy Unicode zapis/odczyt pliku przez Pythona
 # (w odroznieniu od zawodnych funkcji cv2.imwrite/cv2.imread na Windows).

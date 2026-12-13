@@ -13,7 +13,6 @@ import pytest
 
 from common.active_liveness import (
     STAN_GOTOWE,
-    STAN_KALIBRACJA,
     STAN_MRUGNIJ,
     STAN_NIEUDANY,
     STAN_OBROC,
