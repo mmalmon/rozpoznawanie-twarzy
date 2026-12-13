@@ -289,6 +289,15 @@
     tabelaPorownaniaDziennika: document.getElementById('tabelaPorownaniaDziennika'),
     dziennikPorownanieOpis: document.getElementById('dziennikPorownanieOpis'),
 
+    viewPorownanieModeli: document.getElementById('viewPorownanieModeli'),
+    badgePorownaniaModeli: document.getElementById('badgePorownaniaModeli'),
+    progPorownania: document.getElementById('progPorownania'),
+    progPorownaniaWartosc: document.getElementById('progPorownaniaWartosc'),
+    btnPorownajModele: document.getElementById('btnPorownajModele'),
+    statusPorownaniaModeli: document.getElementById('statusPorownaniaModeli'),
+    tabelaPorownaniaModeli: document.getElementById('tabelaPorownaniaModeli'),
+    macierzePorownaniaModeli: document.getElementById('macierzePorownaniaModeli'),
+
     viewTestTrudny: document.getElementById('viewTestTrudny'),
     badgeTestTrudny: document.getElementById('badgeTestTrudny'),
     etapTestTrudny: document.getElementById('etapTestTrudny'),
@@ -478,6 +487,11 @@
     dziennik: {
       tytul: 'Dziennik eksperymentów',
       podtytul: 'Zapisane runy: konfiguracja, metryki, artefakty i porównanie',
+      kamera: false,
+    },
+    'porownanie-modeli': {
+      tytul: 'Porównanie modeli',
+      podtytul: 'Trzy metody, macierze pomyłek i FAR/FRR przy wspólnym progu',
       kamera: false,
     },
     'test-trudny': {
@@ -886,6 +900,7 @@
     el.viewEwaluacja.classList.toggle('d-none', nazwa !== 'ewaluacja');
     el.viewEksperymenty.classList.toggle('d-none', nazwa !== 'eksperymenty');
     el.viewDziennik.classList.toggle('d-none', nazwa !== 'dziennik');
+    el.viewPorownanieModeli.classList.toggle('d-none', nazwa !== 'porownanie-modeli');
     el.viewTestTrudny.classList.toggle('d-none', nazwa !== 'test-trudny');
     el.viewOdpornosc.classList.toggle('d-none', nazwa !== 'odpornosc');
     el.viewKartaModelu.classList.toggle('d-none', nazwa !== 'karta-modelu');
@@ -926,6 +941,8 @@
       await odswiezRaportEksperymentow();
     } else if (nazwa === 'dziennik') {
       await odswiezDziennik();
+    } else if (nazwa === 'porownanie-modeli') {
+      await odswiezPorownanieModeli();
     } else if (nazwa === 'test-trudny') {
       await odswiezTestTrudny();
       await odswiezRaportTestuTrudnego();
@@ -4151,6 +4168,105 @@
     }
   }
 
+  // --------------------------------------------------- porownanie modeli
+  function renderujMacierzePorownania(wynik) {
+    const metody = wynik.metody || [];
+    const klasy = wynik.klasy || [];
+    const skrot = (nazwa) => String(nazwa).replace(/^osoba_/, '');
+
+    if (!metody.length || !klasy.length) {
+      el.macierzePorownaniaModeli.innerHTML = '';
+      return;
+    }
+
+    el.macierzePorownaniaModeli.innerHTML = metody
+      .map((metoda) => {
+        const naglowek = klasy
+          .map(
+            (klasa) =>
+              `<th scope="col" class="small">${escapeHtml(skrot(klasa))}</th>`,
+          )
+          .join('');
+        const wiersze = (metoda.macierz || [])
+          .map(
+            (wiersz, indeks) =>
+              `<tr><th scope="row" class="small">${escapeHtml(
+                skrot(klasy[indeks] || ''),
+              )}</th>` +
+              wiersz
+                .map(
+                  (wartosc) =>
+                    `<td class="small text-mono">${Number(wartosc) || 0}</td>`,
+                )
+                .join('') +
+              '</tr>',
+          )
+          .join('');
+        return (
+          '<div class="col-12 col-xl-4">' +
+          '<div class="card app-card h-100">' +
+          `<div class="card-header small fw-semibold">${escapeHtml(metoda.nazwa)}</div>` +
+          '<div class="card-body table-responsive">' +
+          '<table class="table table-sm table-bordered text-center mb-0">' +
+          `<thead><tr><th scope="col" class="small">prawda \\ pred.</th>${naglowek}</tr></thead>` +
+          `<tbody>${wiersze}</tbody></table>` +
+          '<div class="small text-muted mt-2">Wiersze: prawdziwa osoba. Kolumny: predykcja modelu.</div>' +
+          '</div></div></div>'
+        );
+      })
+      .join('');
+  }
+
+  function renderujPorownanieModeli(wynik) {
+    const metody = wynik.metody || [];
+    el.tabelaPorownaniaModeli.innerHTML = metody.length
+      ? metody
+          .map(
+            (metoda) =>
+              `<tr>
+                 <td class="small fw-semibold">${escapeHtml(metoda.nazwa)}</td>
+                 <td class="small text-mono">${formatujProcent(metoda.accuracy)}</td>
+                 <td class="small text-mono">${formatujProcent(metoda.f1_macro)}</td>
+                 <td class="small text-mono">${formatujProcent(metoda.far)}</td>
+                 <td class="small text-mono">${formatujProcent(metoda.frr)}</td>
+               </tr>`,
+          )
+          .join('')
+      : '<tr><td colspan="5" class="text-muted small">Brak wyników.</td></tr>';
+    renderujMacierzePorownania(wynik);
+  }
+
+  async function odswiezPorownanieModeli() {
+    const prog = Number(el.progPorownania.value) || 0.6;
+    el.progPorownaniaWartosc.textContent = formatuj(prog, 2);
+    el.badgePorownaniaModeli.textContent = 'Liczę…';
+    el.badgePorownaniaModeli.className = 'badge text-bg-warning ms-auto';
+    el.statusPorownaniaModeli.textContent =
+      'Trenuję trzy metody na syntetycznych danych…';
+    el.btnPorownajModele.disabled = true;
+    try {
+      const dane = await pobierz(
+        `/api/porownanie-modeli?prog=${prog.toFixed(2)}`,
+      );
+      const wynik = dane.wynik || {};
+      renderujPorownanieModeli(wynik);
+      el.badgePorownaniaModeli.textContent = 'Gotowe';
+      el.badgePorownaniaModeli.className = 'badge text-bg-success ms-auto';
+      el.statusPorownaniaModeli.textContent =
+        `${wynik.liczba_zdjec || 0} zdjęć, ` +
+        `${wynik.liczba_klas || 0} klas, próg ${formatuj(prog, 2)}.`;
+    } catch (blad) {
+      el.badgePorownaniaModeli.textContent = 'Błąd';
+      el.badgePorownaniaModeli.className = 'badge text-bg-danger ms-auto';
+      el.statusPorownaniaModeli.textContent = blad.message;
+      el.tabelaPorownaniaModeli.innerHTML =
+        `<tr><td colspan="5" class="text-muted small">${escapeHtml(blad.message)}</td></tr>`;
+      el.macierzePorownaniaModeli.innerHTML = '';
+    } finally {
+      el.btnPorownajModele.disabled = false;
+    }
+  }
+
   // -------------------------------------------------------- odpornosc
   function renderOdpornosc(dane) {
     const [opis, klasa] = OPIS_ODPORNOSCI[dane.stan] || OPIS_ODPORNOSCI.bezczynny;
@@ -5556,6 +5672,14 @@
       if (przycisk) {
         pokazRunDziennika(przycisk.dataset.runPokaz);
       }
+    });
+
+    el.btnPorownajModele.addEventListener('click', odswiezPorownanieModeli);
+    el.progPorownania.addEventListener('input', () => {
+      el.progPorownaniaWartosc.textContent = formatuj(
+        el.progPorownania.value,
+        2,
+      );
     });
 
     document.querySelectorAll('.nav-link[data-view]').forEach((przycisk) => {

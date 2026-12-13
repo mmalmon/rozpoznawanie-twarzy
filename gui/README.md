@@ -51,7 +51,8 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 | **Trening** | Uruchamia `02_podzial_danych.py` (train/val/test), a potem `03_trenowanie_modelu.py --postep` w osobnym procesie. Pasek postępu, etap, log i przycisk **Przerwij**. |
 | **Ewaluacja** | Uruchamia `07_ewaluacja.py --postep` w osobnym procesie. Pokazuje accuracy, FAR/FRR, EER, AUC, **95% przedziały ufności**, metryki na osobę, porównanie metod, wykresy PNG i galerię pomyłek. |
 | **Eksperymenty** | Uruchamia `08_eksperymenty.py --postep` w osobnym procesie. Pokazuje wpływ liczby zdjęć, jasności, `k` w k-NN i progu decyzyjnego: tabelę wyników (z kolumną CI accuracy), cztery wykresy i automatyczne wnioski. |
-| **Dziennik eksperymentów** | Czyta lokalny katalog `wyniki/runs/`: lista zapisanych runów (ID, czas, nazwa, metryki, commit), szczegóły konfiguracji i metryk, podgląd artefaktów (PNG/JSON) oraz porównanie metryk 2–6 runów w jednej tabeli. Bez kamery i bez danych osobowych. |
+| **Dziennik eksperymentów** | Czyta lokalny katalog `wyniki/runs/`: lista zapisanych runów (ID, czas, nazwa, metryki, commit), szczegóły konfiguracji i metryk, podgląd artefaktów (PNG/JSON) oraz porównanie metryk 2-6 runów w jednej tabeli. Bez kamery i bez danych osobowych. |
+| **Porównanie modeli** | Trenuje na tych samych syntetycznych twarzach trzy metody: regresję logistyczną, 1-NN i małą sieć MLP. Pokazuje accuracy, F1 macro, FAR/FRR przy wybranym progu oraz trzy macierze pomyłek obok siebie. Próg zmienia się suwakiem; bez kamery i bez danych osobowych. |
 | **Test trudny** | Uruchamia `09_test_trudny.py --postep --folder data/raw_test`. Pokazuje wynik na zdjęciach z innych warunków, porównanie z łatwym testem z `07`, metryki na osobę, CI i wykresy. |
 | **Test odporności** | Uruchamia `17_odpornosc.py --postep`. Nakłada na zdjęcia testowe ciemność, jasność, rozmycie, JPEG, szum, niską rozdzielczość, obrót i przycięty kadr. Pokazuje accuracy/FAR/FRR/EER/AUC, spadek względem oryginału, opcjonalny test życia, wnioski i wykresy. |
 | **Karta modelu** | Uruchamia `18_karta_modelu.py --postep`. Zbiera raporty 07–17 w jeden dokument: przeznaczenie, dane, metryki, ryzyka, checklistę odpowiedzialnego AI, wnioski i rekomendacje. Pokazuje gotowość dokumentacyjną, tabelę źródeł (w tym oznaczenia demo i braki), wykres gotowości oraz podgląd/pobranie Markdown. |
@@ -271,6 +272,8 @@ GET  /api/dziennik/lista            lista runów z wyniki/runs
 GET  /api/dziennik/run/<id>         szczegóły jednego runu
 GET  /api/dziennik/porownaj         tabela metryk (?ids=id1,id2)
 GET  /api/dziennik/artefakt/<id>/<plik>  artefakt PNG/JSON z runu
+
+GET  /api/porownanie-modeli          trzy metody, macierze i FAR/FRR (?prog=0.6)
 
 GET  /api/test-trudny/status       stan testu trudnego (etap, %, log)
 POST /api/test-trudny/start        uruchom 09_test_trudny.py

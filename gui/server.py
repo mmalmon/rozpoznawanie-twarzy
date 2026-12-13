@@ -868,6 +868,39 @@ def utworz_aplikacje(
             )
         return send_file(plik, mimetype="image/png", max_age=0)
 
+    @aplikacja.get("/api/porownanie-modeli")
+    def porownanie_modeli():
+        from common.porownanie_modeli import porownaj_modele, wczytaj_dane
+
+        prog = request.args.get("prog", default=0.6, type=float)
+        if prog is None or not 0.05 <= prog <= 0.99:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Próg musi być liczbą w zakresie 0.05-0.99.",
+                    }
+                ),
+                400,
+            )
+        try:
+            X, y, klasy = wczytaj_dane(FOLDER_SANDBOX)
+            wynik = porownaj_modele(X, y, prog=prog)
+        except ValueError as blad:
+            return jsonify({"ok": False, "komunikat": str(blad)}), 400
+        except Exception as blad:  # noqa: BLE001 - panel nie może się wywrócić
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": f"Nie udało się porównać modeli: {blad}",
+                    }
+                ),
+                500,
+            )
+        wynik["klasy"] = klasy
+        return jsonify({"ok": True, "wynik": wynik})
+
     @aplikacja.post("/api/sandbox/lab3")
     def sandbox_lab3():
         skrypt = KORZEN_PROJEKTU / "scripts" / "lab_03_embeddingi.py"

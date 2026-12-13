@@ -854,3 +854,34 @@ def test_dziennik_porownaj(klient, monkeypatch, tmp_path):
 
     za_duzo = klient.get("/api/dziennik/porownaj?ids=a,b,c,d,e,f,g")
     assert za_duzo.status_code == 400
+
+
+def test_api_porownanie_modeli(klient, monkeypatch, tmp_path):
+    from common.sandbox import generuj_twarze
+
+    katalog = tmp_path / "sandbox"
+    generuj_twarze(
+        katalog=katalog, osoby=3, zdjec_na_osobe=6, seed=2, rozmiar=64
+    )
+    monkeypatch.setattr(serwer, "FOLDER_SANDBOX", katalog)
+
+    odpowiedz = klient.get("/api/porownanie-modeli?prog=0.5")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    wynik = dane["wynik"]
+    assert wynik["klasy"] == ["osoba_01", "osoba_02", "osoba_03"]
+    assert len(wynik["metody"]) == 3
+    for metoda in wynik["metody"]:
+        assert 0.0 <= metoda["accuracy"] <= 1.0
+        assert len(metoda["macierz"]) == 3
+
+    zly_prog = klient.get("/api/porownanie-modeli?prog=2")
+    assert zly_prog.status_code == 400
+
+
+def test_api_porownanie_modeli_bez_danych(klient, monkeypatch, tmp_path):
+    monkeypatch.setattr(serwer, "FOLDER_SANDBOX", tmp_path / "brak")
+    odpowiedz = klient.get("/api/porownanie-modeli")
+    assert odpowiedz.status_code == 400
+    assert "metryki" in odpowiedz.get_json()["komunikat"].lower()

@@ -642,6 +642,12 @@ python -m projekt runs list
 Ten sam dziennik jest też w panelu: zakładka **Dziennik eksperymentów**
 pokazuje listę runów, szczegóły z artefaktami i porównanie 2–6 runów.
 
+Zakładka **Porównanie modeli** trenuje na tych samych danych trzy metody
+(regresja logistyczna, 1-NN i mała sieć MLP), pokazuje accuracy, F1 macro,
+FAR/FRR przy wybranym progu oraz trzy macierze pomyłek obok siebie. Suwak
+progu pozwala zobaczyć, jak fałszywe akceptacje i odrzucenia zmieniają się
+razem — bez kamery i bez danych osobowych.
+
 #### Notebooki laboratoryjne
 
 Dla uczniów, którzy wolą pracę krok po kroku w Jupyter Lab albo VS Code,
