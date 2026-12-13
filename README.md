@@ -619,6 +619,18 @@ liczba etykiet potrzebna do osiągnięcia progu oraz raport z pytaniami do
 dyskusji. Przy małej liczbie zdjęć różnica może być przypadkiem — to część
 lekcji, nie błąd.
 
+Każde laboratorium możesz uruchomić i automatycznie sprawdzić jednym
+poleceniem:
+
+```powershell
+python -m projekt lab 1 --sprawdz
+python -m projekt lab 6 --sprawdz --json
+```
+
+Kontrola sprawdza strukturę raportu JSON (pola, zakresy 0–1, macierze,
+przedziały ufności), a nie „dobroć” wyniku. `--tylko-sprawdz` sprawdza
+istniejący raport bez ponownego uruchamiania laboratorium.
+
 Jeśli chcesz porównywać warianty, dodaj `--zapisz-run` do laboratorium i użyj
 dziennika:
 

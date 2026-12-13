@@ -48,6 +48,10 @@ python 18_karta_modelu.py
 # antyspoofing
 python 14_uczony_antyspoofing.py --trening
 
+# laboratoria sandbox i ich sprawdzanie
+python -m projekt lab 1 --sprawdz
+python -m projekt lab 6 --sprawdz --json
+
 # watchdog zasobów (podgląd / wykonanie)
 python scripts/watchdog.py --dry-run
 python scripts/watchdog.py --yes

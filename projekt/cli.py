@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from projekt.cleanup import uruchom_cleanup
 from projekt.demo import uruchom_demo
 from projekt.doctor import uruchom_doctor
+from projekt.labs import uruchom_lab
 from projekt.nauczyciel import uruchom_nauczyciel
 from projekt.pilotaz import uruchom_pilotaz
 from projekt.runs import uruchom_runs
@@ -24,6 +25,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
             "Narzędzia startowe projektu „Rozpoznawanie twarzy”: "
             "doctor sprawdza środowisko, sprzet podpowiada tryb pracy, "
             "demo generuje dane syntetyczne, cleanup czyści dane po lekcji, "
+            "lab uruchamia i sprawdza laboratoria sandbox, "
             "nauczyciel tworzy raport z quizów, pilotaz podsumowuje wyniki "
             "testu pre/post i SUS."
         ),
@@ -59,6 +61,12 @@ def zbuduj_parser() -> argparse.ArgumentParser:
         help="Usuń dane osobowe, modele, logi i wyniki (domyślnie dry-run).",
     )
     cleanup.add_argument("argumenty", nargs=argparse.REMAINDER)
+
+    lab = podkomendy.add_parser(
+        "lab",
+        help="Uruchom laboratorium 1–6 i opcjonalnie sprawdź jego raport.",
+    )
+    lab.add_argument("argumenty", nargs=argparse.REMAINDER)
 
     demo = podkomendy.add_parser(
         "demo",
@@ -123,6 +131,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return uruchom_pilotaz(ogon())
     if argumenty.komenda == "cleanup":
         return uruchom_cleanup(ogon())
+    if argumenty.komenda == "lab":
+        return uruchom_lab(ogon())
     if argumenty.komenda == "demo":
         if nieznane:
             parser.error(f"Nieznane argumenty: {' '.join(nieznane)}")

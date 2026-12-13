@@ -210,6 +210,20 @@ wszystkie komórki na katalogu tymczasowym:
 python -m pytest -q tests/test_notebooks.py
 ```
 
+## Sprawdzanie laboratoriów
+
+Zamiast ręcznie otwierać JSON, uruchom laboratorium i jego kontrolę:
+
+```powershell
+python -m projekt lab 1 --sprawdz
+python -m projekt lab 1 --sprawdz --json
+python -m projekt lab 1 --tylko-sprawdz
+```
+
+Kontrola sprawdza strukturę raportu: wymagane pola, zakresy metryk 0–1,
+macierz pomyłek, przedziały ufności i monotoniczność krzywej. Nie ocenia,
+czy wynik jest „dobry” — od tego są pytania do dyskusji i nauczyciel.
+
 ## Raport nauczyciela z quizów
 
 Po lekcji lub dziale:

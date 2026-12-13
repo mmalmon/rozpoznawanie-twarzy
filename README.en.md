@@ -88,6 +88,13 @@ sandbox on first run. See [`notebooks/README.md`](notebooks/README.md).
 `python -m pytest -q tests/test_notebooks.py` checks their structure and
 executes all code cells in CI.
 
+Run a lab and check its JSON report in one command:
+
+```powershell
+python -m projekt lab 1 --sprawdz
+python -m projekt lab 6 --sprawdz --json
+```
+
 ## 5. Teacher report and grades
 
 ```powershell
