@@ -158,6 +158,6 @@ nadzór?
 ## Jak wybrać temat
 
 - Klasy początkujące: 1, 3, 10.
-- Klasy po labach 01–05: 2, 4, 5, 6.
+- Klasy po labach 01–06: 2, 4, 5, 6.
 - Projekty ambitne: 7, 8, 9.
 - Tematy można łączyć, ale każdy projekt musi mieć jedno pytanie badawcze.

@@ -77,6 +77,7 @@ python 03_trenowanie_modelu.py --preset niski
 | 03 | `python scripts/lab_03_embeddingi.py` | Embeddings, k-NN and distance thresholds |
 | 04 | `python scripts/lab_04_bias.py` | Subgroup accuracy and Wilson confidence intervals |
 | 05 | `python scripts/lab_05_red_team.py` | Simulated attacks on synthetic faces |
+| 06 | `python scripts/lab_06_aktywne_uczenie.py` | Active learning vs random sampling of labels |
 
 Each lab writes a JSON/PNG report under `data/sandbox/wyniki/` or
 `wyniki/`. Nothing is uploaded.

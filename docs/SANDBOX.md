@@ -153,6 +153,44 @@ To ćwiczenie uczy odporności i etyki. Ataki wykonujemy **wyłącznie** na
 syntetycznych danych z sandboxa. Wynik nie dowodzi, że prawdziwy system
 jest bezpieczny lub niebezpieczny.
 
+## Lab 06 — aktywne uczenie: czy warto oznaczać „trudne” zdjęcia?
+
+```powershell
+python scripts/lab_06_aktywne_uczenie.py --dane data/sandbox
+```
+
+Co robi:
+
+- dzieli syntetyczne twarze na zbiór treningowy i testowy,
+- zaczyna od kilku etykiet na klasę, a resztę zdjęć traktuje jako
+  nieoznaczoną pulę,
+- porównuje dwie strategie dokładania etykiet:
+  - **losową** — przypadkowe zdjęcia z puli,
+  - **aktywną** — zdjęcia, dla których model ma najniższą pewność,
+- po każdej rundzie mierzy accuracy na tym samym zbiorze testowym,
+- zapisuje `wyniki/lab_06.json`, wykres `wyniki/lab_06_aktywne_uczenie.png`
+  i `wyniki/lab_06_raport.md`,
+- wskazuje, ile etykiet potrzebowała każda strategia, żeby osiągnąć
+  zadany próg accuracy (`--cel`, domyślnie 0.9).
+
+To laboratorium uczy, że **etykieta też jest kosztem**. Aktywne uczenie
+stara się wybierać przykłady najbardziej informacyjne, ale przy małej
+liczbie zdjęć różnica może być przypadkiem. Krzywe mogą się przecinać —
+jeden przebieg nie dowodzi, że jedna strategia jest zawsze lepsza.
+
+Parametry przydatne na lekcji:
+
+```powershell
+python scripts/lab_06_aktywne_uczenie.py --dane data/sandbox ^
+  --start-na-klase 2 --batch 4 --cel 0.85
+```
+
+- `--start-na-klase` — ile etykiet każdej osoby mamy na start,
+- `--batch` — ile zdjęć dokładamy w jednej rundzie,
+- `--cel` — próg accuracy, przy którym porównujemy liczbę etykiet,
+- `--max-etykiet` — limit łącznej liczby etykiet (domyślnie cały trening),
+- `--zapisz-run` — zapis wyniku w dzienniku `wyniki/runs/`.
+
 ## Raport nauczyciela z quizów
 
 Po lekcji lub dziale:

@@ -598,6 +598,19 @@ z przedziałami ufności. Lab 05 testuje model pod symulowanymi atakami
 i przypomina zasady etyki. Oba zapisują raport Markdown w
 `data/sandbox/wyniki/`.
 
+Lab 06 pokazuje, że etykieta też jest kosztem — porównuje losowe
+wybieranie zdjęć do oznaczenia z aktywnym uczeniem, które pyta o przykłady
+najmniej pewne dla modelu:
+
+```powershell
+python scripts/lab_06_aktywne_uczenie.py --dane data/sandbox
+```
+
+Wynik to krzywa accuracy w zależności od liczby oznaczonych zdjęć,
+liczba etykiet potrzebna do osiągnięcia progu oraz raport z pytaniami do
+dyskusji. Przy małej liczbie zdjęć różnica może być przypadkiem — to część
+lekcji, nie błąd.
+
 Jeśli chcesz porównywać warianty, dodaj `--zapisz-run` do laboratorium i użyj
 dziennika:
 

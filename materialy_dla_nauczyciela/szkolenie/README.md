@@ -11,7 +11,7 @@ Nauczyciel po szkoleniu potrafi samodzielnie:
 
 1. uruchomić `python -m projekt doctor` i naprawić typowe braki,
 2. wygenerować dane syntetyczne i przeprowadzić lekcję 0 (bez kamery),
-3. uruchomić laboratoria 01–05 i wytłumaczyć ich wyniki,
+3. uruchomić laboratoria 01–06 i wytłumaczyć ich wyniki,
 4. wyeksportować oceny do LMS i odczytać raport nauczyciela,
 5. wyjaśnić uczniom granice: dane syntetyczne ≠ prawdziwi ludzie.
 
@@ -22,7 +22,7 @@ Nauczyciel po szkoleniu potrafi samodzielnie:
 | 0–10 | Cel projektu i etyka | nauczyciel zna granice i zasady zgód |
 | 10–25 | `doctor`, `demo`, panel | samodzielny start bez pomocy |
 | 25–45 | Lekcja 0 i laboratorium 01 | wie, jak poprowadzić pierwszą lekcję |
-| 45–60 | Lab 02–05 i raport nauczyciela | umie czytać metryki i błędy |
+| 45–60 | Lab 02–06 i raport nauczyciela | umie czytać metryki i błędy |
 | 60–75 | Eksport LMS i ocenianie | umie oddać oceny do dziennika |
 | 75–90 | Ćwiczenie: poprowadź 5 minut | feedback i lista pytań |
 
