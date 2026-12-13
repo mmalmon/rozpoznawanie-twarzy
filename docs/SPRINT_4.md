@@ -106,6 +106,8 @@ Wynik lokalny: **431 passed** (19 nowych: `test_pilotaz.py` — 11,
 `test_i18n.py` — 8). Audyt dostępności: `OK (0 ostrzeżeń)`.
 `node --check` przechodzi dla `i18n.js` i `app.js`.
 
+Commit: `d9d2428` (Sprint 4), push na `origin/main`.
+
 ## Ograniczenia i ryzyka
 
 - **SUS po polsku** to robocza adaptacja, nie wersja walidowana. W raporcie
