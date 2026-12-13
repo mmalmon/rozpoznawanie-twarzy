@@ -10,6 +10,7 @@ drukować albo otwierać na ekranie.
 | Plik / folder | Do czego służy |
 | --- | --- |
 | [`mapa_etapow.md`](mapa_etapow.md) | Który etap projektu pokazać na której lekcji i jakie pojęcia wprowadza. |
+| [`macierz_kompetencji.md`](macierz_kompetencji.md) | Etap ↔ efekt uczenia ↔ sposób oceny (F/S/P) oraz przykładowe wagi. |
 | [`scenariusze/`](scenariusze/) | Sześć gotowych scenariuszy: trzy lekcje 45-minutowe (w tym scenariusz 0 — bezpieczny start bez kamery) oraz trzy lekcje 90-minutowe. |
 | [`karty_pracy/`](karty_pracy/) | Siedem kart do wydruku dla uczniów (karta 0: AI i dane bez kamery; dalej: obserwacje, dane, metryki, XAI, etyka, karta modelu). |
 | [`quizy/`](quizy/) | Cztery krótkie quizy i klucz odpowiedzi z wyjaśnieniami. |
