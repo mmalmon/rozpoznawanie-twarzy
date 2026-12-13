@@ -494,3 +494,61 @@ body.sidebar-zwiniety .app-main {
   font-weight: 600;
   line-height: 1.35;
 }
+
+/* --------------------------------------------------------- dostępność */
+/* Widoczny fokus klawiatury na całym panelu. Bootstrap domyślnie usuwa
+   outline na wielu elementach, więc ustawiamy go jawnie. */
+:focus-visible {
+  outline: 3px solid #ffbf47;
+  outline-offset: 2px;
+}
+
+/* Link „Przejdź do treści”: ukryty, dopóki nie dostanie fokusu klawiatury. */
+.skip-link {
+  position: absolute;
+  top: -4rem;
+  left: 0.75rem;
+  z-index: 2000;
+  padding: 0.5rem 1rem;
+  border-radius: 0.4rem;
+  background: var(--lte-primary);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.15s ease-in-out;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+  color: #fff;
+}
+
+/* Bez animacji dla osób, które włączają „ogranicz ruch” w systemie. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Większy kontrast na życzenie systemu (Windows: Ustawienia -> Ułatwienia). */
+@media (prefers-contrast: more) {
+  :root {
+    --lte-sidebar: #1b1f23;
+    --lte-sidebar-text: #ffffff;
+  }
+
+  .app-sidebar .nav-link,
+  .app-sidebar .sidebar-heading {
+    color: #ffffff;
+  }
+
+  .text-muted {
+    color: #343a40 !important;
+  }
+}
+

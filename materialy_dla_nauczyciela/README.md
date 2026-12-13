@@ -15,6 +15,7 @@ drukować albo otwierać na ekranie.
 | [`quizy/`](quizy/) | Cztery krótkie quizy i klucz odpowiedzi z wyjaśnieniami. |
 | [`ocenianie/rubryka_oceny.md`](ocenianie/rubryka_oceny.md) | Kryteria oceny pracy, prezentacji i projektu. |
 | [`projekty/`](projekty/) | Katalog 10 projektów zaliczeniowych, szablon karty projektu i rubryka oceny. |
+| [`szkolenie/`](szkolenie/README.md) | Przewodnik „train the trainer”, scenariusze 3 filmów i lista typowych problemów. |
 | [`materialy/slownik_pojec.md`](materialy/slownik_pojec.md) | Pojęcia z projektu wyjaśnione prostym językiem. |
 | [`materialy/checklista_przed_lekcja.md`](materialy/checklista_przed_lekcja.md) | Co sprawdzić przed zajęciami i po nich. |
 | [`materialy/scenariusze_awaryjne.md`](materialy/scenariusze_awaryjne.md) | Co zrobić, gdy nie ma kamery, GPU, internetu albo czasu. |

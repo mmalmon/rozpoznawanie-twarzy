@@ -89,6 +89,13 @@ PRESETY_TRENINGU: dict[str, UstawieniaTreningu] = {
         batch_size=16,
         liczba_workerow=2,
     ),
+    "niski": UstawieniaTreningu(
+        urzadzenie="cpu",
+        batch_size=8,
+        warianty_jasnosci=(0.8, 1.0, 1.2),
+        maks_wzorcow_na_jasnosc=64,
+        liczba_workerow=0,
+    ),
     "gpu": UstawieniaTreningu(
         urzadzenie="gpu",
         batch_size=64,
@@ -104,6 +111,10 @@ OPISY_PRESETOW = {
     "cpu": (
         "CPU: mniejsza paczka zdjęć, działa bez karty NVIDIA. Wolniej, ale "
         "najbardziej przewidywalnie."
+    ),
+    "niski": (
+        "Niskosprzętowy: mała paczka, mniej wariantów jasności i zero "
+        "workerów. Dla komputerów z 4–8 GB RAM oraz lekcji bez kamery."
     ),
     "gpu": (
         "GPU: większa paczka i więcej workerów. Wymaga działającej CUDA; "

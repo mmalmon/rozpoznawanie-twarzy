@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Sequence
 
 from projekt.demo import uruchom_demo
 from projekt.doctor import uruchom_doctor
 from projekt.nauczyciel import uruchom_nauczyciel
 from projekt.runs import uruchom_runs
+from projekt.sprzet import uruchom_sprzet
 
 
 def zbuduj_parser() -> argparse.ArgumentParser:
@@ -18,8 +20,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
         prog="python -m projekt",
         description=(
             "Narzędzia startowe projektu „Rozpoznawanie twarzy”: "
-            "doctor sprawdza środowisko, demo generuje dane syntetyczne, "
-            "nauczyciel tworzy raport z quizów."
+            "doctor sprawdza środowisko, sprzet podpowiada tryb pracy, "
+            "demo generuje dane syntetyczne, nauczyciel tworzy raport z quizów."
         ),
     )
     podkomendy = parser.add_subparsers(dest="komenda", required=True)
@@ -27,6 +29,11 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     podkomendy.add_parser(
         "doctor", help="Sprawdź środowisko (Python, importy, modele, dysk, git)."
     )
+
+    sprzet = podkomendy.add_parser(
+        "sprzet", help="Sprawdź RAM, CPU, GPU i zalecany tryb pracy."
+    )
+    sprzet.add_argument("argumenty", nargs=argparse.REMAINDER)
 
     runs = podkomendy.add_parser(
         "runs", help="Dziennik eksperymentów: list, show, compare."
@@ -73,19 +80,30 @@ def zbuduj_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """Punkt wejścia CLI; zwraca kod wyjścia (0 = sukces)."""
 
+    lista = list(argv) if argv is not None else sys.argv[1:]
     parser = zbuduj_parser()
-    argumenty, nieznane = parser.parse_known_args(
-        list(argv) if argv is not None else None
-    )
+    argumenty, nieznane = parser.parse_known_args(lista)
+
+    # ``argparse.REMAINDER`` potrafi przestawić opcje (np. ``--lms-csv``
+    # wyląduje na końcu bez wartości). Dlatego podkomendom przekazujemy
+    # dokładny ogon argv po nazwie komendy, zachowując kolejność.
+    def ogon() -> list[str]:
+        try:
+            indeks = lista.index(argumenty.komenda)
+        except ValueError:
+            return list(argumenty.argumenty) + nieznane
+        return lista[indeks + 1 :]
 
     if argumenty.komenda == "doctor":
         if nieznane:
             parser.error(f"Nieznane argumenty: {' '.join(nieznane)}")
         return uruchom_doctor()
     if argumenty.komenda == "runs":
-        return uruchom_runs(list(argumenty.argumenty) + nieznane)
+        return uruchom_runs(ogon())
+    if argumenty.komenda == "sprzet":
+        return uruchom_sprzet(ogon())
     if argumenty.komenda == "nauczyciel":
-        return uruchom_nauczyciel(list(argumenty.argumenty) + nieznane)
+        return uruchom_nauczyciel(ogon())
     if argumenty.komenda == "demo":
         if nieznane:
             parser.error(f"Nieznane argumenty: {' '.join(nieznane)}")

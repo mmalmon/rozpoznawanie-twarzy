@@ -47,6 +47,16 @@ def test_preset_gpu_jest_szybszy_i_jednoznaczny():
     assert ustawienia.liczba_workerow == 4
 
 
+def test_preset_niski_oszczedza_ram_i_watki():
+    ustawienia = zbuduj_ustawienia("niski")
+    assert ustawienia.urzadzenie == "cpu"
+    assert ustawienia.batch_size == 8
+    assert ustawienia.liczba_workerow == 0
+    assert ustawienia.warianty_jasnosci == (0.8, 1.0, 1.2)
+    assert ustawienia.maks_wzorcow_na_jasnosc == 64
+    assert "niski" in PRESETY_TRENINGU
+
+
 def test_reczne_wartosci_maja_pierwszenstwo_nad_presetem():
     ustawienia = zbuduj_ustawienia(
         "cpu", {"batch_size": 8, "margines_bezpieczenstwa": 0.1}

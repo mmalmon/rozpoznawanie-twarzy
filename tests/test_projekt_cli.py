@@ -261,6 +261,36 @@ def test_cli_nauczyciel_przekazuje_argumenty(monkeypatch):
     assert przechwycone["argv"] == ["--bez-runow"]
 
 
+def test_cli_nauczyciel_zachowuje_kolejnosc_opcji(monkeypatch):
+    """Regresja: REMAINDER przestawiał --lms-csv na koniec bez wartości."""
+
+    przechwycone = {}
+
+    def fake_nauczyciel(argv):
+        przechwycone["argv"] = list(argv)
+        return 0
+
+    monkeypatch.setattr(cli, "uruchom_nauczyciel", fake_nauczyciel)
+    kod = cli.main(
+        [
+            "nauczyciel",
+            "--bez-runow",
+            "--lms-csv",
+            "oceny.csv",
+            "--lms-scorm",
+            "raport.zip",
+        ]
+    )
+    assert kod == 0
+    assert przechwycone["argv"] == [
+        "--bez-runow",
+        "--lms-csv",
+        "oceny.csv",
+        "--lms-scorm",
+        "raport.zip",
+    ]
+
+
 def test_cli_bez_komendy_blad():
     with pytest.raises(SystemExit):
         cli.main([])

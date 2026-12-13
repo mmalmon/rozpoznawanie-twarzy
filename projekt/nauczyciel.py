@@ -27,6 +27,7 @@ from typing import Sequence
 
 from common.eksperymenty import lista_runow
 from common.quizy import PLIK_WYNIKOW, wczytaj_quizy, wczytaj_wyniki
+from projekt.lms import eksport_lms
 
 BEZ_IDENTYFIKATORA = "(bez identyfikatora)"
 
@@ -288,6 +289,16 @@ def uruchom_nauczyciel(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--md", dest="plik_md", help="Zapisz raport Markdown.")
     parser.add_argument("--csv", dest="plik_csv", help="Zapisz podsumowanie CSV.")
     parser.add_argument(
+        "--lms-csv",
+        dest="plik_lms_csv",
+        help="Zapisz szeroki CSV ocen do importu w LMS (jeden wiersz = uczeń).",
+    )
+    parser.add_argument(
+        "--lms-scorm",
+        dest="plik_lms_scorm",
+        help="Zapisz pakiet SCORM 1.2 (ZIP) z raportem informacyjnym.",
+    )
+    parser.add_argument(
         "--bez-runow",
         action="store_true",
         help="Pomiń dziennik eksperymentów.",
@@ -325,7 +336,20 @@ def uruchom_nauczyciel(argv: Sequence[str] | None = None) -> int:
         cel_csv.write_text(eksport_csv(raport), encoding="utf-8", newline="")
         print(f"[nauczyciel] Zapisano CSV: {cel_csv}")
 
-    if not (argumenty.plik_md or argumenty.plik_json or argumenty.plik_csv):
+    for komunikat in eksport_lms(
+        raport,
+        Path(argumenty.plik_lms_csv) if argumenty.plik_lms_csv else None,
+        Path(argumenty.plik_lms_scorm) if argumenty.plik_lms_scorm else None,
+    ):
+        print(komunikat)
+
+    if not (
+        argumenty.plik_md
+        or argumenty.plik_json
+        or argumenty.plik_csv
+        or argumenty.plik_lms_csv
+        or argumenty.plik_lms_scorm
+    ):
         print(markdown)
     return 0
 

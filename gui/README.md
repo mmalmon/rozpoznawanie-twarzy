@@ -155,6 +155,25 @@ POST /api/quiz/zapisz
 GET  /api/quiz/eksport.csv
 ```
 
+Oceny do LMS (CLI, nie endpoint):
+
+```powershell
+python -m projekt nauczyciel --lms-csv oceny_lms.csv
+python -m projekt nauczyciel --lms-scorm raport_scorm.zip
+```
+
+## Dostępność
+
+Panel ma link „Przejdź do treści”, widoczny fokus klawiatury, etykiety pól,
+region `aria-live` dla komunikatów oraz obsługę `prefers-reduced-motion`
+i `prefers-contrast`. Automatyczny audyt:
+
+```powershell
+python scripts/audyt_dostepnosci.py
+```
+
+Pełna checklista WCAG i test z czytnikiem ekranu: `docs/DOSTEPNOSC.md`.
+
 ## Jak to działa
 
 ```

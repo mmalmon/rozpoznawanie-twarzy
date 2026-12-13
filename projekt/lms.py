@@ -1,0 +1,181 @@
+"""Eksport ocen do LMS (CSV i pakiet SCORM 1.2).
+
+DLA NAUCZYCIELA: raport z ``python -m projekt nauczyciel`` można zamienić
+na pliki, które da się wgrać do Moodle, Google Classroom albo innego
+dziennika elektronicznego::
+
+    python -m projekt nauczyciel --lms-csv oceny_lms.csv
+    python -m projekt nauczyciel --lms-scorm raport_scorm.zip
+
+CSV to **szeroka tabela ocen**: pierwsza kolumna to identyfikator ucznia,
+kolejne to quizy, a w komórkach średni procent. Taki plik najłatwiej
+zaimportować jako kolumny ocen.
+
+Pakiet SCORM 1.2 to ZIP z manifestem i statyczną stroną HTML z raportem.
+To pakiet **informacyjny** — pokazuje wyniki, ale nie wysyła oceny do
+dziennika przez API. Pełne LTI wymaga serwera, kluczy i tożsamości uczniów,
+więc świadomie go nie udajemy: lepiej mieć uczciwy CSV niż obiecywać
+integrację, której nie ma.
+
+DLA UCZNIÓW: eksport zawiera tylko identyfikator podany w quizie. Jeśli
+nikt go nie podał, dane trafiają do grupy „(bez identyfikatora)”.
+"""
+
+from __future__ import annotations
+
+import csv
+import html
+import io
+import zipfile
+from pathlib import Path
+
+BEZ_IDENTYFIKATORA = "(bez identyfikatora)"
+
+_NAGLOWEK_MANIFESTU = """<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="rozpoznawanie-twarzy-raport" version="1.2"
+          xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+          xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd">
+  <metadata>
+    <schema>ADL SCORM</schema>
+    <schemaversion>1.2</schemaversion>
+  </metadata>
+  <organizations default="ORG-1">
+    <organization identifier="ORG-1">
+      <title>Raport nauczyciela - rozpoznawanie twarzy</title>
+      <item identifier="ITEM-1" identifierref="RES-1">
+        <title>Raport nauczyciela</title>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="RES-1" type="webcontent" adlcp:scormtype="sco"
+              href="index.html">
+      <file href="index.html"/>
+    </resource>
+  </resources>
+</manifest>
+"""
+
+
+def _quizy(raport: dict) -> list[str]:
+    """Stała kolejność quizów: alfabetyczna po identyfikatorze."""
+
+    return sorted(raport.get("quizy", {}).keys())
+
+
+def eksport_ocen_csv(raport: dict) -> str:
+    """Szeroki CSV: ``identyfikator, quiz_1, quiz_2, ...`` (średni procent)."""
+
+    quizy = _quizy(raport)
+    bufor = io.StringIO()
+    zapis = csv.writer(bufor)
+    zapis.writerow(["identyfikator", *quizy])
+    for identyfikator, wyniki in sorted(raport.get("osoby_quizy", {}).items()):
+        wiersz = [identyfikator or BEZ_IDENTYFIKATORA]
+        for quiz_id in quizy:
+            stat = wyniki.get(quiz_id)
+            wiersz.append("" if not stat else f"{stat['sredni_procent']:.1f}")
+        zapis.writerow(wiersz)
+    return bufor.getvalue()
+
+
+def _tabela_html(raport: dict) -> str:
+    quizy = _quizy(raport)
+    naglowki = "".join(
+        f"<th scope=\"col\">{html.escape(str(raport['quizy'][q].get('tytul', q)))}"
+        f"<br><span class=\"muted\">({html.escape(q)})</span></th>"
+        for q in quizy
+    )
+    wiersze: list[str] = []
+    for identyfikator, wyniki in sorted(raport.get("osoby_quizy", {}).items()):
+        komorki = []
+        for quiz_id in quizy:
+            stat = wyniki.get(quiz_id)
+            wartosc = "—" if not stat else f"{stat['sredni_procent']:.1f}%"
+            komorki.append(f"<td>{html.escape(wartosc)}</td>")
+        wiersze.append(
+            "<tr><th scope=\"row\">"
+            + html.escape(identyfikator or BEZ_IDENTYFIKATORA)
+            + "</th>"
+            + "".join(komorki)
+            + "</tr>"
+        )
+    if not wiersze:
+        wiersze.append(
+            f"<tr><td colspan=\"{max(1, len(quizy) + 1)}\">"
+            "Brak zapisanych wyników.</td></tr>"
+        )
+    return (
+        "<table><caption>Średni procent w quizach</caption>"
+        "<thead><tr><th scope=\"col\">Identyfikator</th>"
+        f"{naglowki}</tr></thead><tbody>{''.join(wiersze)}</tbody></table>"
+    )
+
+
+def html_raportu(raport: dict) -> str:
+    """Statyczna strona HTML do pakietu SCORM."""
+
+    return f"""<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Raport nauczyciela - rozpoznawanie twarzy</title>
+  <style>
+    body {{ font-family: system-ui, sans-serif; margin: 2rem; color: #212529; }}
+    table {{ border-collapse: collapse; width: 100%; margin-top: 1rem; }}
+    caption {{ text-align: left; font-weight: 600; margin-bottom: .5rem; }}
+    th, td {{ border: 1px solid #adb5bd; padding: .45rem .6rem; text-align: left; }}
+    th {{ background: #f1f3f5; }}
+    td {{ text-align: right; }}
+    .muted {{ font-weight: 400; color: #495057; }}
+  </style>
+</head>
+<body>
+  <h1>Raport nauczyciela</h1>
+  <p>Wygenerowano: {html.escape(str(raport.get("wygenerowano", "")))}</p>
+  <p>Wyników quizów: <strong>{int(raport.get("liczba_wynikow", 0))}</strong>,
+     uczestników: <strong>{int(raport.get("liczba_osob", 0))}</strong>.</p>
+  {_tabela_html(raport)}
+  <h2>Prywatność</h2>
+  <p>Raport powstał lokalnie. Identyfikator w quizie jest opcjonalny.
+     Nie publikuj raportu z imionami uczniów bez zgody.</p>
+  <p><small>Pakiet informacyjny SCORM 1.2. Nie wysyła ocen automatycznie
+     do dziennika.</small></p>
+</body>
+</html>
+"""
+
+
+def pakiet_scorm(raport: dict, sciezka: Path) -> Path:
+    """Zapisuje ZIP zgodny z SCORM 1.2 (manifest + statyczny HTML)."""
+
+    sciezka = Path(sciezka)
+    sciezka.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(sciezka, "w", compression=zipfile.ZIP_DEFLATED) as pakiet:
+        pakiet.writestr("imsmanifest.xml", _NAGLOWEK_MANIFESTU)
+        pakiet.writestr("index.html", html_raportu(raport))
+        pakiet.writestr(
+            "README.txt",
+            "Pakiet informacyjny SCORM 1.2 z raportem nauczyciela.\n"
+            "Pokazuje wyniki quizów, ale nie raportuje oceny do dziennika.\n"
+            "Wgraj ZIP w Moodle: Dodaj aktywność -> Pakiet SCORM.\n",
+        )
+    return sciezka
+
+
+def eksport_lms(raport: dict, plik_csv: Path | None, plik_scorm: Path | None) -> list[str]:
+    """Zapisuje wybrane formaty i zwraca listę komunikatów."""
+
+    komunikaty: list[str] = []
+    if plik_csv:
+        cel = Path(plik_csv)
+        cel.parent.mkdir(parents=True, exist_ok=True)
+        cel.write_text(eksport_ocen_csv(raport), encoding="utf-8", newline="")
+        komunikaty.append(f"[lms] Zapisano CSV ocen: {cel}")
+    if plik_scorm:
+        cel = pakiet_scorm(raport, Path(plik_scorm))
+        komunikaty.append(f"[lms] Zapisano pakiet SCORM: {cel}")
+    return komunikaty

@@ -528,8 +528,20 @@ syntetycznych twarzy:
 
 ```powershell
 python -m projekt doctor   # sprawdź środowisko
+python -m projekt sprzet   # sprawdź RAM/CPU/GPU i zalecany tryb
 python -m projekt demo     # wygeneruj dane i uruchom lab 01
 ```
+
+Na słabym komputerze (8 GB RAM, mało rdzeni albo mało miejsca na dysku)
+`sprzet` podpowie preset `niski`:
+
+```powershell
+python 03_trenowanie_modelu.py --preset niski
+```
+
+Preset `niski` używa CPU, małej paczki, mniej wariantów jasności i zera
+workerów. To nie gorsza wersja projektu — to świadomy wybór, żeby lekcja
+się odbyła.
 
 Ręcznie:
 
@@ -579,10 +591,29 @@ Po lekcji możesz wygenerować raport dla nauczyciela z quizów i eksperymentów
 python -m projekt nauczyciel --md raport.md --csv oceny.csv
 ```
 
+Oceny można też wyeksportować do LMS:
+
+```powershell
+python -m projekt nauczyciel --lms-csv oceny_lms.csv
+python -m projekt nauczyciel --lms-scorm raport_scorm.zip
+```
+
+`--lms-csv` tworzy szeroką tabelę (uczeń w wierszu, quizy w kolumnach),
+a `--lms-scorm` pakiet SCORM 1.2 z raportem informacyjnym. Pełne LTI
+wymaga serwera i kluczy, więc go nie udajemy — szczegóły w
+`docs/SPRINT_3.md`.
+
 W panelu jest też zakładka **Quiz** — cztery zestawy pytań z wyjaśnieniami,
 wynikiem i lokalnym eksportem CSV dla nauczyciela. Quiz zapisuje również
 identyfikatory błędnych pytań, więc raport pokazuje typowe trudności.
 Projekty zaliczeniowe: `materialy_dla_nauczyciela/projekty/`.
+
+Dostępność panelu (klawiatura, czytnik ekranu, kontrast) opisuje
+`docs/DOSTEPNOSC.md`. Automatyczny audyt:
+
+```powershell
+python scripts/audyt_dostepnosci.py
+```
 
 ### Krok 0 — szybki test detekcji (bez rozpoznawania)
 
