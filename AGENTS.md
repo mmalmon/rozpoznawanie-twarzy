@@ -59,19 +59,14 @@ python -m projekt runs compare <id1> <id2>
 
 # pilotaż i pomiar efektów
 python -m projekt pilotaz --csv arkusz_zbiorczy.csv
+
+# czyszczenie danych po lekcji
+python -m projekt cleanup            # podgląd (dry-run)
+python -m projekt cleanup --yes      # usuwa dane, modele, logi i wyniki
 ```
 
-Planowane (jeszcze nieistniejące) komendy z roadmapy:
-
-```text
-python -m projekt doctor
-python -m projekt demo
-python -m projekt cleanup
-python -m projekt runs list
-```
-
-Nie używaj ich w dokumentacji jako istniejących, dopóki nie zostaną
-zaimplementowane.
+Wszystkie komendy z powyższej listy są zaimplementowane. Nie dopisuj do
+dokumentacji komend, których nie ma w `projekt/cli.py`.
 
 ## 3. Mapa kodu
 

@@ -44,6 +44,17 @@ python -m projekt demo          # generate synthetic faces and run lab 01
 `demo` creates `data/sandbox/` with drawn faces and a metrics table. These are
 not photos of people and can be used freely in class.
 
+After a lesson with real cameras, remove personal data and trained models:
+
+```powershell
+python -m projekt cleanup            # preview only
+python -m projekt cleanup --yes      # clears data/, models/, logs/, wyniki/
+```
+
+`cleanup` keeps `.gitkeep` files and `common/modele/` (downloaded base models).
+Use `--modele-wstepne` to remove the base models too, or `--zachowaj-modele`
+to keep trained models for the next lesson.
+
 Manual equivalent:
 
 ```powershell

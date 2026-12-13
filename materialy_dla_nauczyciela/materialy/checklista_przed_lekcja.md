@@ -44,6 +44,9 @@
 - [ ] Zamknij podgląd kamery (zwolnij urządzenie).
 - [ ] Usuń próbki, których nie potrzebujesz na kolejnych zajęciach.
 - [ ] Sprawdź, czy zdjęcia nie trafiły do Git (`git status`).
+- [ ] Po demonstracji z prawdziwą kamerą uruchom `python -m projekt cleanup`
+  (podgląd), a potem `python -m projekt cleanup --yes`. Zostaw
+  `--zachowaj-modele`, jeśli następna lekcja ma używać tego samego modelu.
 - [ ] Zapisz, co się udało, a co trzeba poprawić.
 - [ ] Jeśli uczniowie zgłosili wątpliwości etyczne, wróć do nich na następnej lekcji.
 - [ ] Przy dłuższym projekcie zaplanuj przegląd danych i ich usunięcie.

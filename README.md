@@ -535,6 +535,19 @@ python -m projekt sprzet   # sprawdź RAM/CPU/GPU i zalecany tryb
 python -m projekt demo     # wygeneruj dane i uruchom lab 01
 ```
 
+Po lekcji usuń dane osobowe i modele:
+
+```powershell
+python -m projekt cleanup            # tylko podgląd, nic nie usuwa
+python -m projekt cleanup --yes      # czyści data/, models/, logs/, wyniki/
+```
+
+`cleanup` domyślnie zostawia `common/modele/` (pobrane modele wstępne) i
+pliki `.gitkeep`. Jeśli chcesz usunąć także modele wstępne, dodaj
+`--modele-wstępne`; jeśli chcesz zachować wytrenowane modele, dodaj
+`--zachowaj-modele`. Po `--yes` komenda sprawdza, czy w `data/`, `models/`,
+`logs/` i `wyniki/` nie zostały żadne pliki poza `.gitkeep`.
+
 Na słabym komputerze (8 GB RAM, mało rdzeni albo mało miejsca na dysku)
 `sprzet` podpowie preset `niski`:
 
