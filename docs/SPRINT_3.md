@@ -103,6 +103,8 @@ python -m pytest -q
 Wynik lokalny: **412 passed** (nowe: `test_sprzet.py`, `test_lms.py`,
 `test_dostepnosc.py`, preset `niski`, regresja kolejności opcji CLI).
 
+Commit: `278ab06` (Sprint 3), push na `origin/main`.
+
 ## Ograniczenia i ryzyka
 
 - Audyt dostępności jest statyczny: nie sprawdza kontrastu ani kolejności
