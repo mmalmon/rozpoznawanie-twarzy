@@ -50,6 +50,27 @@ python -m projekt runs compare 20261213_101500_lab01_okulary 20261213_102000_lab
 - `show` — pełna konfiguracja, metryki i lista artefaktów,
 - `compare` — tabela metryk: wiersze = metryki, kolumny = runy.
 
+## Panel GUI
+
+Zakładka **Dziennik eksperymentów** w panelu czyta ten sam katalog
+`wyniki/runs/`:
+
+- lista runów z ID, czasem, nazwą, skrótem metryk i commitem,
+- **Pokaż** — pełna konfiguracja, metryki i podgląd artefaktów (PNG/JSON),
+- zaznaczenie 2–6 runów i **Porównaj zaznaczone** — tabela metryk obok siebie.
+
+Endpointy (tylko lokalnie, `127.0.0.1`):
+
+```text
+GET /api/dziennik/lista
+GET /api/dziennik/run/<id>
+GET /api/dziennik/porownaj?ids=<id1>,<id2>
+GET /api/dziennik/artefakt/<id>/<plik>
+```
+
+Endpointy walidują identyfikator runu i nazwę artefaktu, więc nie da się
+wyjść poza `wyniki/runs/` (np. przez `../`).
+
 ## Po co to jest
 
 - **Powtarzalność:** seed i konfiguracja są zapisane, więc wynik można odtworzyć.

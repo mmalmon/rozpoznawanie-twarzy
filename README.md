@@ -414,6 +414,11 @@ Panel prowadzi cały proces:
   wyników, wykresy i automatyczne wnioski. Tabela wariantów ma kolumnę
   przedziału ufności accuracy. Szczegóły w sekcji
   [Krok 6 — eksperymenty](#krok-6--eksperymenty).
+- **Dziennik eksperymentów** — czyta `wyniki/runs/` i pokazuje zapisane runy:
+  ID, czas, nazwę, najważniejsze metryki i commit. Po kliknięciu **Pokaż**
+  widać pełną konfigurację, metryki i artefakty (np. macierz pomyłek PNG).
+  Zaznaczenie 2–6 runów i przycisk **Porównaj zaznaczone** budują tabelę
+  metryk obok siebie — bez kamery i bez danych osobowych.
 - **Test trudny** — uruchamia `09_test_trudny.py --postep --folder
   data/raw_test` i porównuje wynik z łatwym testem z kroku 5: tabela
   „łatwy vs trudny”, metryki na osobę, wykresy i przedziały ufności.
@@ -600,6 +605,9 @@ dziennika:
 python scripts/lab_01_okulary.py --dane data/sandbox --zapisz-run
 python -m projekt runs list
 ```
+
+Ten sam dziennik jest też w panelu: zakładka **Dziennik eksperymentów**
+pokazuje listę runów, szczegóły z artefaktami i porównanie 2–6 runów.
 
 Po lekcji możesz wygenerować raport dla nauczyciela z quizów i eksperymentów:
 

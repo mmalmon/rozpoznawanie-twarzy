@@ -272,6 +272,23 @@
     wykresyEksperymentow: document.getElementById('wykresyEksperymentow'),
     ostrzezeniaEksperymentow: document.getElementById('ostrzezeniaEksperymentow'),
 
+    viewDziennik: document.getElementById('viewDziennik'),
+    badgeDziennika: document.getElementById('badgeDziennika'),
+    dziennikFolder: document.getElementById('dziennikFolder'),
+    dziennikStatus: document.getElementById('dziennikStatus'),
+    btnOdswiezDziennik: document.getElementById('btnOdswiezDziennik'),
+    btnPorownajDziennik: document.getElementById('btnPorownajDziennik'),
+    dziennikZaznaczone: document.getElementById('dziennikZaznaczone'),
+    tabelaDziennika: document.getElementById('tabelaDziennika'),
+    dziennikSzczegoly: document.getElementById('dziennikSzczegoly'),
+    dziennikSzczegolyId: document.getElementById('dziennikSzczegolyId'),
+    dziennikSzczegolyTresc: document.getElementById('dziennikSzczegolyTresc'),
+    dziennikArtefakty: document.getElementById('dziennikArtefakty'),
+    btnZamknijSzczegolyDziennika: document.getElementById('btnZamknijSzczegolyDziennika'),
+    dziennikPorownanie: document.getElementById('dziennikPorownanie'),
+    tabelaPorownaniaDziennika: document.getElementById('tabelaPorownaniaDziennika'),
+    dziennikPorownanieOpis: document.getElementById('dziennikPorownanieOpis'),
+
     viewTestTrudny: document.getElementById('viewTestTrudny'),
     badgeTestTrudny: document.getElementById('badgeTestTrudny'),
     etapTestTrudny: document.getElementById('etapTestTrudny'),
@@ -456,6 +473,11 @@
     eksperymenty: {
       tytul: 'Eksperymenty',
       podtytul: 'Wpływ liczby zdjęć, jasności, k w k-NN i progu decyzyjnego',
+      kamera: false,
+    },
+    dziennik: {
+      tytul: 'Dziennik eksperymentów',
+      podtytul: 'Zapisane runy: konfiguracja, metryki, artefakty i porównanie',
       kamera: false,
     },
     'test-trudny': {
@@ -863,6 +885,7 @@
     el.viewTrening.classList.toggle('d-none', nazwa !== 'trening');
     el.viewEwaluacja.classList.toggle('d-none', nazwa !== 'ewaluacja');
     el.viewEksperymenty.classList.toggle('d-none', nazwa !== 'eksperymenty');
+    el.viewDziennik.classList.toggle('d-none', nazwa !== 'dziennik');
     el.viewTestTrudny.classList.toggle('d-none', nazwa !== 'test-trudny');
     el.viewOdpornosc.classList.toggle('d-none', nazwa !== 'odpornosc');
     el.viewKartaModelu.classList.toggle('d-none', nazwa !== 'karta-modelu');
@@ -901,6 +924,8 @@
     } else if (nazwa === 'eksperymenty') {
       await odswiezEksperymenty();
       await odswiezRaportEksperymentow();
+    } else if (nazwa === 'dziennik') {
+      await odswiezDziennik();
     } else if (nazwa === 'test-trudny') {
       await odswiezTestTrudny();
       await odswiezRaportTestuTrudnego();
@@ -3935,6 +3960,197 @@
     }
   }
 
+  // ---------------------------------------------------------- dziennik
+  const KLUCZE_METRYK_DZIENNIKA = [
+    'accuracy',
+    'test_accuracy',
+    'accuracy_1nn_loo',
+    'precision_okulary',
+    'recall_okulary',
+    'f1_okulary',
+    'auc',
+    'eer',
+    'far',
+    'frr',
+    'liczba_pomylek',
+    'mse',
+    'strata',
+  ];
+
+  function formatujWartoscDziennika(wartosc) {
+    if (typeof wartosc === 'number') {
+      return Number.isInteger(wartosc) ? String(wartosc) : wartosc.toFixed(3);
+    }
+    if (wartosc && typeof wartosc === 'object') {
+      return JSON.stringify(wartosc);
+    }
+    return String(wartosc);
+  }
+
+  function opisMetrykDziennika(metryki) {
+    const dane = metryki || {};
+    const klucze = KLUCZE_METRYK_DZIENNIKA.filter((klucz) => klucz in dane);
+    const wybrane = (klucze.length ? klucze : Object.keys(dane).slice(0, 3)).map(
+      (klucz) => `${klucz}=${formatujWartoscDziennika(dane[klucz])}`,
+    );
+    return wybrane.length ? wybrane.join(', ') : '—';
+  }
+
+  function zaznaczoneRuny() {
+    return Array.from(
+      el.tabelaDziennika.querySelectorAll('input[data-run-zaznacz]:checked'),
+    ).map((pole) => pole.dataset.runZaznacz);
+  }
+
+  function aktualizujZaznaczenieDziennika() {
+    const wybrane = zaznaczoneRuny();
+    el.btnPorownajDziennik.disabled = wybrane.length < 2;
+    el.dziennikZaznaczone.textContent = wybrane.length
+      ? `Zaznaczono ${wybrane.length}: ${wybrane.join(', ')}`
+      : 'Zaznacz 2–6 runów.';
+  }
+
+  function renderujDziennik(dane) {
+    const runy = dane.runs || [];
+    el.badgeDziennika.textContent = String(runy.length);
+    el.dziennikFolder.textContent = dane.folder || 'wyniki/runs';
+
+    if (!runy.length) {
+      el.tabelaDziennika.innerHTML =
+        '<tr><td colspan="7" class="text-muted small">Brak zapisanych runów. ' +
+        'Uruchom laboratorium z flagą <code>--zapisz-run</code>.</td></tr>';
+      el.dziennikStatus.textContent = dane.dostepny
+        ? 'Katalog dziennika jest pusty.'
+        : 'Nie ma jeszcze katalogu wyniki/runs.';
+    } else {
+      el.tabelaDziennika.innerHTML = runy
+        .map((run) => {
+          const id = escapeHtml(String(run.id || ''));
+          return (
+            '<tr>' +
+            `<td class="text-center"><input class="form-check-input" type="checkbox" data-run-zaznacz="${id}" aria-label="Zaznacz run ${id}"></td>` +
+            `<td class="small text-mono">${id}</td>` +
+            `<td class="small">${escapeHtml(String(run.czas || '—'))}</td>` +
+            `<td class="small">${escapeHtml(String(run.nazwa || '—'))}</td>` +
+            `<td class="small">${escapeHtml(opisMetrykDziennika(run.metryki))}</td>` +
+            `<td class="small">${escapeHtml(String(run.git_commit || '—'))}</td>` +
+            `<td class="text-end"><button class="btn btn-sm btn-outline-primary" type="button" data-run-pokaz="${id}">Pokaż</button></td>` +
+            '</tr>'
+          );
+        })
+        .join('');
+      el.dziennikStatus.textContent = `Zapisane runy: ${runy.length}.`;
+    }
+    aktualizujZaznaczenieDziennika();
+  }
+
+  async function odswiezDziennik() {
+    try {
+      const dane = await pobierz('/api/dziennik/lista');
+      renderujDziennik(dane);
+    } catch (blad) {
+      el.dziennikStatus.textContent = blad.message;
+      pokazBlad(blad.message);
+    }
+  }
+
+  function renderujArtefaktyDziennika(run) {
+    const artefakty = run.artefakty || [];
+    el.dziennikArtefakty.innerHTML = artefakty.length
+      ? artefakty
+          .map((nazwa) => {
+            const adres = `/api/dziennik/artefakt/${encodeURIComponent(run.id)}/${encodeURIComponent(nazwa)}`;
+            if (/\.(png|jpe?g|webp)$/i.test(nazwa)) {
+              return (
+                `<div class="col-12 col-md-6"><img class="img-fluid rounded border" src="${adres}" ` +
+                `alt="Artefakt ${escapeHtml(nazwa)}" loading="lazy">` +
+                `<div class="small text-muted text-truncate">${escapeHtml(nazwa)}</div></div>`
+              );
+            }
+            return (
+              `<div class="col-12 col-md-6"><a class="small" href="${adres}" ` +
+              `target="_blank" rel="noopener">${escapeHtml(nazwa)}</a></div>`
+            );
+          })
+          .join('')
+      : '<div class="col-12 text-muted small">Ten run nie ma skopiowanych artefaktów.</div>';
+  }
+
+  async function pokazRunDziennika(runId) {
+    try {
+      const dane = await pobierz(`/api/dziennik/run/${encodeURIComponent(runId)}`);
+      el.dziennikSzczegolyId.textContent = runId;
+      el.dziennikSzczegolyTresc.textContent = dane.tekst || '';
+      renderujArtefaktyDziennika(dane.run || {});
+      el.dziennikSzczegoly.classList.remove('d-none');
+      el.dziennikSzczegoly.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
+  function renderujPorownanieDziennika(runy) {
+    const klucze = Array.from(
+      new Set(runy.flatMap((run) => Object.keys(run.metryki || {}))),
+    ).sort();
+    if (!runy.length || !klucze.length) {
+      el.tabelaPorownaniaDziennika.innerHTML =
+        '<tr><td class="text-muted small">Wybrane runy nie mają metryk do porównania.</td></tr>';
+      el.dziennikPorownanieOpis.textContent = '';
+      return;
+    }
+    const naglowek = ['Metryka', ...runy.map((run) => String(run.id || '—'))];
+    const wiersze = klucze.map((klucz) => [
+      klucz,
+      ...runy.map((run) =>
+        formatujWartoscDziennika((run.metryki || {})[klucz] ?? '—'),
+      ),
+    ]);
+    el.tabelaPorownaniaDziennika.innerHTML =
+      `<tr>${naglowek
+        .map((komorka) => `<th scope="col" class="small">${escapeHtml(komorka)}</th>`)
+        .join('')}</tr>` +
+      wiersze
+        .map(
+          (wiersz) =>
+            `<tr>${wiersz
+              .map(
+                (komorka, indeks) =>
+                  `<td class="${indeks === 0 ? 'small fw-semibold' : 'small text-mono'}">${escapeHtml(komorka)}</td>`,
+              )
+              .join('')}</tr>`,
+        )
+        .join('');
+    el.dziennikPorownanieOpis.textContent = `Runy: ${runy
+      .map((run) => run.id)
+      .join(', ')}.`;
+  }
+
+  async function porownajRunyDziennika() {
+    const ids = zaznaczoneRuny();
+    if (ids.length < 2) {
+      pokazBlad('Zaznacz co najmniej dwa runy.');
+      return;
+    }
+    if (ids.length > 6) {
+      pokazBlad('Porównuj najwyżej 6 runów naraz.');
+      return;
+    }
+    el.btnPorownajDziennik.disabled = true;
+    try {
+      const dane = await pobierz(
+        `/api/dziennik/porownaj?ids=${encodeURIComponent(ids.join(','))}`,
+      );
+      renderujPorownanieDziennika(dane.runy || []);
+      el.dziennikPorownanie.classList.remove('d-none');
+      el.dziennikPorownanie.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (blad) {
+      pokazBlad(blad.message);
+    } finally {
+      aktualizujZaznaczenieDziennika();
+    }
+  }
+
   // -------------------------------------------------------- odpornosc
   function renderOdpornosc(dane) {
     const [opis, klasa] = OPIS_ODPORNOSCI[dane.stan] || OPIS_ODPORNOSCI.bezczynny;
@@ -5324,6 +5540,23 @@
     el.btnDopiszObecnosc.addEventListener('click', dopiszObecnosc);
     el.btnUsunDzien.addEventListener('click', usunDzienRejestru);
     el.btnWyczyscRejestr.addEventListener('click', wyczyscRejestr);
+
+    el.btnOdswiezDziennik.addEventListener('click', odswiezDziennik);
+    el.btnPorownajDziennik.addEventListener('click', porownajRunyDziennika);
+    el.btnZamknijSzczegolyDziennika.addEventListener('click', () => {
+      el.dziennikSzczegoly.classList.add('d-none');
+    });
+    el.tabelaDziennika.addEventListener('change', (wydarzenie) => {
+      if (wydarzenie.target.matches('input[data-run-zaznacz]')) {
+        aktualizujZaznaczenieDziennika();
+      }
+    });
+    el.tabelaDziennika.addEventListener('click', (wydarzenie) => {
+      const przycisk = wydarzenie.target.closest('[data-run-pokaz]');
+      if (przycisk) {
+        pokazRunDziennika(przycisk.dataset.runPokaz);
+      }
+    });
 
     document.querySelectorAll('.nav-link[data-view]').forEach((przycisk) => {
       przycisk.addEventListener('click', () => {

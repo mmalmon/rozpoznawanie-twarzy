@@ -738,3 +738,120 @@ def test_api_quiz_zapisz_zly_total(klient, monkeypatch, tmp_path):
         json={"quiz_id": "podstawy", "wynik": 1, "total": 99},
     )
     assert odpowiedz.status_code == 400
+
+
+def _zapisz_run(
+    folder,
+    run_id,
+    *,
+    metryki,
+    nazwa="lab01",
+    czas="2026-12-13T10:00:00",
+    artefakty=(),
+):
+    """Tworzy minimalny run.json w podanym katalogu (bez Git i modeli)."""
+
+    katalog = folder / run_id
+    katalog.mkdir(parents=True, exist_ok=True)
+    run = {
+        "wersja": 1,
+        "id": run_id,
+        "nazwa": nazwa,
+        "czas": czas,
+        "git_commit": "abc1234",
+        "konfiguracja": {"seed": 42},
+        "metryki": metryki,
+        "artefakty": list(artefakty),
+        "notatki": "",
+    }
+    (katalog / "run.json").write_text(
+        json.dumps(run, ensure_ascii=False), encoding="utf-8"
+    )
+    return run
+
+
+def test_dziennik_lista_bez_katalogu(klient, monkeypatch, tmp_path):
+    monkeypatch.setattr(serwer.dziennik, "FOLDER_RUNOW", tmp_path / "runs")
+    odpowiedz = klient.get("/api/dziennik/lista")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert dane["runs"] == []
+    assert dane["dostepny"] is False
+
+
+def test_dziennik_lista_szczegoly_i_artefakt(klient, monkeypatch, tmp_path):
+    folder = tmp_path / "runs"
+    _zapisz_run(folder, "20261213_100000_lab01", metryki={"accuracy": 0.9})
+    _zapisz_run(
+        folder,
+        "20261213_110000_lab03",
+        metryki={"accuracy_1nn_loo": 0.75},
+        nazwa="lab03",
+        czas="2026-12-13T11:00:00",
+        artefakty=("macierz.png",),
+    )
+    (folder / "20261213_110000_lab03" / "macierz.png").write_bytes(b"\x89PNG\r\n")
+    monkeypatch.setattr(serwer.dziennik, "FOLDER_RUNOW", folder)
+
+    lista = klient.get("/api/dziennik/lista").get_json()
+    assert lista["ok"] is True
+    assert [run["id"] for run in lista["runs"]] == [
+        "20261213_110000_lab03",
+        "20261213_100000_lab01",
+    ]
+
+    szczegoly = klient.get("/api/dziennik/run/20261213_110000_lab03")
+    assert szczegoly.status_code == 200
+    dane = szczegoly.get_json()
+    assert dane["ok"] is True
+    assert dane["run"]["nazwa"] == "lab03"
+    assert "ID: 20261213_110000_lab03" in dane["tekst"]
+    assert "accuracy_1nn_loo" in dane["tekst"]
+
+    brak = klient.get("/api/dziennik/run/nie-ma")
+    assert brak.status_code == 404
+
+    # Próba wyjścia poza katalog runów nie może nic odczytać.
+    assert klient.get("/api/dziennik/run/..").status_code == 404
+    assert klient.get("/api/dziennik/run/.ukryty").status_code == 404
+
+    artefakt = klient.get(
+        "/api/dziennik/artefakt/20261213_110000_lab03/macierz.png"
+    )
+    assert artefakt.status_code == 200
+    assert artefakt.mimetype == "image/png"
+
+    nie_artefakt = klient.get(
+        "/api/dziennik/artefakt/20261213_100000_lab01/run.json"
+    )
+    assert nie_artefakt.status_code == 404
+
+
+def test_dziennik_porownaj(klient, monkeypatch, tmp_path):
+    folder = tmp_path / "runs"
+    _zapisz_run(folder, "run_a", metryki={"accuracy": 0.9, "f1_okulary": 0.8})
+    _zapisz_run(
+        folder,
+        "run_b",
+        metryki={"accuracy": 0.7, "f1_okulary": 0.6},
+        czas="2026-12-13T11:00:00",
+    )
+    monkeypatch.setattr(serwer.dziennik, "FOLDER_RUNOW", folder)
+
+    odpowiedz = klient.get("/api/dziennik/porownaj?ids=run_a,run_b")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    assert [run["id"] for run in dane["runy"]] == ["run_a", "run_b"]
+    assert "accuracy" in dane["tabela"]
+    assert "run_a" in dane["tabela"] and "run_b" in dane["tabela"]
+
+    za_malo = klient.get("/api/dziennik/porownaj?ids=run_a")
+    assert za_malo.status_code == 400
+
+    brak = klient.get("/api/dziennik/porownaj?ids=run_a,nie-ma")
+    assert brak.status_code == 404
+
+    za_duzo = klient.get("/api/dziennik/porownaj?ids=a,b,c,d,e,f,g")
+    assert za_duzo.status_code == 400

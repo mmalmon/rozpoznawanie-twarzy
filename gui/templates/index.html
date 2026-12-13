@@ -104,6 +104,12 @@
         </svg>
         Eksperymenty
       </button>
+      <button class="nav-link" type="button" data-view="dziennik">
+        <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6"/><path d="M9 13h6"/><path d="M9 17h4"/>
+        </svg>
+        Dziennik eksperymentów
+      </button>
       <button class="nav-link" type="button" data-view="test-trudny">
         <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M12 9v4"/><path d="M12 16h.01"/>
@@ -1676,6 +1682,84 @@
             Eksperymenty mierzą wyniki na zbiorze testowym, a próg EER wybierają
             na walidacji. Pokazują zależności, ale przy małym teście różnice
             1–2 punktów procentowych mogą być przypadkiem.
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================= dziennik -->
+      <div class="row g-3 d-none" id="viewDziennik">
+        <div class="col-lg-8">
+          <div class="card app-card mb-3">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+              Dziennik eksperymentów
+              <span class="badge text-bg-light border" id="badgeDziennika">0</span>
+              <span class="small text-muted ms-2" id="dziennikFolder">wyniki/runs</span>
+              <button class="btn btn-sm btn-outline-secondary ms-auto" id="btnOdswiezDziennik" type="button">Odśwież</button>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-2">
+                Każde uruchomienie laboratorium z flagą <code>--zapisz-run</code>
+                zapisuje konfigurację, metryki i artefakty w
+                <code>wyniki/runs/</code>.
+              </p>
+              <div class="small text-muted mb-2" id="dziennikStatus">Wczytywanie…</div>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="text-center" style="width: 2.5rem">Porównaj</th>
+                      <th scope="col">ID</th>
+                      <th scope="col">Czas</th>
+                      <th scope="col">Nazwa</th>
+                      <th scope="col">Metryki</th>
+                      <th scope="col">Commit</th>
+                      <th scope="col"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelaDziennika"></tbody>
+                </table>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mt-3">
+                <button class="btn btn-primary btn-sm" id="btnPorownajDziennik" type="button" disabled>Porównaj zaznaczone</button>
+                <span class="small text-muted align-self-center" id="dziennikZaznaczone">Zaznacz 2–6 runów.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card app-card mb-3 d-none" id="dziennikSzczegoly">
+            <div class="card-header d-flex align-items-center gap-2">
+              Szczegóły runu
+              <span class="badge text-bg-light border" id="dziennikSzczegolyId"></span>
+              <button class="btn btn-sm btn-outline-secondary ms-auto" id="btnZamknijSzczegolyDziennika" type="button">Zamknij</button>
+            </div>
+            <div class="card-body">
+              <pre class="small mb-0" id="dziennikSzczegolyTresc"></pre>
+              <div class="row g-2 mt-2" id="dziennikArtefakty"></div>
+            </div>
+          </div>
+
+          <div class="card app-card mb-3 d-none" id="dziennikPorownanie">
+            <div class="card-header">Porównanie metryk</div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <tbody id="tabelaPorownaniaDziennika"></tbody>
+                </table>
+              </div>
+              <div class="small text-muted mt-2" id="dziennikPorownanieOpis"></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card app-card">
+            <div class="card-header">Jak to czytać?</div>
+            <div class="card-body small">
+              <p><strong>ID</strong> — katalog runu; zawiera datę i nazwę laboratorium.</p>
+              <p><strong>Metryki</strong> — najważniejsze liczby; pełny zestaw w szczegółach.</p>
+              <p><strong>Commit</strong> — wersja kodu, z której powstał wynik.</p>
+              <p><strong>Porównanie</strong> — te same metryki obok siebie. Różnica 1–2 punktów przy małym zbiorze może być przypadkiem.</p>
+              <p class="mb-0">Dziennik działa lokalnie: pliki są w <code>wyniki/runs/</code> i nie trafiają do Git.</p>
+            </div>
           </div>
         </div>
       </div>

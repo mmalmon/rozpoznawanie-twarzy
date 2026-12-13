@@ -42,6 +42,11 @@ Endpointy:
   GET  /api/eksperymenty/raport      ostatni raport JSON
   GET  /api/eksperymenty/wykres/<n>  wykres PNG z models/eksperymenty/wykresy
 
+  GET  /api/dziennik/lista            lista eksperymentów z wyniki/runs
+  GET  /api/dziennik/run/<id>         szczegóły jednego eksperymentu
+  GET  /api/dziennik/porownaj         tabela metryk kilku eksperymentów
+  GET  /api/dziennik/artefakt/<id>/<plik>  artefakt (PNG/JSON) z runu
+
   GET  /api/odpornosc/status         stan testu odporności (etap, %, log)
   POST /api/odpornosc/start          uruchom 17_odpornosc.py
   POST /api/odpornosc/stop           przerwij test odporności
@@ -96,6 +101,7 @@ import numpy as np
 
 from flask import Flask, Response, jsonify, render_template, request, send_file
 
+from common import eksperymenty as dziennik
 from common.dane_osob import (
     FOLDER_PROCESSED,
     FOLDER_RAW,
@@ -1200,6 +1206,150 @@ def utworz_aplikacje(
         sciezka = _plik_ewaluacji(FOLDER_WYKRESOW_EKSPERYMENTOW, nazwa)
         if sciezka is None:
             return jsonify({"ok": False, "komunikat": "Nie ma takiego wykresu."}), 404
+        return send_file(sciezka, max_age=0)
+
+    # ---------------------------------------------------- dziennik runów
+    # Dziennik (``wyniki/runs``) jest osobny od etapu 08 „Eksperymenty”:
+    # etap 08 porównuje metody na jednym zbiorze, a dziennik zapisuje każde
+    # uruchomienie laboratorium razem z seedem, metrykami i artefaktami.
+    def _poprawny_id_runu(run_id: str) -> bool:
+        """Blokuje przejście poza katalog runów (``../`` i ścieżki absolutne)."""
+
+        if not run_id or run_id.startswith("."):
+            return False
+        return Path(run_id).name == run_id
+
+    @aplikacja.get("/api/dziennik/lista")
+    def dziennik_lista():
+        folder = Path(dziennik.FOLDER_RUNOW)
+        runs = dziennik.lista_runow(folder)
+        try:
+            opis_folderu = folder.relative_to(KORZEN_PROJEKTU).as_posix()
+        except ValueError:
+            opis_folderu = str(folder)
+        return jsonify(
+            {
+                "ok": True,
+                "runs": runs,
+                "folder": opis_folderu,
+                "dostepny": folder.is_dir(),
+            }
+        )
+
+    @aplikacja.get("/api/dziennik/run/<run_id>")
+    def dziennik_run(run_id: str):
+        if not _poprawny_id_runu(run_id):
+            return (
+                jsonify({"ok": False, "komunikat": "Nieprawidłowy identyfikator runu."}),
+                404,
+            )
+        try:
+            run = dziennik.wczytaj_run(run_id, Path(dziennik.FOLDER_RUNOW))
+        except FileNotFoundError:
+            return (
+                jsonify({"ok": False, "komunikat": f"Brak runa „{run_id}”."}),
+                404,
+            )
+        except (OSError, json.JSONDecodeError) as blad:
+            return (
+                jsonify(
+                    {"ok": False, "komunikat": f"Run jest uszkodzony: {blad}"}
+                ),
+                500,
+            )
+        return jsonify(
+            {
+                "ok": True,
+                "run": run,
+                "tekst": dziennik.formatuj_run(run),
+            }
+        )
+
+    @aplikacja.get("/api/dziennik/porownaj")
+    def dziennik_porownaj():
+        surowe = request.args.getlist("ids") or request.args.getlist("id")
+        # Wspieramy też ``?ids=a,b,c`` — wygodne z linku i z fetch().
+        ids = [
+            czesc.strip()
+            for wartosc in surowe
+            for czesc in str(wartosc).split(",")
+            if czesc.strip()
+        ]
+        if len(ids) < 2:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Do porównania potrzebne są co najmniej dwa runy.",
+                    }
+                ),
+                400,
+            )
+        if len(ids) > 6:
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": "Porównuj najwyżej 6 runów naraz.",
+                    }
+                ),
+                400,
+            )
+        if any(not _poprawny_id_runu(run_id) for run_id in ids):
+            return (
+                jsonify({"ok": False, "komunikat": "Nieprawidłowy identyfikator runu."}),
+                400,
+            )
+        runy: list[dict] = []
+        for run_id in ids:
+            try:
+                runy.append(
+                    dziennik.wczytaj_run(run_id, Path(dziennik.FOLDER_RUNOW))
+                )
+            except FileNotFoundError:
+                return (
+                    jsonify({"ok": False, "komunikat": f"Brak runa „{run_id}”."}),
+                    404,
+                )
+        return jsonify(
+            {
+                "ok": True,
+                "runy": runy,
+                "tabela": dziennik.formatuj_porownanie(runy),
+            }
+        )
+
+    @aplikacja.get("/api/dziennik/artefakt/<run_id>/<nazwa>")
+    def dziennik_artefakt(run_id: str, nazwa: str):
+        if not _poprawny_id_runu(run_id) or Path(nazwa).name != nazwa:
+            return (
+                jsonify({"ok": False, "komunikat": "Nieprawidłowa ścieżka artefaktu."}),
+                404,
+            )
+        if Path(nazwa).suffix.lower() not in ROZSZERZENIA_GRAFIK | {".json"}:
+            return (
+                jsonify({"ok": False, "komunikat": "Nieobsługiwany typ artefaktu."}),
+                404,
+            )
+        folder = Path(dziennik.FOLDER_RUNOW) / run_id
+        try:
+            run = dziennik.wczytaj_run(run_id, Path(dziennik.FOLDER_RUNOW))
+        except FileNotFoundError:
+            return (
+                jsonify({"ok": False, "komunikat": f"Brak runa „{run_id}”."}),
+                404,
+            )
+        if nazwa not in (run.get("artefakty") or []):
+            return (
+                jsonify({"ok": False, "komunikat": "Ten plik nie jest artefaktem runu."}),
+                404,
+            )
+        sciezka = folder / nazwa
+        if not sciezka.is_file():
+            return (
+                jsonify({"ok": False, "komunikat": "Artefakt zniknął z dysku."}),
+                404,
+            )
         return send_file(sciezka, max_age=0)
 
     # -------------------------------------------------------- test trudny
