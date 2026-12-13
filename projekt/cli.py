@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from projekt.demo import uruchom_demo
 from projekt.doctor import uruchom_doctor
 from projekt.nauczyciel import uruchom_nauczyciel
+from projekt.pilotaz import uruchom_pilotaz
 from projekt.runs import uruchom_runs
 from projekt.sprzet import uruchom_sprzet
 
@@ -21,7 +22,8 @@ def zbuduj_parser() -> argparse.ArgumentParser:
         description=(
             "Narzędzia startowe projektu „Rozpoznawanie twarzy”: "
             "doctor sprawdza środowisko, sprzet podpowiada tryb pracy, "
-            "demo generuje dane syntetyczne, nauczyciel tworzy raport z quizów."
+            "demo generuje dane syntetyczne, nauczyciel tworzy raport z quizów, "
+            "pilotaz podsumowuje wyniki testu pre/post i SUS."
         ),
     )
     podkomendy = parser.add_subparsers(dest="komenda", required=True)
@@ -44,6 +46,11 @@ def zbuduj_parser() -> argparse.ArgumentParser:
         "nauczyciel", help="Raport z quizów i dziennika eksperymentów."
     )
     nauczyciel.add_argument("argumenty", nargs=argparse.REMAINDER)
+
+    pilotaz = podkomendy.add_parser(
+        "pilotaz", help="Podsumuj wyniki pilotażu: pre/post, przyrost i SUS."
+    )
+    pilotaz.add_argument("argumenty", nargs=argparse.REMAINDER)
 
     demo = podkomendy.add_parser(
         "demo",
@@ -104,6 +111,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return uruchom_sprzet(ogon())
     if argumenty.komenda == "nauczyciel":
         return uruchom_nauczyciel(ogon())
+    if argumenty.komenda == "pilotaz":
+        return uruchom_pilotaz(ogon())
     if argumenty.komenda == "demo":
         if nieznane:
             parser.error(f"Nieznane argumenty: {' '.join(nieznane)}")

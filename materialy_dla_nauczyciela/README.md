@@ -14,6 +14,10 @@ drukować albo otwierać na ekranie.
 | [`karty_pracy/`](karty_pracy/) | Siedem kart do wydruku dla uczniów (karta 0: AI i dane bez kamery; dalej: obserwacje, dane, metryki, XAI, etyka, karta modelu). |
 | [`quizy/`](quizy/) | Cztery krótkie quizy i klucz odpowiedzi z wyjaśnieniami. |
 | [`ocenianie/rubryka_oceny.md`](ocenianie/rubryka_oceny.md) | Kryteria oceny pracy, prezentacji i projektu. |
+| [`ocenianie/test_wstepny.md`](ocenianie/test_wstepny.md) | 20 pytań przed cyklem, klucz i mapa pojęć. |
+| [`ocenianie/test_koncowy.md`](ocenianie/test_koncowy.md) | 20 równoległych pytań po cyklu i klucz. |
+| [`ocenianie/sus.md`](ocenianie/sus.md) | Kwestionariusz SUS: 10 stwierdzeń, punktacja i interpretacja. |
+| [`ocenianie/arkusz_zbiorczy.csv`](ocenianie/arkusz_zbiorczy.csv) | Szablon wyników pre/post/SUS do analizy. |
 | [`projekty/`](projekty/) | Katalog 10 projektów zaliczeniowych, szablon karty projektu i rubryka oceny. |
 | [`szkolenie/`](szkolenie/README.md) | Przewodnik „train the trainer”, scenariusze 3 filmów i lista typowych problemów. |
 | [`materialy/slownik_pojec.md`](materialy/slownik_pojec.md) | Pojęcia z projektu wyjaśnione prostym językiem. |
@@ -128,6 +132,22 @@ ryzyka, prywatność i nadzór człowieka.
 - **Słownik** można rozdać na początku cyklu; uczniowie uzupełniają go
   własnymi przykładami.
 
+## Pilotaż i pomiar efektów
+
+Jeśli chcesz sprawdzić, czy cykl lekcji naprawdę uczy, użyj gotowego
+protokołu: [`../docs/PILOTAZ.md`](../docs/PILOTAZ.md). Znajdziesz tam test
+wstępny i końcowy po 20 pytań, kwestionariusz SUS, scenariusz wywiadu,
+progi sukcesu i zasady ochrony danych.
+
+Wyniki wpisz do arkusza i podsumuj jedną komendą:
+
+```powershell
+python -m projekt pilotaz --csv arkusz_zbiorczy.csv --md raport_pilotazu.md
+```
+
+Narzędzie liczy średni przyrost wiedzy, medianę, odsetek uczniów z przyrostem
+co najmniej 30 p.p. oraz średnią SUS. Nie publikuj arkusza z kodami uczniów.
+
 ## Najczęstsze pytania nauczyciela
 
 **Czy potrzebny jest GPU?**
@@ -158,4 +178,5 @@ Skrypty w konsoli są dla uczniów, którzy chcą zobaczyć „co pod spodem”.
 
 - [`../README.md`](../README.md) — pełny opis projektu i tutorial krok po kroku.
 - [`../gui/README.md`](../gui/README.md) — obsługa panelu i endpointy API.
+- [`../docs/PILOTAZ.md`](../docs/PILOTAZ.md) — protokół pilotażu i szablon raportu.
 - [`mapa_etapow.md`](mapa_etapow.md) — powiązanie etapów z lekcjami.

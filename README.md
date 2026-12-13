@@ -2,6 +2,9 @@
 
 [![Testy](https://github.com/mmalmon/rozpoznawanie-twarzy/actions/workflows/testy.yml/badge.svg)](https://github.com/mmalmon/rozpoznawanie-twarzy/actions/workflows/testy.yml)
 
+> English quick start: [README.en.md](README.en.md). The full tutorial and
+> classroom materials are in Polish.
+
 Pokazowy, w pełni działający system rozpoznawania twarzy przygotowany na
 zajęcia w technikum. W odróżnieniu od gotowych bibliotek typu
 `face_recognition` (które tylko *wywołują* gotowy model), tutaj uczniowie
@@ -607,6 +610,19 @@ W panelu jest też zakładka **Quiz** — cztery zestawy pytań z wyjaśnieniami
 wynikiem i lokalnym eksportem CSV dla nauczyciela. Quiz zapisuje również
 identyfikatory błędnych pytań, więc raport pokazuje typowe trudności.
 Projekty zaliczeniowe: `materialy_dla_nauczyciela/projekty/`.
+
+Po całym cyklu możesz zmierzyć efekty nauczania. Protokół (pre/post, SUS,
+wywiady, ochrona danych) jest w `docs/PILOTAZ.md`, a arkusz i testy w
+`materialy_dla_nauczyciela/ocenianie/`. Analiza jednym poleceniem:
+
+```powershell
+python -m projekt pilotaz --csv arkusz_zbiorczy.csv --md raport_pilotazu.md
+```
+
+Panel jest po polsku, ale kluczowe ścieżki (nawigacja, tytuły widoków,
+status, etykiety statystyk) mają angielskie tłumaczenie. Otwórz
+`http://127.0.0.1:5000/?lang=en` albo kliknij **EN/PL** w nagłówku. Skrót
+po angielsku: [README.en.md](README.en.md).
 
 Dostępność panelu (klawiatura, czytnik ekranu, kontrast) opisuje
 `docs/DOSTEPNOSC.md`. Automatyczny audyt:

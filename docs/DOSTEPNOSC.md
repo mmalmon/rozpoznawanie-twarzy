@@ -133,7 +133,24 @@ w szablonie i uruchom audyt ponownie.
 - Panel nie jest w pełni przetestowany z każdym czytnikiem ekranu.
   Zgłoszenia błędów są mile widziane.
 
-## 9. Zgłaszanie problemów
+## 9. Wynik testu ręcznego (do wypełnienia w szkole)
+
+Automatyczny audyt nie zastępuje testu z człowiekiem. Poniższą tabelę
+wypełnia nauczyciel po przejściu sekcji 4–6. Wpis trafia do raportu pilotażu
+(`docs/PILOTAZ.md`), nie do repozytorium z danymi uczniów.
+
+| Test | Data | System / czytnik | Wynik | Uwagi |
+| --- | --- | --- | --- | --- |
+| Klawiatura (Tab, Shift+Tab, Enter) | | | | |
+| Narrator / NVDA — nagłówki i etykiety | | | | |
+| Kontrast systemowy | | | | |
+| Powiększenie 200% | | | | |
+| Widok telefonu (24×24 px) | | | | |
+
+Jeśli test wykaże problem, opisz go według sekcji 10 i dodaj poprawkę do
+`docs/SPRINT_4.md` (lub nowszego sprintu).
+
+## 10. Zgłaszanie problemów
 
 W zgłoszeniu podaj:
 

@@ -162,6 +162,19 @@ python -m projekt nauczyciel --lms-csv oceny_lms.csv
 python -m projekt nauczyciel --lms-scorm raport_scorm.zip
 ```
 
+## Język interfejsu
+
+Panel jest po polsku. Kluczowe ścieżki — nawigacja, tytuły widoków, status
+i etykiety statystyk — mają angielskie tłumaczenie:
+
+- `http://127.0.0.1:5000/?lang=en` (adres ma pierwszeństwo),
+- przycisk **EN/PL** w nagłówku (wybór zapisuje się w `localStorage`).
+
+Słowniki: `gui/static/i18n/pl.json` i `gui/static/i18n/en.json`. Logika:
+`gui/static/js/i18n.js`. Długie opisy, komunikaty błędów i materiały lekcji
+zostają po polsku — to część kursu, nie brak tłumaczenia. Test spójności:
+`tests/test_i18n.py`.
+
 ## Dostępność
 
 Panel ma link „Przejdź do treści”, widoczny fokus klawiatury, etykiety pól,

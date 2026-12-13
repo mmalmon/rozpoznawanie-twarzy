@@ -2,6 +2,15 @@
 (() => {
   'use strict';
 
+  /* Tłumaczenia są opcjonalne: gdy ``i18n.js`` nie wczyta słownika,
+   * zwracamy polski tekst zapasowy z tego pliku. */
+  function tlumacz(klucz, zapas) {
+    if (window.PanelI18n) {
+      return window.PanelI18n.t(klucz, zapas);
+    }
+    return zapas;
+  }
+
   const el = {
     badgeStatus: document.getElementById('badgeStatus'),
     statRow: document.getElementById('statRow'),
@@ -842,8 +851,8 @@
       }
     });
 
-    el.tytulWidoku.textContent = opis.tytul;
-    el.podtytulWidoku.textContent = opis.podtytul;
+    el.tytulWidoku.textContent = tlumacz(`widok.${nazwa}.tytul`, opis.tytul);
+    el.podtytulWidoku.textContent = tlumacz(`widok.${nazwa}.podtytul`, opis.podtytul);
     el.trybBadge.textContent = NAZWY_TRYBOW[opis.tryb] || 'Detekcja';
 
     el.sekcjaKamery.classList.toggle('d-none', !opis.kamera);
@@ -1010,7 +1019,7 @@
   // -------------------------------------------------------------- status
   function zastosujStatus(dane) {
     const stanKamery = dane.stan || 'zatrzymany';
-    const opis = OPIS_STANU[stanKamery] || stanKamery;
+    const opis = tlumacz(`status.${stanKamery}`, OPIS_STANU[stanKamery] || stanKamery);
     const dziala = Boolean(dane.dziala);
 
     el.badgeStatus.textContent = opis;
@@ -5473,6 +5482,25 @@
         odswiezFuzje();
       }
     }, 5000);
+  }
+
+  function odswiezJezyk() {
+    const opis = WIDOKI[stan.widok];
+    if (opis) {
+      el.tytulWidoku.textContent = tlumacz(`widok.${stan.widok}.tytul`, opis.tytul);
+      el.podtytulWidoku.textContent = tlumacz(
+        `widok.${stan.widok}.podtytul`,
+        opis.podtytul,
+      );
+    }
+    if (stan.status) {
+      zastosujStatus(stan.status);
+    }
+  }
+
+  document.addEventListener('zmiana-jezyka', odswiezJezyk);
+  if (window.PanelI18n && window.PanelI18n.gotowe) {
+    window.PanelI18n.gotowe.then(odswiezJezyk).catch(() => {});
   }
 
   init();

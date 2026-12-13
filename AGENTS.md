@@ -56,6 +56,9 @@ python scripts/watchdog.py --yes
 python -m projekt runs list
 python -m projekt runs show <id>
 python -m projekt runs compare <id1> <id2>
+
+# pilotaż i pomiar efektów
+python -m projekt pilotaz --csv arkusz_zbiorczy.csv
 ```
 
 Planowane (jeszcze nieistniejące) komendy z roadmapy:
