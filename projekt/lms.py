@@ -12,10 +12,11 @@ kolejne to quizy, a w komórkach średni procent. Taki plik najłatwiej
 zaimportować jako kolumny ocen.
 
 Pakiet SCORM 1.2 to ZIP z manifestem i statyczną stroną HTML z raportem.
-To pakiet **informacyjny** — pokazuje wyniki, ale nie wysyła oceny do
-dziennika przez API. Pełne LTI wymaga serwera, kluczy i tożsamości uczniów,
-więc świadomie go nie udajemy: lepiej mieć uczciwy CSV niż obiecywać
-integrację, której nie ma.
+Strona ma mały shim SCORM 1.2: jeśli zostanie otwarta w LMS, oznacza
+aktywność jako **ukończoną**. Nie wysyła ocen uczniów do dziennika, bo
+nauczycielski raport nie jest oceną. Pełne LTI wymaga serwera, kluczy
+i tożsamości uczniów, więc świadomie go nie udajemy: lepiej mieć uczciwy
+CSV niż obiecywać integrację, której nie ma.
 
 DLA UCZNIÓW: eksport zawiera tylko identyfikator podany w quizie. Jeśli
 nikt go nie podał, dane trafiają do grupy „(bez identyfikatora)”.
@@ -71,6 +72,7 @@ _NAGLOWEK_MANIFESTU = """<?xml version="1.0" encoding="UTF-8"?>
     <resource identifier="RES-1" type="webcontent" adlcp:scormtype="sco"
               href="index.html">
       <file href="index.html"/>
+      <file href="README.txt"/>
     </resource>
   </resources>
 </manifest>
@@ -150,9 +152,155 @@ def _tabela_html(raport: dict) -> str:
     )
 
 
+def _tabela_labow_html(raport: dict) -> str:
+    """Tabela uczniów × laboratoria; pusta, gdy raport nie ma sekcji ``laby``.
+
+    Kolumny to uczeń, kolejne laboratoria (``OK``/``X``/``—``) i liczba
+    zaliczonych. Nazwy uczniów i laboratoriów są escapowane, bo pochodzą
+    z plików JSONL, które uczeń może edytować.
+    """
+
+    laby = raport.get("laby") or {}
+    uczniowie = laby.get("uczniowie") or {}
+    if not uczniowie:
+        return ""
+
+    numery: set[int] = set()
+    for wpisy in uczniowie.values():
+        for numer in wpisy:
+            try:
+                numery.add(int(numer))
+            except (TypeError, ValueError):
+                continue
+    posortowane = sorted(numery)
+
+    naglowek = "".join(
+        f"<th scope=\"col\">Lab {numer}</th>" for numer in posortowane
+    )
+    wiersze: list[str] = []
+    for uczen, wpisy in uczniowie.items():
+        komorki: list[str] = []
+        zaliczone = 0
+        for numer in posortowane:
+            wpis = wpisy.get(str(numer))
+            if not wpis:
+                komorki.append("<td>—</td>")
+            elif wpis.get("ok") is True:
+                komorki.append("<td>OK</td>")
+                zaliczone += 1
+            else:
+                komorki.append("<td>X</td>")
+        wiersze.append(
+            "<tr><th scope=\"row\">"
+            + html.escape(str(uczen))
+            + "</th>"
+            + "".join(komorki)
+            + f"<td>{zaliczone}</td></tr>"
+        )
+
+    podsumowanie_html = ""
+    podsumowanie = laby.get("podsumowanie") or {}
+    if podsumowanie:
+        pozycje = []
+        for klucz, stat in podsumowanie.items():
+            nazwa = html.escape(str(stat.get("nazwa") or f"Lab {klucz}"))
+            pozycje.append(
+                f"<li>Lab {html.escape(str(klucz))} ({nazwa}): "
+                f"{int(stat.get('liczba_osob', 0))} osób, "
+                f"{int(stat.get('liczba_ok', 0))} OK</li>"
+            )
+        podsumowanie_html = (
+            "<h3>Podsumowanie laboratoriów</h3><ul>" + "".join(pozycje) + "</ul>"
+        )
+
+    return (
+        "<h2>Laboratoria</h2>"
+        "<table><caption>Wyniki sprawdzeń laboratoriów (OK = zaliczone)</caption>"
+        "<thead><tr><th scope=\"col\">Uczeń</th>"
+        f"{naglowek}<th scope=\"col\">Zaliczone</th></tr></thead>"
+        f"<tbody>{''.join(wiersze)}</tbody></table>"
+        f"{podsumowanie_html}"
+    )
+
+
+def _sekcja_bledow_html(raport: dict) -> str:
+    """Lista typowych błędów (najwyżej 5 na quiz); pusta, gdy ich brak."""
+
+    bledy = raport.get("typowe_bledy") or {}
+    if not bledy:
+        return ""
+    czesci = ["<h2>Typowe błędy</h2>"]
+    quizy = raport.get("quizy") or {}
+    for quiz_id, pozycje in bledy.items():
+        tytul = (quizy.get(quiz_id) or {}).get("tytul", quiz_id)
+        czesci.append(f"<h3>{html.escape(str(tytul))}</h3>")
+        if not pozycje:
+            czesci.append("<p>Brak danych o błędnych pytaniach.</p>")
+            continue
+        elementy = []
+        for pozycja in list(pozycje)[:5]:
+            tresc = pozycja.get("tresc", pozycja.get("id", ""))
+            try:
+                liczba = int(pozycja.get("liczba_bledow", 0))
+            except (TypeError, ValueError):
+                liczba = 0
+            try:
+                odsetek = float(pozycja.get("odsetek", 0.0))
+            except (TypeError, ValueError):
+                odsetek = 0.0
+            elementy.append(
+                f"<li>{html.escape(str(tresc))} "
+                f"({liczba} błędnych odpowiedzi, {odsetek:.1f}%)</li>"
+            )
+        czesci.append("<ul>" + "".join(elementy) + "</ul>")
+    return "".join(czesci)
+
+
+#: Minimalny shim SCORM 1.2. Otwiera się w LMS i oznacza aktywność jako
+#: ukończoną; poza LMS (zwykłe otwarcie HTML) nic nie robi i nie rzuca błędów.
+_SHIM_SCORM = """
+(function () {
+  function znajdzAPI(start) {
+    var okno = start;
+    for (var i = 0; i < 500 && okno; i++) {
+      try {
+        if (okno.API) { return okno.API; }
+      } catch (e) {
+        return null;
+      }
+      try {
+        if (!okno.parent || okno.parent === okno) { break; }
+        okno = okno.parent;
+      } catch (e) {
+        break;
+      }
+    }
+    return null;
+  }
+  var api = null;
+  try { api = znajdzAPI(window.parent); } catch (e) { api = null; }
+  if (!api) {
+    try { api = znajdzAPI(window.opener); } catch (e) { api = null; }
+  }
+  if (!api) { return; }
+  try {
+    if (api.LMSInitialize("") === "true") {
+      // Raport nauczyciela nie jest oceną, więc nie ustawiamy punktów.
+      api.LMSSetValue("cmi.core.lesson_status", "completed");
+      api.LMSCommit("");
+      api.LMSFinish("");
+    }
+  } catch (e) {
+    // Brak LMS albo zepsute API nie może psuć samego raportu.
+  }
+})();
+"""
+
+
 def html_raportu(raport: dict) -> str:
     """Statyczna strona HTML do pakietu SCORM."""
 
+    runy = raport.get("runy") or []
     return f"""<!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -175,11 +323,15 @@ def html_raportu(raport: dict) -> str:
   <p>Wyników quizów: <strong>{int(raport.get("liczba_wynikow", 0))}</strong>,
      uczestników: <strong>{int(raport.get("liczba_osob", 0))}</strong>.</p>
   {_tabela_html(raport)}
+  {_tabela_labow_html(raport)}
+  {_sekcja_bledow_html(raport)}
+  <p>Zapisanych eksperymentów: <strong>{len(runy)}</strong>.</p>
   <h2>Prywatność</h2>
   <p>Raport powstał lokalnie. Identyfikator w quizie jest opcjonalny.
      Nie publikuj raportu z imionami uczniów bez zgody.</p>
-  <p><small>Pakiet informacyjny SCORM 1.2. Nie wysyła ocen automatycznie
-     do dziennika.</small></p>
+  <p><small>Pakiet informacyjny SCORM 1.2: oznacza aktywność jako ukończoną
+     w LMS, ale nie wysyła ocen uczniów do dziennika.</small></p>
+  <script>{_SHIM_SCORM}</script>
 </body>
 </html>
 """
