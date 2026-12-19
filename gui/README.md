@@ -768,3 +768,10 @@ internetu (np. w szkolnej pracowni). Szczegóły: `static/vendor/README.md`.
 Gotowe scenariusze lekcji, karty pracy, quizy i rubrykę oceny znajdziesz w
 [`../materialy_dla_nauczyciela/`](../materialy_dla_nauczyciela/README.md).
 Pakiet korzysta z opisanych wyżej zakładek, ale nie wymaga zmian w kodzie.
+
+## Tryb lekcji
+
+Widok **Nauka → Tryb lekcji** prowadzi przez cztery kroki: dane w Sandboxie,
+laboratorium, quiz i wyniki w panelu nauczyciela. Postęp zapisuje się wyłącznie
+lokalnie w przeglądarce (`localStorage`) i nie trafia na serwer; przycisk
+„Zacznij od nowa” go czyści.

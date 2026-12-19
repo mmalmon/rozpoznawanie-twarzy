@@ -580,3 +580,59 @@ body.sidebar-zwiniety .app-main {
   }
 }
 
+/* -------------------------------------------------------------- tryb lekcji */
+.lekcja-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.lekcja-krok {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-body-bg);
+}
+
+.lekcja-krok-numer {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bs-secondary-bg);
+  font-weight: 600;
+}
+
+.lekcja-krok-zrobiony {
+  border-color: var(--bs-success);
+}
+
+.lekcja-krok-zrobiony .lekcja-krok-numer {
+  background: var(--bs-success);
+  color: #fff;
+}
+
+.lekcja-krok-tresc {
+  flex: 1 1 auto;
+}
+
+.lekcja-krok-status {
+  flex: 0 0 auto;
+}
+
+.lekcja-karta {
+  margin-bottom: 1rem;
+}
+
+.lekcja-karta-zrobiona {
+  border-color: var(--bs-success);
+}
+

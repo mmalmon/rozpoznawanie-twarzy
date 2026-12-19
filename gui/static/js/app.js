@@ -157,6 +157,13 @@
     ekspertToggle: document.querySelector('[data-ekspert-toggle]'),
     navEkspercka: document.getElementById('navEkspercka'),
 
+    viewLekcja: document.getElementById('viewLekcja'),
+    lekcjaPostep: document.getElementById('lekcjaPostep'),
+    lekcjaOstrzezenie: document.getElementById('lekcjaOstrzezenie'),
+    lekcjaPasek: document.getElementById('lekcjaPasek'),
+    lekcjaPasekWypelnienie: document.getElementById('lekcjaPasekWypelnienie'),
+    lekcjaStepper: document.getElementById('lekcjaStepper'),
+
     viewAntyspoofing: document.getElementById('viewAntyspoofing'),
     badgeOcenyZycia: document.getElementById('badgeOcenyZycia'),
     btnOcenZycie: document.getElementById('btnOcenZycie'),
@@ -437,6 +444,11 @@
     laboratoria: {
       tytul: 'Laboratoria 1–6',
       podtytul: 'Krótkie ćwiczenia bez kamery i bez danych osobowych',
+      kamera: false,
+    },
+    lekcja: {
+      tytul: 'Tryb lekcji',
+      podtytul: 'Cztery kroki: dane, laboratorium, quiz i wyniki',
       kamera: false,
     },
     detekcja: {
@@ -975,6 +987,7 @@
     el.statRow.classList.toggle('d-none', !opis.kamera);
     el.viewStart.classList.toggle('d-none', nazwa !== 'start');
     el.viewLaboratoria.classList.toggle('d-none', nazwa !== 'laboratoria');
+    el.viewLekcja.classList.toggle('d-none', nazwa !== 'lekcja');
     el.viewSandbox.classList.toggle('d-none', nazwa !== 'sandbox');
     el.viewProg.classList.toggle('d-none', nazwa !== 'prog');
     el.viewQuiz.classList.toggle('d-none', nazwa !== 'quiz');
@@ -1045,6 +1058,8 @@
     } else if (nazwa === 'frekwencja') {
       await odswiezFrekwencje();
       await odswiezWynikiNauki();
+    } else if (nazwa === 'lekcja') {
+      renderujLekcje();
     } else if (nazwa === 'zywa-twarz') {
       stan.ostatniWynikZycia = 'reset';
       await wczytajPresetyAntyspoofingu();
@@ -5780,6 +5795,103 @@
         'i wyraz twarzy (min. 150–300 zdjęć).';
   }
 
+  // ------------------------------------------------------ tryb lekcji
+  const LEKCJA_KLUCZ_UKONCZONE = 'projekt-lekcja-ukonczone';
+  const LEKCJA_KROKI = 4;
+
+  function czyLocalStorageDziala() {
+    try {
+      const proba = '__lekcja_test__';
+      localStorage.setItem(proba, '1');
+      localStorage.removeItem(proba);
+      return true;
+    } catch (blad) {
+      return false;
+    }
+  }
+
+  function wczytajUkonczoneLekcji() {
+    try {
+      const dane = JSON.parse(
+        localStorage.getItem(LEKCJA_KLUCZ_UKONCZONE) || '[]'
+      );
+      if (!Array.isArray(dane)) {
+        return [];
+      }
+      return dane
+        .map(Number)
+        .filter(
+          (numer) =>
+            Number.isInteger(numer) && numer >= 1 && numer <= LEKCJA_KROKI
+        );
+    } catch (blad) {
+      return [];
+    }
+  }
+
+  function zapiszUkonczoneLekcji(lista) {
+    try {
+      localStorage.setItem(LEKCJA_KLUCZ_UKONCZONE, JSON.stringify(lista));
+      return true;
+    } catch (blad) {
+      return false;
+    }
+  }
+
+  function renderujLekcje() {
+    if (!el.lekcjaStepper) {
+      return;
+    }
+    const ukonczone = new Set(wczytajUkonczoneLekcji());
+    el.lekcjaStepper.querySelectorAll('[data-krok]').forEach((krok) => {
+      const numer = Number(krok.dataset.krok);
+      const zrobione = ukonczone.has(numer);
+      krok.classList.toggle('lekcja-krok-zrobiony', zrobione);
+      const status = krok.querySelector('.lekcja-krok-status');
+      if (status) {
+        status.textContent = zrobione
+          ? tlumacz('lekcja.status.zrobione', 'Zrobione')
+          : tlumacz('lekcja.status.do.zrobienia', 'Do zrobienia');
+        status.className =
+          'badge lekcja-krok-status ' +
+          (zrobione ? 'text-bg-success' : 'text-bg-secondary');
+      }
+      const karta = document.querySelector(`[data-karta-kroku="${numer}"]`);
+      if (karta) {
+        karta.classList.toggle('lekcja-karta-zrobiona', zrobione);
+      }
+    });
+
+    const liczba = ukonczone.size;
+    el.lekcjaPostep.textContent = `${liczba}/${LEKCJA_KROKI}`;
+    ustawPostep(el.lekcjaPasekWypelnienie, (100 * liczba) / LEKCJA_KROKI);
+    // Pasek ma aria-valuemax=4, więc nadpisujemy procentową wartość z ustawPostep.
+    el.lekcjaPasek.setAttribute('aria-valuenow', String(liczba));
+    if (el.lekcjaOstrzezenie) {
+      el.lekcjaOstrzezenie.classList.toggle('d-none', czyLocalStorageDziala());
+    }
+  }
+
+  function oznaczKrokLekcji(numer) {
+    if (!Number.isInteger(numer) || numer < 1 || numer > LEKCJA_KROKI) {
+      return;
+    }
+    const ukonczone = wczytajUkonczoneLekcji();
+    if (!ukonczone.includes(numer)) {
+      ukonczone.push(numer);
+      ukonczone.sort((a, b) => a - b);
+      zapiszUkonczoneLekcji(ukonczone);
+    }
+    renderujLekcje();
+    ogloszenie(`${tlumacz('lekcja.ogloszenie.zrobione', 'Krok zaliczony')}: ${numer}`);
+  }
+
+  function resetujLekcje() {
+    zapiszUkonczoneLekcji([]);
+    renderujLekcje();
+    ogloszenie(tlumacz('lekcja.ogloszenie.reset', 'Postęp lekcji wyczyszczony'));
+  }
+
   // ----------------------------------------------------------------- init
   function init() {
     try {
@@ -5985,6 +6097,18 @@
       zamknijSidebar();
     });
 
+    // Tryb lekcji: oznaczanie kroków i reset postępu (localStorage).
+    document.addEventListener('click', (zdarzenie) => {
+      const zrobione = zdarzenie.target.closest('[data-lekcja-zrobione]');
+      if (zrobione) {
+        oznaczKrokLekcji(Number(zrobione.dataset.lekcjaZrobione));
+        return;
+      }
+      if (zdarzenie.target.closest('[data-lekcja-reset]')) {
+        resetujLekcje();
+      }
+    });
+
     // Tryb ekspercki: domyślnie zwinięty, przełącznik odsłania pełną nawigację.
     if (el.ekspertToggle && el.navEkspercka) {
       el.ekspertToggle.addEventListener('click', () => {
@@ -6050,6 +6174,7 @@
     synchronizujSuwaki();
     synchronizujAriaSidebar();
     pokazZatrzymany();
+    renderujLekcje();
     odswiezStatus();
 
     // Status kamery: co sekundę, ale tylko gdy karta jest widoczna.

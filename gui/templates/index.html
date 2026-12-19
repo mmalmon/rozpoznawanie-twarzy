@@ -33,6 +33,12 @@
       </button>
 
       <span class="sidebar-heading" data-i18n="nav.nauka">Nauka</span>
+      <button class="nav-link" type="button" data-view="lekcja" data-i18n="nav.lekcja">
+        <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3 10 5-10 5L2 8z"/><path d="M6 10.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5"/>
+        </svg>
+        Tryb lekcji
+      </button>
       <button class="nav-link" type="button" data-view="sandbox">
         <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>
@@ -228,6 +234,20 @@
         <div class="col-12 col-md-6 col-xl-3">
           <div class="card app-card h-100 karta-start">
             <div class="card-body d-flex flex-column">
+              <h3 class="h6" data-i18n="start.karta.lekcja.tytul">Tryb lekcji</h3>
+              <p class="small text-muted flex-grow-1" data-i18n="start.karta.lekcja.opis">
+                Cztery kroki od danych do wyników: Sandbox, laboratoria, quiz i raport nauczyciela. Postęp zapisuje się lokalnie.
+              </p>
+              <button class="btn btn-primary btn-sm align-self-start" type="button" data-przejdz-widok="lekcja" data-i18n="start.karta.lekcja.akcja">
+                Rozpocznij lekcję
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-3">
+          <div class="card app-card h-100 karta-start">
+            <div class="card-body d-flex flex-column">
               <h3 class="h6" data-i18n="start.karta.sandbox.tytul">Bezpieczny start (sandbox)</h3>
               <p class="small text-muted flex-grow-1" data-i18n="start.karta.sandbox.opis">
                 Wygeneruj syntetyczne twarze i sprawdź, jak model uczy się pojęć. Bez osób rzeczywistych i bez kamery.
@@ -277,6 +297,129 @@
               <button class="btn btn-primary btn-sm align-self-start" type="button" data-przejdz-widok="frekwencja" data-i18n="start.karta.nauczyciel.akcja">
                 Otwórz raport
               </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================== lekcja -->
+      <section class="row g-3 d-none" id="viewLekcja" aria-labelledby="tytulLekcji">
+        <div class="col-12">
+          <div class="card app-card">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2">
+              <span id="tytulLekcji" data-i18n="lekcja.tytul">Tryb lekcji</span>
+              <span class="badge text-bg-light border" id="lekcjaPostep">0/4</span>
+              <button class="btn btn-sm btn-outline-secondary ms-auto" type="button" data-lekcja-reset data-i18n="lekcja.reset">
+                Zacznij od nowa
+              </button>
+            </div>
+            <div class="card-body">
+              <p class="text-muted" data-i18n="lekcja.wstep">
+                Przejdź cztery kroki lekcji. Postęp zapisuje się tylko w tej przeglądarce (localStorage) i nie trafia na serwer.
+              </p>
+              <div class="alert alert-warning small d-none" id="lekcjaOstrzezenie" role="alert" data-i18n="lekcja.localstorage.ostrzezenie">
+                Ta przeglądarka blokuje zapis lokalny (np. tryb prywatny) — postęp zniknie po odświeżeniu strony.
+              </div>
+              <div class="progress mb-3" role="progressbar" id="lekcjaPasek" aria-label="Postęp lekcji" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+                <div class="progress-bar" id="lekcjaPasekWypelnienie" style="width: 0%"></div>
+              </div>
+              <ol class="lekcja-stepper" id="lekcjaStepper" aria-label="Kroki lekcji">
+                <li class="lekcja-krok" data-krok="1">
+                  <span class="lekcja-krok-numer" aria-hidden="true">1</span>
+                  <div class="lekcja-krok-tresc">
+                    <div class="lekcja-krok-tytul" data-i18n="lekcja.krok1.tytul">Dane</div>
+                    <p class="lekcja-krok-opis text-muted small mb-0" data-i18n="lekcja.krok1.opis">
+                      Wygeneruj syntetyczne twarze w Sandboxie i zobacz, jak model uczy się pojęć.
+                    </p>
+                  </div>
+                  <span class="badge text-bg-secondary lekcja-krok-status">Do zrobienia</span>
+                </li>
+                <li class="lekcja-krok" data-krok="2">
+                  <span class="lekcja-krok-numer" aria-hidden="true">2</span>
+                  <div class="lekcja-krok-tresc">
+                    <div class="lekcja-krok-tytul" data-i18n="lekcja.krok2.tytul">Laboratorium</div>
+                    <p class="lekcja-krok-opis text-muted small mb-0" data-i18n="lekcja.krok2.opis">
+                      Wybierz jedno z laboratoriów 1–6 i wykonaj krótkie ćwiczenie.
+                    </p>
+                  </div>
+                  <span class="badge text-bg-secondary lekcja-krok-status">Do zrobienia</span>
+                </li>
+                <li class="lekcja-krok" data-krok="3">
+                  <span class="lekcja-krok-numer" aria-hidden="true">3</span>
+                  <div class="lekcja-krok-tresc">
+                    <div class="lekcja-krok-tytul" data-i18n="lekcja.krok3.tytul">Quiz</div>
+                    <p class="lekcja-krok-opis text-muted small mb-0" data-i18n="lekcja.krok3.opis">
+                      Sprawdź zrozumienie pojęć i przeczytaj wyjaśnienia.
+                    </p>
+                  </div>
+                  <span class="badge text-bg-secondary lekcja-krok-status">Do zrobienia</span>
+                </li>
+                <li class="lekcja-krok" data-krok="4">
+                  <span class="lekcja-krok-numer" aria-hidden="true">4</span>
+                  <div class="lekcja-krok-tresc">
+                    <div class="lekcja-krok-tytul" data-i18n="lekcja.krok4.tytul">Wyniki</div>
+                    <p class="lekcja-krok-opis text-muted small mb-0" data-i18n="lekcja.krok4.opis">
+                      Zobacz raport nauczyciela w sekcji „Wyniki nauki” i omów wyniki.
+                    </p>
+                  </div>
+                  <span class="badge text-bg-secondary lekcja-krok-status">Do zrobienia</span>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12">
+          <div class="card app-card lekcja-karta" data-karta-kroku="1">
+            <div class="card-header" data-i18n="lekcja.krok1.tytul">Dane</div>
+            <div class="card-body">
+              <p class="small text-muted" data-i18n="lekcja.krok1.opis">
+                Wygeneruj syntetyczne twarze w Sandboxie i zobacz, jak model uczy się pojęć.
+              </p>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="button" data-przejdz-widok="sandbox" data-i18n="lekcja.wykonaj">Wykonaj</button>
+                <button class="btn btn-outline-primary" type="button" data-lekcja-zrobione="1" data-i18n="lekcja.zrobione">Oznacz jako zrobione</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card app-card lekcja-karta" data-karta-kroku="2">
+            <div class="card-header" data-i18n="lekcja.krok2.tytul">Laboratorium</div>
+            <div class="card-body">
+              <p class="small text-muted" data-i18n="lekcja.krok2.opis">
+                Wybierz jedno z laboratoriów 1–6 i wykonaj krótkie ćwiczenie.
+              </p>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="button" data-przejdz-widok="laboratoria" data-i18n="lekcja.wykonaj">Wykonaj</button>
+                <button class="btn btn-outline-primary" type="button" data-lekcja-zrobione="2" data-i18n="lekcja.zrobione">Oznacz jako zrobione</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card app-card lekcja-karta" data-karta-kroku="3">
+            <div class="card-header" data-i18n="lekcja.krok3.tytul">Quiz</div>
+            <div class="card-body">
+              <p class="small text-muted" data-i18n="lekcja.krok3.opis">
+                Sprawdź zrozumienie pojęć i przeczytaj wyjaśnienia.
+              </p>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="button" data-przejdz-widok="quiz" data-i18n="lekcja.wykonaj">Wykonaj</button>
+                <button class="btn btn-outline-primary" type="button" data-lekcja-zrobione="3" data-i18n="lekcja.zrobione">Oznacz jako zrobione</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card app-card lekcja-karta" data-karta-kroku="4">
+            <div class="card-header" data-i18n="lekcja.krok4.tytul">Wyniki</div>
+            <div class="card-body">
+              <p class="small text-muted" data-i18n="lekcja.krok4.opis">
+                Zobacz raport nauczyciela w sekcji „Wyniki nauki” i omów wyniki.
+              </p>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="button" data-przejdz-widok="frekwencja" data-i18n="lekcja.wykonaj">Wykonaj</button>
+                <button class="btn btn-success" type="button" data-lekcja-zrobione="4" data-i18n="lekcja.zakoncz">Zakończ lekcję</button>
+                <button class="btn btn-outline-secondary" type="button" data-lekcja-reset data-i18n="lekcja.reset">Zacznij od nowa</button>
+              </div>
             </div>
           </div>
         </div>
