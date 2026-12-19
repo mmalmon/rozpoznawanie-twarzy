@@ -471,6 +471,7 @@ Szczegóły każdego etapu są w `docs/SPRINT_*.md`.
 | 10 | B7 | `python -m projekt lab N --sprawdz` dla labów 01–06 |
 | 11 | C5 | dashboard porównania trzech metod, macierze i FAR/FRR |
 | 12 | B1 | macierz kompetencji: etap ↔ efekt ↔ ocena |
+| 13 | UX wejścia i pętla wyników | README „3 komendy”, zapis wyników labów i `lab_zaliczone` w LMS, ekran „Zacznij tutaj”, `doctor --bez-kamery`, dostępność GUI, `--scal` w raporcie nauczyciela, dług techniczny |
 
 ### Zadania wymagające człowieka
 

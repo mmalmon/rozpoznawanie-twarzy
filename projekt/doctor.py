@@ -2,7 +2,8 @@
 
 DLA NAUCZYCIELA: ta komenda niczego nie instaluje i nie wymaga kamery.
 Sprawdza wersję Pythona, najważniejsze importy, pliki modeli, katalog
-``data/``, wolne miejsce na dysku, GPU (informacyjnie) oraz to, czy
+``data/``, wolne miejsce na dysku, GPU (informacyjnie), kamerę
+(informacyjnie — lekcja może iść w sandboxie bez kamery) oraz to, czy
 ``git status`` nie pokazuje plików z ``data/``/``models/`` (one nie mogą
 trafić do repozytorium — zawierają wizerunek).
 
@@ -250,6 +251,54 @@ def sprawdz_gpu(
     )
 
 
+def sprawdz_kamera(
+    importer: Callable[[str], object] | None = None,
+    maks_indeksow: int = 3,
+) -> WynikSprawdzenia:
+    """Informacyjnie sprawdza kamerę (brak kamery nie blokuje lekcji).
+
+    Próbuje otworzyć najwyżej trzy indeksy ``cv2.VideoCapture`` i od razu je
+    zwalnia. Nie czyta klatek ani nie zapisuje obrazu. Brak kamery to
+    ostrzeżenie, nie błąd: lekcję można poprowadzić w sandboxie.
+    """
+
+    importuj = importer or importlib.import_module
+    nazwa = "Kamera (informacyjnie)"
+    try:
+        cv2 = importuj("cv2")
+    except Exception:
+        return WynikSprawdzenia(
+            nazwa, STATUS_OSTRZEZENIE, "kamera: nie sprawdzono (brak opencv)"
+        )
+    video_capture = getattr(cv2, "VideoCapture", None)
+    if video_capture is None:
+        return WynikSprawdzenia(
+            nazwa, STATUS_OSTRZEZENIE, "kamera: nie sprawdzono (brak opencv)"
+        )
+    for indeks in range(min(3, max(1, int(maks_indeksow)))):
+        kamera = None
+        try:
+            kamera = video_capture(indeks)
+            if bool(kamera.isOpened()):
+                return WynikSprawdzenia(
+                    nazwa, STATUS_OK, f"kamera: OK (indeks {indeks})"
+                )
+        except Exception:
+            # Błąd jednego indeksu nie może przerwać sprawdzania kolejnych.
+            pass
+        finally:
+            if kamera is not None:
+                try:
+                    kamera.release()
+                except Exception:
+                    pass
+    return WynikSprawdzenia(
+        nazwa,
+        STATUS_OSTRZEZENIE,
+        "kamera: brak (opcjonalna; lekcja może iść bez kamery, patrz sandbox)",
+    )
+
+
 def sprawdz_git(
     korzen: Path,
     runner: Callable[..., object] | None = None,
@@ -313,8 +362,15 @@ def sprawdz_git(
     )
 
 
-def zbierz_wyniki(korzen: Path | None = None) -> list[WynikSprawdzenia]:
-    """Uruchamia wszystkie sprawdzenia i zwraca listę wyników."""
+def zbierz_wyniki(
+    korzen: Path | None = None,
+    bez_kamery: bool = False,
+) -> list[WynikSprawdzenia]:
+    """Uruchamia wszystkie sprawdzenia i zwraca listę wyników.
+
+    ``bez_kamery=True`` pomija otwieranie kamery (bywa wolne lub inwazyjne)
+    i zostawia tylko informacyjny wiersz w raporcie.
+    """
 
     korzen = korzen or korzen_projektu()
     wyniki: list[WynikSprawdzenia] = [sprawdz_python()]
@@ -323,14 +379,27 @@ def zbierz_wyniki(korzen: Path | None = None) -> list[WynikSprawdzenia]:
     wyniki.extend(sprawdz_katalogi(korzen))
     wyniki.append(sprawdz_miejsce(korzen))
     wyniki.append(sprawdz_gpu())
+    if bez_kamery:
+        wyniki.append(
+            WynikSprawdzenia(
+                "Kamera (informacyjnie)",
+                STATUS_OK,
+                "kamera: pominięto na życzenie (--bez-kamery).",
+            )
+        )
+    else:
+        wyniki.append(sprawdz_kamera())
     wyniki.append(sprawdz_git(korzen))
     return wyniki
 
 
-def uruchom_doctor(korzen: Path | None = None) -> int:
+def uruchom_doctor(
+    korzen: Path | None = None,
+    bez_kamery: bool = False,
+) -> int:
     """Wypisuje raport i zwraca 0 (gotowe) albo 1 (błędy blokujące)."""
 
-    wyniki = zbierz_wyniki(korzen)
+    wyniki = zbierz_wyniki(korzen, bez_kamery=bez_kamery)
     blokujace = [w for w in wyniki if w.blokujacy]
     print("=== projekt doctor — sprawdzenie środowiska ===")
     for wynik in wyniki:

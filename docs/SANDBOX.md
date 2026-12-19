@@ -220,22 +220,37 @@ python -m projekt lab 1 --sprawdz --json
 python -m projekt lab 1 --tylko-sprawdz
 ```
 
+Każde sprawdzenie zapisuje się lokalnie w `data/lab/wyniki.jsonl` (jedna
+linia JSON = jedno sprawdzenie: laboratorium, seed, wynik OK/BŁĄD, czas,
+błędy, ścieżka raportu i opcjonalny pseudonim). Pseudonim podasz przez
+`--uczen ID` (bez imienia i nazwiska), a `--bez-zapisu` wyłącza zapis, np.
+w CI.
+
 Kontrola sprawdza strukturę raportu: wymagane pola, zakresy metryk 0–1,
 macierz pomyłek, przedziały ufności i monotoniczność krzywej. Nie ocenia,
 czy wynik jest „dobry” — od tego są pytania do dyskusji i nauczyciel.
 
-## Raport nauczyciela z quizów
+## Raport nauczyciela z quizów i laboratoriów
 
 Po lekcji lub dziale:
 
 ```powershell
 python -m projekt nauczyciel
 python -m projekt nauczyciel --md raport.md --csv oceny.csv --json raport.json
+python -m projekt nauczyciel --laby inne_wyniki.jsonl
+python -m projekt nauczyciel --bez-labow
 ```
 
-Raport czyta lokalne `data/quiz/wyniki.jsonl` i `wyniki/runs/`, pokazuje
-średnie per quiz i per identyfikator oraz typowe błędne pytania. Identyfikator
-jest opcjonalny; raportu z imionami nie publikuj bez zgody.
+Raport czyta lokalne `data/quiz/wyniki.jsonl`, `data/lab/wyniki.jsonl` i
+`wyniki/runs/`, pokazuje średnie per quiz i per identyfikator oraz typowe
+błędne pytania. `--laby` wskazuje inny plik z wynikami laboratoriów, a
+`--bez-labow` pomija je całkowicie. W raporcie Markdown jest sekcja
+„Laboratoria” (tabela uczeń × laboratorium z kolumną „Zaliczona”), a szeroki
+CSV LMS ma kolumnę `lab_zaliczone`. Identyfikator jest opcjonalny; raportu
+z imionami nie publikuj bez zgody.
+
+`data/lab/` jest lokalny i ignorowany przez Git; `python -m projekt cleanup`
+usuwa go razem z pozostałymi wynikami.
 
 ## Ograniczenia
 

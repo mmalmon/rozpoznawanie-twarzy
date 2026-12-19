@@ -143,7 +143,11 @@ def podsumuj(wiersze: Sequence[dict], prog: float = 30.0) -> dict:
 
         if wiersz["sus"] is None:
             if wiersz.get("uwagi"):
-                ostrzezenia.append(f"{kod}: brak SUS (uwagi: {wiersz['uwagi']}).")
+                # Uwagi mogą zawierać dane osobowe lub wrażliwy komentarz
+                # ucznia, więc raport (Markdown i JSON) ich nie powtarza.
+                ostrzezenia.append(
+                    f"{kod}: brak SUS (uwaga ucznia pominięta w raporcie)."
+                )
         else:
             susy.append(wiersz["sus"])
 

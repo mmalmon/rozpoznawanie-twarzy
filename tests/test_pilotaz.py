@@ -129,3 +129,17 @@ def test_csv_modul_radzi_sobie_z_naglowkami(tmp_path):
         "klasa",
         "uwagi",
     ]
+
+
+def test_uwagi_ucznia_nie_trafiaja_do_raportu(tmp_path):
+    """Prywatność: komentarz ucznia zostaje w arkuszu, ale nie w raporcie."""
+
+    tresc = (
+        "kod_ucznia,pre_procent,post_procent,sus,uwagi\n"
+        "A1,10,20,,bardzo wrazliwy komentarz ucznia\n"
+    )
+    raport = pilotaz.podsumuj(pilotaz.wczytaj_arkusz(_zapisz(tmp_path, tresc)))
+
+    assert "wrazliwy" not in pilotaz.formatuj_markdown(raport)
+    assert "wrazliwy" not in json.dumps(raport, ensure_ascii=False)
+    assert any("brak SUS" in ostrzezenie for ostrzezenie in raport["ostrzezenia"])

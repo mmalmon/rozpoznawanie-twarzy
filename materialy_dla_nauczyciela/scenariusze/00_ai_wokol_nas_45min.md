@@ -21,7 +21,7 @@ Uczeń potrafi:
 
 1. Wydrukuj [kartę pracy 0](../karty_pracy/karta_00_ai_i_dane.md) — jedna strona A4 na ucznia (lub na parę).
 2. Przygotuj na tablicy dwie kolumny: **„Człowiek pisze reguły”** i **„Komputer uczy się z przykładów”**.
-3. Opcjonalnie: komputer z projektem i uruchomionym Pythonem, bez potrzeby kamery ani internetu. Ćwiczenie z labem `scripts/lab_01_okulary.py` (patrz krok 3) działa tylko wtedy, gdy ten plik jest obecny w repozytorium i nauczyciel sprawdził go przed lekcją; gdy go nie ma, użyj wersji papierowej opisanej w planie B.
+3. Opcjonalnie: komputer z projektem i uruchomionym Pythonem, bez potrzeby kamery ani internetu. Ćwiczenie z labem `scripts/lab_01_okulary.py` (patrz krok 3) wymaga danych syntetycznych: najpierw `python -m common.sandbox --katalog data/sandbox`, potem `python scripts/lab_01_okulary.py --dane data/sandbox`. Gdy nie ma komputera, użyj wersji papierowej opisanej w planie B.
 4. Nie włączaj kamery i nie zbieraj żadnych zdjęć na tej lekcji.
 
 ## Przebieg
@@ -30,7 +30,7 @@ Uczeń potrafi:
 | --- | --- | --- |
 | 0–10 min — wprowadzenie | Pyta: „Gdzie dziś spotkaliście AI?” (podpowiedzi na telefonie, poprawianie zdjęć, polecenia). Dopowiada rozróżnienie: programowanie = człowiek pisze reguły, np. „jeśli piksel jest jasny, zapisz 1”; uczenie maszynowe = człowiek daje przykłady z etykietami, a regułę dopasowuje algorytm. Wprowadza słowa: **detekcja** (znajdź twarz na obrazie) vs **rozpoznawanie** (porównaj z nauczonymi wzorcami i zdecyduj). | Podaje przykłady AI z życia. Zapisuje w karcie 0 różnicę programowanie / uczenie oraz detekcja / rozpoznawanie. |
 | 10–25 min — demo na danych syntetycznych | Pokazuje **wymyślone** przykłady, bez prawdziwych twarzy. Wariant z projektorem: prosta tabela punktów — każdy „przykład” to dwie liczby (np. szerokość przerwy między oczami, odległość oczu od ust) i etykieta klasy A/B. Między punktami rysuje granicę decyzyjną „na oko”. Potem usuwa część przykładów (np. wszystkie z „okularami”) i pokazuje, jak granica się przesuwa, a część nowych punktów klasyfikuje błędnie. Wariant papierowy: rozdaje kartki z narysowanymi owalami (z okularami / bez, prosto / bokiem) jako „przykładami treningowymi”. Podkreśla: to tylko rysunek / liczby wymyślone do nauki, nie dowód skuteczności. | W parach: dla 2–3 nowych punktów / rysunków zgaduje etykietę „na oko” i zapisuje w karcie, które przykłady były potrzebne, żeby zgadywanie miało sens. Notuje obserwację: gdy zabraknie jednego rodzaju przykładów, pojawiają się błędy. |
-| 25–35 min — ćwiczenie z labem | **Wariant z komputerem (tylko jeśli plik istnieje i został sprawdzony):** uruchamia `python scripts/lab_01_okulary.py`. Uczniowie czytają krótkie podsumowanie w konsoli: jak zmienia się wynik dla przykładów „z okularami” i „bez okularów” w danych syntetycznych. Zadaje pytania z karty 0 cz. B. **Wariant papierowy (domyślny):** pary dostają tabelę z karty 0 i samodzielnie „przepuszczają” punkty przez regułę z demo. W obu wariantach: żadnych zdjęć, żadnej kamery, tylko dane syntetyczne. | Uruchamia (we wskazanym wariancie) albo wypełnia tabelę na papierze. W karcie 0 zapisuje wynik dla przykładów z okularami i bez okularów oraz jedną obserwację o błędzie. |
+| 25–35 min — ćwiczenie z labem | **Wariant z komputerem:** uruchamia `python -m common.sandbox --katalog data/sandbox`, a następnie `python scripts/lab_01_okulary.py --dane data/sandbox`. Uczniowie czytają krótkie podsumowanie w konsoli: jak zmienia się wynik dla przykładów „z okularami” i „bez okularów” w danych syntetycznych. Zadaje pytania z karty 0 cz. B. **Wariant papierowy (bez komputera):** pary dostają tabelę z karty 0 i samodzielnie „przepuszczają” punkty przez regułę z demo. W obu wariantach: żadnych zdjęć, żadnej kamery, tylko dane syntetyczne. | Uruchamia (we wskazanym wariancie) albo wypełnia tabelę na papierze. W karcie 0 zapisuje wynik dla przykładów z okularami i bez okularów oraz jedną obserwację o błędzie. |
 | 35–40 min — dyskusja | Prowadzi krótką dyskusję pytaniami kluczowymi (poniżej), ze szczególnym naciskiem na bias i niepewność: „Co, jeśli w treningu były tylko zdjęcia bez okularów?”. Dopowiada zdanie o RODO i AI Act prostym językiem: twarz i głos to dane osobowe, więc potrzebna jest podstawa / zgoda, cel i termin usunięcia; systemy biometryczne podlegają szczególnym zasadom i człowiek musi mieć możliwość odwołania. | Odpowiada ustnie, w karcie 0 dopisuje wniosek jednym zdaniem. |
 | 40–45 min — exit ticket | Rozdaje / wskazuje exit ticket na dole karty 0. Zbiera karty lub zdjęcia kart tylko wtedy, gdy szkoła tak ustala — karta 0 nie zawiera danych osobowych poza imieniem ucznia, więc nie wymaga zgody biometrycznej. | Dokończa zdanie: „Detekcja pyta …, a rozpoznawanie pyta …” oraz „Gdyby trening zawierał tylko przykłady bez okularów, to …”. |
 
@@ -60,7 +60,7 @@ Uczeń potrafi:
 
 ## Plan B
 
-### Brak komputera (w tym brak labu `scripts/lab_01_okulary.py`)
+### Brak komputera
 
 Cała lekcja działa na papierze: demo z kroków 2–3 zastępujesz rysunkami nauczyciela (owale z okularami / bez) i tabelą punktów z karty 0. Pary „klasyfikują” nowe punkty regułą wyrysowaną na tablicy. Nie potrzebujesz żadnego pliku z repozytorium.
 
@@ -83,7 +83,7 @@ Powiedz wprost: prawdziwe zdjęcia to dane osobowe i wymagają zgody, celu oraz 
 ## Ograniczenia i niepewność (do wypowiedzenia wprost)
 
 - Przykład z punktami i rysunkami **nie jest prawdziwym systemem rozpoznawania twarzy**. Pokazuje tylko jedną ideę: granicę decyzyjną i wpływ brakujących przykładów.
-- Jeśli lab `scripts/lab_01_okulary.py` jest obecny, jego liczby dotyczą wyłącznie danych syntetycznych wygenerowanych przez ten lab. Nie wolno z nich wnioskować o skuteczności na zdjęciach prawdziwych osób.
+- Liczby z labu `scripts/lab_01_okulary.py` dotyczą wyłącznie danych syntetycznych wygenerowanych przez ten lab. Nie wolno z nich wnioskować o skuteczności na zdjęciach prawdziwych osób.
 - Słowo „bias” w tej lekcji znaczy tylko „skutek nieróżnorodnych danych”. Pełna analiza nierównego działania systemów (np. między grupami ludzi) wymaga osobnych danych, metryk w podgrupach i dyskusji — to temat kolejnych lekcji, nie tej.
 
 ## Powiązania

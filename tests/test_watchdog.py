@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import time
 from pathlib import Path
 
@@ -92,3 +93,39 @@ def test_rozmiar_pliku(tmp_path):
     assert w._rozmiar_pliku(str(plik)) == 3
     assert w._rozmiar_pliku(None) is None
     assert w._rozmiar_pliku(str(tmp_path / "brak.txt")) is None
+
+
+def _przygotuj_main(monkeypatch, tmp_path):
+    """Wpina atrapy API i przenosi logi/stan do tmp_path (bez sieci i procesów)."""
+
+    w = _modul()
+    monkeypatch.setattr(w.os, "name", "nt")
+    monkeypatch.setattr(w, "_znajdz_cli", lambda: tmp_path / "opencode-cli.exe")
+    monkeypatch.setattr(w, "_shell_lista", lambda cli, katalog: [])
+    monkeypatch.setattr(w, "_automation_lista", lambda cli, katalog: [])
+    monkeypatch.setattr(w, "LOGS", tmp_path / "logs")
+    monkeypatch.setattr(w, "LOG_PATH", tmp_path / "logs" / "watchdog.log")
+    monkeypatch.setattr(w, "STATE_PATH", tmp_path / "logs" / "watchdog_state.json")
+    return w
+
+
+def test_json_stdout_jest_czystym_jsonem(monkeypatch, tmp_path, capsys):
+    w = _przygotuj_main(monkeypatch, tmp_path)
+    assert w.main(["--json", "--directory", str(tmp_path)]) == 0
+
+    przechwycone = capsys.readouterr()
+    dane = json.loads(przechwycone.out)  # cały stdout to jeden JSON
+    assert dane["shells"] == 0
+    assert dane["kandydaci"] == []
+    assert dane["tryb"] == "dry-run"
+    # Logi nadal trafiają do pliku, ale już nie na stdout.
+    assert "[start]" not in przechwycone.out
+    assert "[start]" in (tmp_path / "logs" / "watchdog.log").read_text(encoding="utf-8")
+
+
+def test_bez_json_logi_nadal_na_stdout(monkeypatch, tmp_path, capsys):
+    w = _przygotuj_main(monkeypatch, tmp_path)
+    assert w.main(["--directory", str(tmp_path)]) == 0
+    wyjscie = capsys.readouterr().out
+    assert "[start]" in wyjscie
+    assert "[koniec]" in wyjscie

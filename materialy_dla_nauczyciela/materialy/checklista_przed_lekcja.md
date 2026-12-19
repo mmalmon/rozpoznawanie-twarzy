@@ -44,6 +44,9 @@
 - [ ] Zamknij podgląd kamery (zwolnij urządzenie).
 - [ ] Usuń próbki, których nie potrzebujesz na kolejnych zajęciach.
 - [ ] Sprawdź, czy zdjęcia nie trafiły do Git (`git status`).
+- [ ] **Przed czyszczeniem** wyeksportuj oceny i raport nauczyciela
+  (`python -m projekt nauczyciel --csv oceny.csv --md raport.md`), bo
+  `cleanup` usuwa też `data/quiz/`, `data/lab/` i `wyniki/runs/`.
 - [ ] Po demonstracji z prawdziwą kamerą uruchom `python -m projekt cleanup`
   (podgląd), a potem `python -m projekt cleanup --yes`. Zostaw
   `--zachowaj-modele`, jeśli następna lekcja ma używać tego samego modelu.

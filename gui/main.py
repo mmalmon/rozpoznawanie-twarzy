@@ -54,8 +54,23 @@ from gui.rozpoznawanie import SilnikRozpoznawania
 from gui.server import utworz_aplikacje
 
 SZEROKOSC_OKNA = 1280
-WYSOKOSC_OKNA = 820
-MINIMALNY_ROZMIAR = (1000, 640)
+WYSOKOSC_OKNA = 700
+MINIMALNY_ROZMIAR = (960, 560)
+
+
+def _rozmiar_okna() -> tuple[int, int]:
+    """Dopasowuje okno do ekranu, żeby zmieściło się na laptopie 1366×768."""
+    szerokosc, wysokosc = SZEROKOSC_OKNA, WYSOKOSC_OKNA
+    try:
+        ekrany = webview.screens
+        if ekrany:
+            ekran = ekrany[0]
+            szerokosc = min(szerokosc, int(ekran.width * 0.9))
+            wysokosc = min(wysokosc, int(ekran.height * 0.85))
+    except Exception:  # pragma: no cover - zależne od środowiska (brak ekranu)
+        pass
+    min_szerokosc, min_wysokosc = MINIMALNY_ROZMIAR
+    return max(szerokosc, min_szerokosc), max(wysokosc, min_wysokosc)
 
 
 def _wolny_port() -> int:
@@ -114,11 +129,12 @@ def main() -> None:
         serwer.shutdown()
         raise SystemExit(str(blad)) from blad
 
+    szerokosc, wysokosc = _rozmiar_okna()
     okno = webview.create_window(
         "Rozpoznawanie twarzy - panel",
         adres,
-        width=SZEROKOSC_OKNA,
-        height=WYSOKOSC_OKNA,
+        width=szerokosc,
+        height=wysokosc,
         min_size=MINIMALNY_ROZMIAR,
         background_color="#f4f6f9",
     )

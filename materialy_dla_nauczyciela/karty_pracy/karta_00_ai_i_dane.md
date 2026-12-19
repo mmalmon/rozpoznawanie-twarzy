@@ -14,7 +14,7 @@
 
 ## Część B — lab / ćwiczenie „okulary” na danych syntetycznych
 
-Wykonaj wariant wskazany przez nauczyciela: uruchomienie labu `scripts/lab_01_okulary.py` (jeśli plik jest dostępny) **albo** tabelę na papierze. Zapisz wynik.
+Wykonaj wariant wskazany przez nauczyciela: uruchomienie labu `scripts/lab_01_okulary.py` po wygenerowaniu danych (`python -m common.sandbox`) **albo** tabelę na papierze. Zapisz wynik.
 
 | Przykład syntetyczny | Etykieta prawdziwa | Etykieta przewidywana | Poprawnie? (tak/nie) |
 | --- | --- | --- | --- |

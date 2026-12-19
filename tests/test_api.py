@@ -885,3 +885,180 @@ def test_api_porownanie_modeli_bez_danych(klient, monkeypatch, tmp_path):
     odpowiedz = klient.get("/api/porownanie-modeli")
     assert odpowiedz.status_code == 400
     assert "metryki" in odpowiedz.get_json()["komunikat"].lower()
+
+
+# ------------------------------------------------------------ panel nauczyciela
+def _zapisz_jsonl(plik, rekordy) -> None:
+    """Zapisuje rekordy jako JSONL (bez zależności od banku quizów)."""
+
+    plik.parent.mkdir(parents=True, exist_ok=True)
+    linie = [json.dumps(rekord, ensure_ascii=False) for rekord in rekordy]
+    plik.write_text("\n".join(linie) + "\n", encoding="utf-8")
+
+
+def _podstaw_raport(monkeypatch, tmp_path, *, quizy=(), laby=(), runy=()):
+    """Monkeypatchuje źródła raportu nauczyciela i zwraca ich ścieżki."""
+
+    plik_quizow = tmp_path / "quiz" / "wyniki.jsonl"
+    plik_labow = tmp_path / "lab" / "wyniki.jsonl"
+    if quizy:
+        _zapisz_jsonl(plik_quizow, quizy)
+    if laby:
+        _zapisz_jsonl(plik_labow, laby)
+    monkeypatch.setattr(serwer, "PLIK_WYNIKOW_QUIZU", plik_quizow)
+    monkeypatch.setattr(serwer, "PLIK_WYNIKOW_LABOW", plik_labow)
+    monkeypatch.setattr(serwer.dziennik, "lista_runow", lambda *a, **k: list(runy))
+    return plik_quizow, plik_labow
+
+
+def test_api_nauczyciel_raport_bez_plikow(klient, monkeypatch, tmp_path):
+    _podstaw_raport(monkeypatch, tmp_path)
+
+    odpowiedz = klient.get("/api/nauczyciel/raport")
+    assert odpowiedz.status_code == 200
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is True
+    raport = dane["raport"]
+    assert raport["liczba_wynikow"] == 0
+    assert raport["liczba_osob"] == 0
+    assert raport["quizy"] == {}
+    assert raport["osoby"] == {}
+    assert raport["runy"] == []
+
+
+def test_api_nauczyciel_raport_z_danych_quizow_i_labow(
+    klient, monkeypatch, tmp_path
+):
+    _podstaw_raport(
+        monkeypatch,
+        tmp_path,
+        quizy=[
+            {"quiz": "podstawy", "procent": 77.8, "identyfikator": "ala",
+             "bledy": ["p1", "p2"]},
+            {"quiz": "podstawy", "procent": 100.0, "identyfikator": "ala",
+             "bledy": []},
+            {"quiz": "metryki", "procent": 50.0, "identyfikator": "bob",
+             "bledy": ["m1"]},
+        ],
+        laby=[
+            {"lab": 1, "uczen": "ala", "ok": True,
+             "czas": "2026-01-01T10:00:00", "nazwa": "Pierwszy krok"},
+            {"lab": 2, "uczen": "bob", "ok": False,
+             "czas": "2026-01-01T10:00:00", "nazwa": "Drugi krok"},
+        ],
+    )
+
+    raport = klient.get("/api/nauczyciel/raport").get_json()["raport"]
+
+    assert raport["liczba_wynikow"] == 3
+    assert raport["liczba_osob"] == 2
+    assert raport["quizy"]["podstawy"]["liczba_wynikow"] == 2
+    assert raport["quizy"]["podstawy"]["liczba_osob"] == 1
+    assert raport["quizy"]["podstawy"]["sredni_procent"] == 88.9
+    assert raport["osoby"]["ala"]["liczba_wynikow"] == 2
+    assert raport["osoby"]["ala"]["sredni_procent"] == 88.9
+    assert raport["osoby_quizy"]["bob"]["metryki"]["sredni_procent"] == 50.0
+    assert [b["id"] for b in raport["typowe_bledy"]["podstawy"]] == ["p1", "p2"]
+
+    laby = raport["laby"]
+    assert laby["uczniowie"]["ala"]["1"]["ok"] is True
+    assert laby["uczniowie"]["bob"]["2"]["ok"] is False
+    assert laby["podsumowanie"]["1"]["nazwa"] == "Pierwszy krok"
+    assert laby["podsumowanie"]["1"]["liczba_osob"] == 1
+    assert laby["podsumowanie"]["1"]["liczba_ok"] == 1
+
+
+def test_api_nauczyciel_raport_top_ogranicza_bledy(klient, monkeypatch, tmp_path):
+    bledy = [f"q{numer:02d}" for numer in range(60)]
+    _podstaw_raport(
+        monkeypatch,
+        tmp_path,
+        quizy=[{"quiz": "podstawy", "procent": 0.0, "identyfikator": "ala",
+                "bledy": bledy}],
+    )
+
+    domyslnie = klient.get("/api/nauczyciel/raport").get_json()["raport"]
+    assert len(domyslnie["typowe_bledy"]["podstawy"]) == 5
+
+    jeden = klient.get(
+        "/api/nauczyciel/raport", query_string={"top": 1}
+    ).get_json()["raport"]
+    assert len(jeden["typowe_bledy"]["podstawy"]) == 1
+
+    # 999 jest większe niż limit, ale endpoint przycina je do 50.
+    wiele = klient.get(
+        "/api/nauczyciel/raport", query_string={"top": 999}
+    )
+    assert wiele.status_code == 200
+    assert len(wiele.get_json()["raport"]["typowe_bledy"]["podstawy"]) == 50
+
+
+def test_api_nauczyciel_raport_top_walidacja(klient, monkeypatch, tmp_path):
+    _podstaw_raport(monkeypatch, tmp_path)
+
+    for zly in ("0", "abc"):
+        odpowiedz = klient.get(
+            "/api/nauczyciel/raport", query_string={"top": zly}
+        )
+        assert odpowiedz.status_code == 400
+        assert odpowiedz.get_json()["ok"] is False
+
+
+def test_api_nauczyciel_raport_bez_runow(klient, monkeypatch, tmp_path):
+    runy = [{"id": "run_a", "nazwa": "lab01"}, {"id": "run_b", "nazwa": "lab03"}]
+    _podstaw_raport(monkeypatch, tmp_path, runy=runy)
+
+    z_runami = klient.get("/api/nauczyciel/raport").get_json()["raport"]
+    assert [run["id"] for run in z_runami["runy"]] == ["run_a", "run_b"]
+
+    bez = klient.get(
+        "/api/nauczyciel/raport", query_string={"bez_runow": 1}
+    ).get_json()["raport"]
+    assert bez["runy"] == []
+
+
+def test_api_nauczyciel_raport_nieoczekiwany_blad(klient, monkeypatch, tmp_path):
+    _podstaw_raport(monkeypatch, tmp_path)
+
+    def wybuch(*args, **kwargs):
+        raise RuntimeError("baza padła")
+
+    monkeypatch.setattr(serwer.raport_nauczyciela, "zbuduj_raport", wybuch)
+
+    odpowiedz = klient.get("/api/nauczyciel/raport")
+    assert odpowiedz.status_code == 500
+    dane = odpowiedz.get_json()
+    assert dane["ok"] is False
+    assert "baza padła" in dane["komunikat"]
+
+
+def test_api_nauczyciel_raport_markdown(klient, monkeypatch, tmp_path):
+    _podstaw_raport(
+        monkeypatch,
+        tmp_path,
+        quizy=[{"quiz": "podstawy", "procent": 50.0, "identyfikator": "ala",
+                "bledy": ["p1"]}],
+    )
+
+    odpowiedz = klient.get("/api/nauczyciel/raport.md")
+    assert odpowiedz.status_code == 200
+    assert odpowiedz.mimetype == "text/markdown"
+    assert "attachment" in odpowiedz.headers["Content-Disposition"]
+    assert "Panel nauczyciela" in odpowiedz.get_data(as_text=True)
+
+
+def test_api_nauczyciel_raport_csv(klient, monkeypatch, tmp_path):
+    _podstaw_raport(
+        monkeypatch,
+        tmp_path,
+        quizy=[{"quiz": "podstawy", "procent": 50.0, "identyfikator": "ala",
+                "bledy": []}],
+    )
+
+    odpowiedz = klient.get("/api/nauczyciel/raport.csv")
+    assert odpowiedz.status_code == 200
+    assert odpowiedz.mimetype == "text/csv"
+    assert "attachment" in odpowiedz.headers["Content-Disposition"]
+    tekst = odpowiedz.get_data(as_text=True)
+    assert tekst.splitlines()[0].startswith("identyfikator")
+    assert "ala" in tekst

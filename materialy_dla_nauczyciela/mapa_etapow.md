@@ -5,7 +5,7 @@ w głównym `README.md`; „Skrypt / panel” pokazuje, co uruchomić.
 
 | Etap | Skrypt / panel | Co uczeń widzi | Najważniejsze pojęcia | Scenariusz | Karta |
 | --- | --- | --- | --- | --- | --- |
-| Wprowadzenie — bezpieczny start (bez kamery) | lab syntetyczny `scripts/lab_01_okulary.py` (jeśli obecny) albo wersja papierowa z karty 0 | Rysunki / punkty syntetyczne, tabela „z okularami / bez okularów”, granica decyzyjna na tablicy | AI vs programowanie, detekcja vs rozpoznawanie, dane i etykieta, bias danych, niepewność wyniku | 0 | 00 |
+| Wprowadzenie — bezpieczny start (bez kamery) | lab syntetyczny `scripts/lab_01_okulary.py` (po wygenerowaniu danych: `python -m common.sandbox --katalog data/sandbox`) albo wersja papierowa z karty 0 | Rysunki / punkty syntetyczne, tabela „z okularami / bez okularów”, granica decyzyjna na tablicy | AI vs programowanie, detekcja vs rozpoznawanie, dane i etykieta, bias danych, niepewność wyniku | 0 | 00 |
 | 0. Detekcja | `00_test_detekcji.py`, panel → Detekcja | Ramki wokół twarzy, FPS, liczba twarzy | detekcja, cechy Haara, sieć YuNet, próg pewności | 1 | 1 |
 | 1. Zbieranie danych | `01_zbieranie_danych.py`, panel → Dodaj twarz | Zapis wyciętych twarzy 224×224 | dane treningowe, wizerunek, różnorodność, zgoda | 2 | 2 |
 | 2. Podział danych | `02_podzial_danych.py`, panel → Trening | Foldery `train`, `val`, `test` | zbiór treningowy, walidacyjny, testowy, losowość | 2 | 2 |
@@ -30,7 +30,7 @@ w głównym `README.md`; „Skrypt / panel” pokazuje, co uruchomić.
 
 Scenariusz 0 (45 min) → scenariusz 1.
 
-Cel: wprowadzić pojęcia (AI vs programowanie, detekcja vs rozpoznawanie, dane i etykieta, bias) na danych syntetycznych, zanim pojawi się kamera. Ćwiczenie z labem `scripts/lab_01_okulary.py` dotyczy wyłącznie danych syntetycznych; jeśli tego pliku nie ma w repozytorium, karta 0 zawiera równoważną wersję papierową (tabela „z okularami / bez okularów”). Karta: [`karty_pracy/karta_00_ai_i_dane.md`](karty_pracy/karta_00_ai_i_dane.md).
+Cel: wprowadzić pojęcia (AI vs programowanie, detekcja vs rozpoznawanie, dane i etykieta, bias) na danych syntetycznych, zanim pojawi się kamera. Ćwiczenie z labem `scripts/lab_01_okulary.py` dotyczy wyłącznie danych syntetycznych wygenerowanych przez `python -m common.sandbox`; karta 0 zawiera też równoważną wersję papierową (tabela „z okularami / bez okularów”). Karta: [`karty_pracy/karta_00_ai_i_dane.md`](karty_pracy/karta_00_ai_i_dane.md).
 
 ### Ścieżka minimalna (1–2 lekcje)
 

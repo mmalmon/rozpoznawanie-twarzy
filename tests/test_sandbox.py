@@ -99,3 +99,17 @@ def test_walidacja_parametrow(tmp_path, osoby, zdjec, rozmiar):
             zdjec_na_osobe=zdjec,
             rozmiar=rozmiar,
         )
+
+
+def test_nieparzysta_liczba_zdjec_zwraca_faktyczna(tmp_path):
+    """Nieparzyste wejście jest zaokrąglane do pary — wynik podaje prawdę."""
+
+    wynik = generuj_twarze(
+        katalog=tmp_path / "sandbox",
+        osoby=1,
+        zdjec_na_osobe=3,
+        seed=1,
+        rozmiar=64,
+    )
+    assert wynik["zdjec_na_osobe"] == 4
+    assert wynik["zdjecia"] == 4

@@ -18,6 +18,7 @@
     statFps: document.getElementById('statFps'),
     statTwarze: document.getElementById('statTwarze'),
     statKamera: document.getElementById('statKamera'),
+    ogloszenia: document.getElementById('ogloszenia'),
 
     sekcjaKamery: document.getElementById('sekcjaKamery'),
     trybBadge: document.getElementById('trybBadge'),
@@ -150,6 +151,11 @@
     btnOdswiezAudytKontroli: document.getElementById('btnOdswiezAudytKontroli'),
     poleWyczyscAudytKontroli: document.getElementById('poleWyczyscAudytKontroli'),
     btnWyczyscAudytKontroli: document.getElementById('btnWyczyscAudytKontroli'),
+
+    viewStart: document.getElementById('viewStart'),
+    viewLaboratoria: document.getElementById('viewLaboratoria'),
+    ekspertToggle: document.querySelector('[data-ekspert-toggle]'),
+    navEkspercka: document.getElementById('navEkspercka'),
 
     viewAntyspoofing: document.getElementById('viewAntyspoofing'),
     badgeOcenyZycia: document.getElementById('badgeOcenyZycia'),
@@ -389,6 +395,17 @@
     btnWyczyscRejestr: document.getElementById('btnWyczyscRejestr'),
     retencjaInfo: document.getElementById('retencjaInfo'),
 
+    badgeWynikowNauki: document.getElementById('badgeWynikowNauki'),
+    infoWynikowNauki: document.getElementById('infoWynikowNauki'),
+    btnOdswiezWyniki: document.getElementById('btnOdswiezWyniki'),
+    btnPobierzWynikiMd: document.getElementById('btnPobierzWynikiMd'),
+    btnPobierzWynikiCsv: document.getElementById('btnPobierzWynikiCsv'),
+    bladWynikowNauki: document.getElementById('bladWynikowNauki'),
+    tabelaWynikowUczniow: document.getElementById('tabelaWynikowUczniow'),
+    podsumowanieQuizow: document.getElementById('podsumowanieQuizow'),
+    podsumowanieLabow: document.getElementById('podsumowanieLabow'),
+    listaTypowychBledow: document.getElementById('listaTypowychBledow'),
+
     viewInfo: document.getElementById('viewInfo'),
 
     modalKamery: document.getElementById('modalKamery'),
@@ -412,6 +429,16 @@
   };
 
   const WIDOKI = {
+    start: {
+      tytul: 'Zacznij tutaj',
+      podtytul: 'Wybierz, od czego chcesz zacząć — kamera nie jest wymagana',
+      kamera: false,
+    },
+    laboratoria: {
+      tytul: 'Laboratoria 1–6',
+      podtytul: 'Krótkie ćwiczenia bez kamery i bez danych osobowych',
+      kamera: false,
+    },
     detekcja: {
       tytul: 'Detekcja na żywo',
       podtytul: 'Ramki wokół twarzy i statystyki z kamery',
@@ -649,7 +676,8 @@
   const modalUsun = bootstrap.Modal.getOrCreateInstance(el.modalUsun);
 
   const stan = {
-    widok: 'detekcja',
+    widok: 'start',
+    kameryZaladowane: false,
     status: null,
     model: null,
     maKamery: false,
@@ -672,6 +700,7 @@
     markdownKartyZaladowany: false,
     ostatnieWyniki: '',
     rejestr: null,
+    raportNauki: null,
     xaiLiczy: false,
     xaiSygnatura: '',
     raportZycia: null,
@@ -744,6 +773,56 @@
       '"': '&quot;',
       "'": '&#39;',
     }[znak]));
+
+  // Ustawia szerokość paska postępu i aktualizuje ARIA jego kontenera.
+  function ustawPostep(element, procent) {
+    if (!element) {
+      return;
+    }
+    const wartosc = Math.round(ogranicz(procent));
+    element.style.width = `${wartosc}%`;
+    const pasek = element.closest('[role="progressbar"]');
+    if (pasek) {
+      pasek.setAttribute('aria-valuenow', String(wartosc));
+    }
+  }
+
+  let timerOgloszenia = null;
+
+  // Krótki komunikat dla czytników ekranu (#ogloszenia ma aria-live).
+  function ogloszenie(tresc) {
+    if (!el.ogloszenia || !tresc) {
+      return;
+    }
+    clearTimeout(timerOgloszenia);
+    el.ogloszenia.textContent = '';
+    // Krótka pauza pozwala ogłosić ponownie ten sam komunikat.
+    timerOgloszenia = setTimeout(() => {
+      el.ogloszenia.textContent = tresc;
+      timerOgloszenia = setTimeout(() => {
+        el.ogloszenia.textContent = '';
+      }, 4000);
+    }, 50);
+  }
+
+  const stanyOgloszen = {};
+
+  // Ogłasza zakończenie długiego zadania tylko raz na zmianę stanu.
+  function oglaszajStanZadania(klucz, stanZadania, etykieta) {
+    if (!stanZadania || stanyOgloszen[klucz] === stanZadania) {
+      return;
+    }
+    const poprzedni = stanyOgloszen[klucz];
+    stanyOgloszen[klucz] = stanZadania;
+    if (poprzedni === undefined || stanZadania === 'dziala') {
+      return;
+    }
+    if (stanZadania === 'gotowe') {
+      ogloszenie(`${etykieta}: ${tlumacz('ogloszenia.zadanie.gotowe', 'zakończone')}`);
+    } else if (stanZadania === 'blad' || stanZadania === 'przerwany') {
+      ogloszenie(`${etykieta}: ${tlumacz('ogloszenia.zadanie.blad', 'zakończone z błędem')}`);
+    }
+  }
 
   async function sprawdzOdpowiedz(odpowiedz) {
     let dane = null;
@@ -889,10 +968,13 @@
 
     el.tytulWidoku.textContent = tlumacz(`widok.${nazwa}.tytul`, opis.tytul);
     el.podtytulWidoku.textContent = tlumacz(`widok.${nazwa}.podtytul`, opis.podtytul);
-    el.trybBadge.textContent = NAZWY_TRYBOW[opis.tryb] || 'Detekcja';
+    el.trybBadge.textContent = NAZWY_TRYBOW[opis.tryb] || 'Panel';
+    ogloszenie(`${tlumacz('ogloszenia.widok', 'Widok')}: ${el.tytulWidoku.textContent}`);
 
     el.sekcjaKamery.classList.toggle('d-none', !opis.kamera);
     el.statRow.classList.toggle('d-none', !opis.kamera);
+    el.viewStart.classList.toggle('d-none', nazwa !== 'start');
+    el.viewLaboratoria.classList.toggle('d-none', nazwa !== 'laboratoria');
     el.viewSandbox.classList.toggle('d-none', nazwa !== 'sandbox');
     el.viewProg.classList.toggle('d-none', nazwa !== 'prog');
     el.viewQuiz.classList.toggle('d-none', nazwa !== 'quiz');
@@ -917,6 +999,11 @@
     }
 
     if (opis.kamera) {
+      // Skanowanie kamer otwiera urządzenia, więc robimy je dopiero tutaj,
+      // a nie na ekranie startowym.
+      if (!stan.kameryZaladowane) {
+        zaladujKamery();
+      }
       pokazZatrzymany();
       el.statusText.textContent = 'Gotowe.';
     }
@@ -957,6 +1044,7 @@
       await odswiezBaze();
     } else if (nazwa === 'frekwencja') {
       await odswiezFrekwencje();
+      await odswiezWynikiNauki();
     } else if (nazwa === 'zywa-twarz') {
       stan.ostatniWynikZycia = 'reset';
       await wczytajPresetyAntyspoofingu();
@@ -992,8 +1080,8 @@
       .map(
         (kamera) =>
           `<div class="d-flex justify-content-between border rounded p-2">` +
-          `<span>Kamera ${kamera.indeks}</span>` +
-          `<span>${kamera.szerokosc}×${kamera.wysokosc}${kamera.cztery_k ? ' · 4K' : ''}</span>` +
+          `<span>Kamera ${escapeHtml(kamera.indeks)}</span>` +
+          `<span>${escapeHtml(kamera.szerokosc)}×${escapeHtml(kamera.wysokosc)}${kamera.cztery_k ? ' · 4K' : ''}</span>` +
           `</div>`,
       )
       .join('');
@@ -1002,6 +1090,9 @@
   async function zaladujKamery(proba = 0) {
     try {
       const dane = await pobierz('/api/kamery');
+      // Udane zapytanie: nie uruchamiamy kolejnych równoległych łańcuchów
+      // odpytywania przy każdym wejściu w widok kamery.
+      stan.kameryZaladowane = true;
       renderujListeKamer(dane);
 
       if (!dane.gotowe) {
@@ -1009,6 +1100,13 @@
         el.kameraSelect.disabled = true;
         if (proba < 60) {
           setTimeout(() => zaladujKamery(proba + 1), 500);
+        } else {
+          // Po wyczerpaniu prób pozwalamy spróbować ponownie przy następnym
+          // otwarciu widoku lub modala.
+          stan.kameryZaladowane = false;
+          el.kameraSelect.innerHTML = '<option value="">Nie udało się wykryć kamer</option>';
+          el.listaKamer.textContent =
+            'Nie udało się wykryć kamer (przekroczono czas oczekiwania). Użyj „Odśwież”.';
         }
         return;
       }
@@ -1030,8 +1128,8 @@
       el.kameraSelect.innerHTML = lista
         .map(
           (kamera) =>
-            `<option value="${kamera.indeks}">` +
-            `Kamera ${kamera.indeks} (${kamera.szerokosc}×${kamera.wysokosc})` +
+            `<option value="${escapeHtml(kamera.indeks)}">` +
+            `Kamera ${escapeHtml(kamera.indeks)} (${escapeHtml(kamera.szerokosc)}×${escapeHtml(kamera.wysokosc)})` +
             `${kamera.cztery_k ? ' — prawdopodobnie 4K' : ''}` +
             `</option>`,
         )
@@ -1041,6 +1139,14 @@
       }
       el.kameraSelect.disabled = Boolean(stan.status && stan.status.dziala);
     } catch (blad) {
+      // Błąd sieci/serwera: pozwalamy ponowić przy następnym wejściu w widok
+      // kamery albo otwarciu modala, zamiast zostawiać wieczne „Szukam kamer…”.
+      stan.kameryZaladowane = false;
+      el.kameraSelect.innerHTML = '<option value="">Nie udało się wykryć kamer</option>';
+      el.kameraSelect.disabled = true;
+      if (el.listaKamer) {
+        el.listaKamer.textContent = `Nie udało się wykryć kamer: ${blad.message}`;
+      }
       pokazBlad(blad.message);
     }
   }
@@ -1623,7 +1729,7 @@
 
     const postep = ogranicz(Number(dane && dane.postep) || 0, 0, 100);
     el.procentTreninguUczonego.textContent = `${formatuj(postep, 0)}%`;
-    el.pasekTreninguUczonego.style.width = `${postep}%`;
+    ustawPostep(el.pasekTreninguUczonego, postep);
     el.pasekTreninguUczonego.className = `progress-bar ${
       blad ? 'bg-danger' : gotowe ? 'bg-success' : 'bg-primary'
     }`;
@@ -1658,6 +1764,7 @@
     ) {
       odswiezStatus();
     }
+    oglaszajStanZadania('trening-uczony', stanTreningu, 'Trening antyspoofingu');
     stan.ostatniStanTreninguUczonego = stanTreningu;
   }
 
@@ -1733,7 +1840,7 @@
 
     const postep = ogranicz(Number(dane && dane.postep) || 0, 0, 100);
     el.procentFuzji.textContent = `${formatuj(postep, 0)}%`;
-    el.pasekFuzji.style.width = `${postep}%`;
+    ustawPostep(el.pasekFuzji, postep);
     el.pasekFuzji.className = `progress-bar ${
       blad ? 'bg-danger' : gotowe ? 'bg-success' : 'bg-primary'
     }`;
@@ -1763,6 +1870,7 @@
       odswiezStatus();
       odswiezFuzje();
     }
+    oglaszajStanZadania('trening-fuzji', stanTreningu, 'Kalibracja fuzji');
     stan.ostatniStanTreninguFuzji = stanTreningu;
   }
 
@@ -1826,7 +1934,7 @@
       el.badgeZycia.className = 'badge text-bg-secondary ms-auto';
       el.wynikZycia.textContent = '—';
       el.wynikZycia.className = 'zycie-wynik';
-      el.pasekZycia.style.width = '0%';
+      ustawPostep(el.pasekZycia, 0);
       el.pasekZycia.className = 'progress-bar bg-secondary';
       el.decyzjaZycia.textContent = aktywne
         ? 'Nie widzę twarzy w kadrze. Ustaw twarz przodem do kamery.'
@@ -1852,7 +1960,7 @@
     }`;
     el.wynikZycia.textContent = `${formatuj(wynik)}%`;
     el.wynikZycia.className = `zycie-wynik ${zywa ? 'zywa' : 'podejrzana'}`;
-    el.pasekZycia.style.width = `${wynik}%`;
+    ustawPostep(el.pasekZycia, wynik);
     el.pasekZycia.className = `progress-bar ${zywa ? 'bg-success' : 'bg-danger'}`;
 
     const surowy = ocena.wynik_surowy;
@@ -1949,7 +2057,7 @@
       el.instrukcjaTestZycia.textContent = aktywne
         ? 'Ustaw twarz przodem do kamery.'
         : 'Uruchom podgląd, aby rozpocząć test.';
-      el.pasekTestZycia.style.width = '0%';
+      ustawPostep(el.pasekTestZycia, 0);
       el.pasekTestZycia.className = 'progress-bar bg-secondary';
       el.etapTestZycia.textContent = 'Etap 0 z 3';
       el.cechyTestZycia.innerHTML =
@@ -1974,7 +2082,7 @@
 
     el.instrukcjaTestZycia.textContent = test.instrukcja || '';
     const procent = ogranicz(Number(test.postep) * 100, 0, 100);
-    el.pasekTestZycia.style.width = `${procent}%`;
+    ustawPostep(el.pasekTestZycia, procent);
     el.pasekTestZycia.className = `progress-bar ${
       gotowe ? 'bg-success' : nieudany ? 'bg-danger' : 'bg-primary'
     }`;
@@ -2579,7 +2687,7 @@
     const zapisane = dane.zapisane || 0;
     el.licznikZdjec.textContent = cel ? `${zapisane} / ${cel}` : `${zapisane} / bez limitu`;
     const procent = cel > 0 ? Math.min(100, (zapisane / cel) * 100) : 0;
-    el.pasekZbierania.style.width = `${procent}%`;
+    ustawPostep(el.pasekZbierania, procent);
   }
 
   async function start() {
@@ -2668,6 +2776,7 @@
       el.statusText.textContent =
         widok.tryb === 'zbieranie' ? 'Zbieranie zdjęć…' : 'Podgląd działa.';
       stan.poprzednieZbieranie = 0;
+      ogloszenie(tlumacz('ogloszenia.kamera.start', 'Kamera uruchomiona.'));
     } catch (blad) {
       pokazBlad(blad.message);
       el.statusText.textContent = 'Nie udało się uruchomić kamery.';
@@ -2686,6 +2795,7 @@
       await wyslij('/api/stop');
       if (pokazKomunikat) {
         el.statusText.textContent = 'Zatrzymano.';
+        ogloszenie(tlumacz('ogloszenia.kamera.stop', 'Kamera zatrzymana.'));
       }
     } catch (blad) {
       pokazBlad(blad.message);
@@ -3284,7 +3394,7 @@
       el.quizSelect.innerHTML = dane.quizy
         .map(
           (quiz) =>
-            `<option value="${quiz.id}">${quiz.tytul} (${quiz.liczba_pytan} pytań)</option>`,
+            `<option value="${escapeHtml(quiz.id)}">${escapeHtml(quiz.tytul)} (${escapeHtml(quiz.liczba_pytan)} pytań)</option>`,
         )
         .join('');
       if (wybrany && dane.quizy.some((quiz) => quiz.id === wybrany)) {
@@ -3344,7 +3454,7 @@
     el.quizOdpowiedzi.innerHTML = Object.entries(pytanie.opcje)
       .map(
         ([litera, tekst]) =>
-          `<button class="btn btn-outline-secondary btn-sm d-block w-100 text-start mb-2" type="button" data-wybor="${litera}"><strong>${litera}.</strong> ${tekst}</button>`,
+          `<button class="btn btn-outline-secondary btn-sm d-block w-100 text-start mb-2" type="button" data-wybor="${escapeHtml(litera)}"><strong>${escapeHtml(litera)}.</strong> ${escapeHtml(tekst)}</button>`,
       )
       .join('');
     el.quizOdpowiedzi.classList.remove('d-none');
@@ -3452,7 +3562,7 @@
     el.badgeTreningu.className = `badge ${klasa}`;
     el.etapTreningu.textContent = dane.etap || 'Gotowy do uruchomienia';
     el.procentTreningu.textContent = `${Math.round(dane.postep || 0)}%`;
-    el.pasekTreningu.style.width = `${Math.min(100, Math.max(0, dane.postep || 0))}%`;
+    ustawPostep(el.pasekTreningu, dane.postep || 0);
 
     const trwa = dane.stan === 'dziala';
     el.btnTreningStart.disabled = trwa;
@@ -3474,6 +3584,7 @@
     if (bladWidoczny) {
       el.alertTreninguBlad.textContent = dane.blad || 'Trening nie został ukończony.';
     }
+    oglaszajStanZadania('trening', dane.stan, 'Trening');
 
     const log = (dane.log || []).join('\n');
     if (log && el.logTreningu.textContent !== log) {
@@ -3531,7 +3642,7 @@
     el.badgeEwaluacji.className = `badge ms-auto ${klasa}`;
     el.etapEwaluacji.textContent = dane.etap || 'Gotowa do uruchomienia';
     el.procentEwaluacji.textContent = `${Math.round(dane.postep || 0)}%`;
-    el.pasekEwaluacji.style.width = `${ogranicz(dane.postep)}%`;
+    ustawPostep(el.pasekEwaluacji, dane.postep);
 
     const trwa = dane.stan === 'dziala';
     el.btnEwaluacjaStart.disabled = trwa;
@@ -3553,6 +3664,7 @@
       el.alertEwaluacjiBlad.textContent =
         dane.blad || 'Ewaluacja nie została ukończona.';
     }
+    oglaszajStanZadania('ewaluacja', dane.stan, 'Ewaluacja');
 
     const log = (dane.log || []).join('\n');
     if (log && el.logEwaluacji.textContent !== log) {
@@ -3761,7 +3873,7 @@
     el.badgeEksperymentow.className = `badge ms-auto ${klasa}`;
     el.etapEksperymentow.textContent = dane.etap || 'Gotowe do uruchomienia';
     el.procentEksperymentow.textContent = `${Math.round(dane.postep || 0)}%`;
-    el.pasekEksperymentow.style.width = `${ogranicz(dane.postep)}%`;
+    ustawPostep(el.pasekEksperymentow, dane.postep);
 
     const trwa = dane.stan === 'dziala';
     el.btnEksperymentyStart.disabled = trwa;
@@ -4274,7 +4386,7 @@
     el.badgeOdpornosci.className = `badge ms-auto ${klasa}`;
     el.etapOdpornosci.textContent = dane.etap || 'Gotowy do uruchomienia';
     el.procentOdpornosci.textContent = `${Math.round(dane.postep || 0)}%`;
-    el.pasekOdpornosci.style.width = `${ogranicz(dane.postep)}%`;
+    ustawPostep(el.pasekOdpornosci, dane.postep);
 
     const trwa = dane.stan === 'dziala';
     el.btnOdpornoscStart.disabled = trwa;
@@ -4525,7 +4637,7 @@
     el.badgeKartyModelu.className = `badge ms-auto ${klasa}`;
     el.etapKartyModelu.textContent = dane.etap || 'Gotowy do uruchomienia';
     el.procentKartyModelu.textContent = `${Math.round(dane.postep || 0)}%`;
-    el.pasekKartyModelu.style.width = `${ogranicz(dane.postep)}%`;
+    ustawPostep(el.pasekKartyModelu, dane.postep);
 
     const trwa = dane.stan === 'dziala';
     el.btnKartaModeluStart.disabled = trwa;
@@ -4874,7 +4986,7 @@
     el.badgeTestTrudny.className = `badge ms-auto ${klasa}`;
     el.etapTestTrudny.textContent = dane.etap || 'Gotowy do uruchomienia';
     el.procentTestTrudny.textContent = `${Math.round(dane.postep || 0)}%`;
-    el.pasekTestTrudny.style.width = `${ogranicz(dane.postep)}%`;
+    ustawPostep(el.pasekTestTrudny, dane.postep);
 
     const trwa = dane.stan === 'dziala';
     el.btnTestTrudnyStart.disabled = trwa;
@@ -5297,6 +5409,162 @@
     }
   }
 
+  // ---------------------------------------------- wyniki nauki (nauczyciel)
+  // Raport z quizów, laboratoriów i eksperymentów. Ten sam endpoint zasila
+  // widok i eksporty, więc tabela zawsze zgadza się z pobranym plikiem.
+  function renderWynikiNauki(raport) {
+    stan.raportNauki = raport;
+    const quizy = raport.quizy || {};
+    const osoby = raport.osoby || {};
+    const laby = (raport.laby && raport.laby.uczniowie) || {};
+    const identyfikatory = Array.from(
+      new Set([...Object.keys(osoby), ...Object.keys(laby)])
+    ).sort((a, b) => a.localeCompare(b, 'pl'));
+
+    el.badgeWynikowNauki.textContent = String(identyfikatory.length);
+    el.infoWynikowNauki.textContent = raport.wygenerowano
+      ? `${tlumacz('nauka.wygenerowano', 'Wygenerowano')}: ${raport.wygenerowano}`
+      : '';
+
+    el.tabelaWynikowUczniow.innerHTML = identyfikatory.length
+      ? identyfikatory
+          .map((identyfikator) => {
+            const quiz = osoby[identyfikator] || {};
+            const wpisyLabow = laby[identyfikator] || {};
+            const wartosci = Object.values(wpisyLabow);
+            const zaliczone = wartosci.filter(
+              (wpis) => wpis && wpis.ok === true
+            ).length;
+            const srednia =
+              quiz.sredni_procent === undefined
+                ? '—'
+                : `${formatuj(quiz.sredni_procent)}%`;
+            return (
+              '<tr>' +
+              `<td class="ps-3">${escapeHtml(identyfikator)}</td>` +
+              `<td class="text-end">${srednia}</td>` +
+              `<td class="text-end">${quiz.liczba_wynikow ?? 0}</td>` +
+              `<td class="text-end pe-3">${zaliczone}/${wartosci.length}</td>` +
+              '</tr>'
+            );
+          })
+          .join('')
+      : `<tr><td colspan="4" class="text-muted small ps-3">${escapeHtml(
+          tlumacz('nauka.brak', 'Brak wyników.')
+        )}</td></tr>`;
+
+    const quizyLista = Object.entries(quizy);
+    el.podsumowanieQuizow.innerHTML = quizyLista.length
+      ? quizyLista
+          .map(
+            ([quizId, stat]) =>
+              '<div class="mb-1">' +
+              `<span class="fw-semibold">${escapeHtml(stat.tytul || quizId)}</span>: ` +
+              `${formatuj(stat.sredni_procent)}% ` +
+              `<span class="text-muted">(${stat.liczba_wynikow} / ${stat.liczba_osob})</span>` +
+              '</div>'
+          )
+          .join('')
+      : `<span class="text-muted">${escapeHtml(
+          tlumacz('nauka.brak.quizow', 'Brak wyników quizów.')
+        )}</span>`;
+
+    const podsumowanieLabow = Object.entries(
+      (raport.laby && raport.laby.podsumowanie) || {}
+    );
+    el.podsumowanieLabow.innerHTML = podsumowanieLabow.length
+      ? podsumowanieLabow
+          .map(
+            ([numer, stat]) =>
+              '<div class="mb-1">' +
+              `<span class="fw-semibold">Lab ${escapeHtml(numer)}</span> ` +
+              `<span class="text-muted">${escapeHtml(stat.nazwa || '')}</span>: ` +
+              `${stat.liczba_ok}/${stat.liczba_osob} OK` +
+              '</div>'
+          )
+          .join('')
+      : `<span class="text-muted">${escapeHtml(
+          tlumacz('nauka.brak.labow', 'Brak wyników laboratoriów.')
+        )}</span>`;
+
+    const bledy = Object.entries(raport.typowe_bledy || {});
+    el.listaTypowychBledow.innerHTML = bledy.length
+      ? bledy
+          .map(([quizId, pozycje]) => {
+            const tytul = (quizy[quizId] && quizy[quizId].tytul) || quizId;
+            const wpisy = (pozycje || [])
+              .map(
+                (pozycja) =>
+                  `<li>${escapeHtml(pozycja.tresc || pozycja.id)} ` +
+                  `<span class="text-muted">(${pozycja.liczba_bledow}×, ` +
+                  `${formatuj(pozycja.odsetek)}%)</span></li>`
+              )
+              .join('');
+            return (
+              '<div class="mb-2">' +
+              `<div class="fw-semibold">${escapeHtml(tytul)}</div>` +
+              `<ul class="mb-0 ps-3">${wpisy}</ul>` +
+              '</div>'
+            );
+          })
+          .join('')
+      : `<span class="text-muted">${escapeHtml(
+          tlumacz('nauka.brak.bledow', 'Brak danych o błędach.')
+        )}</span>`;
+  }
+
+  async function odswiezWynikiNauki() {
+    el.infoWynikowNauki.textContent = tlumacz('nauka.ladowanie', 'Wczytywanie…');
+    el.bladWynikowNauki.classList.add('d-none');
+    try {
+      const dane = await pobierz('/api/nauczyciel/raport');
+      renderWynikiNauki(dane.raport || {});
+    } catch (blad) {
+      el.infoWynikowNauki.textContent = tlumacz(
+        'nauka.blad',
+        'Nie udało się wczytać wyników.'
+      );
+      el.bladWynikowNauki.textContent = blad.message;
+      el.bladWynikowNauki.classList.remove('d-none');
+      el.tabelaWynikowUczniow.innerHTML =
+        `<tr><td colspan="4" class="text-muted small ps-3">` +
+        `${escapeHtml(blad.message)}</td></tr>`;
+    }
+  }
+
+  async function pobierzRaportNauki(format) {
+    const rozszerzenie = format === 'csv' ? 'csv' : 'md';
+    try {
+      const odpowiedz = await fetch(
+        `/api/nauczyciel/raport.${rozszerzenie}`,
+        { cache: 'no-store' }
+      );
+      if (!odpowiedz.ok) {
+        let komunikat = `Nie udało się pobrać raportu (${rozszerzenie.toUpperCase()}).`;
+        try {
+          const dane = await odpowiedz.json();
+          komunikat = dane.komunikat || komunikat;
+        } catch (_) {
+          /* odpowiedź mogła nie mieć JSON-a */
+        }
+        throw new Error(komunikat);
+      }
+      // Pobieramy plik jako blob, żeby pywebview nie opuszczał panelu.
+      const blob = await odpowiedz.blob();
+      const adres = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = adres;
+      link.download = `raport_nauczyciela.${rozszerzenie}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(adres);
+      pokazInfo(`Pobrano raport: raport_nauczyciela.${rozszerzenie}`);
+    } catch (blad) {
+      pokazBlad(blad.message);
+    }
+  }
+
   async function usunDzienRejestru() {
     const data = el.poleUsunDzien.value.trim();
     if (!data) {
@@ -5467,12 +5735,26 @@
   }
 
   // -------------------------------------------------------------- sidebar
+  function synchronizujAriaSidebar() {
+    const otwarty =
+      window.innerWidth < 992
+        ? document.body.classList.contains('sidebar-otwarty')
+        : !document.body.classList.contains('sidebar-zwiniety');
+    el.btnSidebar.setAttribute('aria-expanded', String(otwarty));
+  }
+
+  function zamknijSidebar() {
+    document.body.classList.remove('sidebar-otwarty');
+    synchronizujAriaSidebar();
+  }
+
   function przelaczSidebar() {
     if (window.innerWidth < 992) {
       document.body.classList.toggle('sidebar-otwarty');
     } else {
       document.body.classList.toggle('sidebar-zwiniety');
     }
+    synchronizujAriaSidebar();
   }
 
   function synchronizujSuwaki() {
@@ -5488,7 +5770,7 @@
     }
     const cel = Number.parseInt(el.celZdjec.value, 10) || 0;
     el.licznikZdjec.textContent = `0 / ${cel || 'bez limitu'}`;
-    el.pasekZbierania.style.width = '0%';
+    ustawPostep(el.pasekZbierania, 0);
     el.wskazowkaZbierania.innerHTML = el.testTrudnyZbieranie.checked
       ? 'Tryb <strong>test trudny</strong>: zdjęcia trafią do <code>data/raw_test</code>. ' +
         'Zbierz je w innych warunkach niż trening (inny dzień, światło, kąt), ' +
@@ -5657,6 +5939,10 @@
     el.btnUsunDzien.addEventListener('click', usunDzienRejestru);
     el.btnWyczyscRejestr.addEventListener('click', wyczyscRejestr);
 
+    el.btnOdswiezWyniki.addEventListener('click', odswiezWynikiNauki);
+    el.btnPobierzWynikiMd.addEventListener('click', () => pobierzRaportNauki('md'));
+    el.btnPobierzWynikiCsv.addEventListener('click', () => pobierzRaportNauki('csv'));
+
     el.btnOdswiezDziennik.addEventListener('click', odswiezDziennik);
     el.btnPorownajDziennik.addEventListener('click', porownajRunyDziennika);
     el.btnZamknijSzczegolyDziennika.addEventListener('click', () => {
@@ -5685,9 +5971,27 @@
     document.querySelectorAll('.nav-link[data-view]').forEach((przycisk) => {
       przycisk.addEventListener('click', () => {
         przelaczWidok(przycisk.dataset.view);
-        document.body.classList.remove('sidebar-otwarty');
+        zamknijSidebar();
       });
     });
+
+    // Karty ekranu startowego i laboratoriów otwierają właściwe widoki.
+    document.addEventListener('click', (zdarzenie) => {
+      const cel = zdarzenie.target.closest('[data-przejdz-widok]');
+      if (!cel) {
+        return;
+      }
+      przelaczWidok(cel.dataset.przejdzWidok);
+      zamknijSidebar();
+    });
+
+    // Tryb ekspercki: domyślnie zwinięty, przełącznik odsłania pełną nawigację.
+    if (el.ekspertToggle && el.navEkspercka) {
+      el.ekspertToggle.addEventListener('click', () => {
+        const ukryj = el.navEkspercka.classList.toggle('d-none');
+        el.ekspertToggle.setAttribute('aria-expanded', String(!ukryj));
+      });
+    }
 
     // Delegacja zdarzeń dla dynamicznie generowanej listy osób.
     el.listaOsob.addEventListener('click', (wydarzenie) => {
@@ -5711,32 +6015,54 @@
 
     el.btnSidebar.addEventListener('click', przelaczSidebar);
     el.sidebarBackdrop.addEventListener('click', () => {
-      document.body.classList.remove('sidebar-otwarty');
+      zamknijSidebar();
     });
 
     document.addEventListener('keydown', (wydarzenie) => {
       if (wydarzenie.key === 'Escape') {
-        document.body.classList.remove('sidebar-otwarty');
+        zamknijSidebar();
       }
     });
 
     window.addEventListener('resize', () => {
       if (window.innerWidth >= 992) {
-        document.body.classList.remove('sidebar-otwarty');
+        zamknijSidebar();
+      } else {
+        // Przejście desktop → mobile: przycisk musi od razu wiedzieć,
+        // że sidebar jest zamknięty.
+        synchronizujAriaSidebar();
       }
     });
 
     el.modalKamery.addEventListener('show.bs.modal', () => {
-      pobierz('/api/kamery').then(renderujListeKamer).catch(() => {});
+      if (!stan.kameryZaladowane) {
+        // Pierwsza próba nie powiodła się albo jeszcze trwa: ponawiamy.
+        zaladujKamery();
+        return;
+      }
+      pobierz('/api/kamery')
+        .then(renderujListeKamer)
+        .catch((blad) => {
+          el.listaKamer.textContent = `Nie udało się wykryć kamer: ${blad.message}`;
+        });
     });
 
     synchronizujSuwaki();
+    synchronizujAriaSidebar();
     pokazZatrzymany();
-    zaladujKamery();
     odswiezStatus();
 
-    // Status kamery: co sekundę (tanie zapytanie).
-    setInterval(odswiezStatus, 1000);
+    // Status kamery: co sekundę, ale tylko gdy karta jest widoczna.
+    setInterval(() => {
+      if (!document.hidden) {
+        odswiezStatus();
+      }
+    }, 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        odswiezStatus();
+      }
+    });
 
     // Model: dociągamy, gdy jesteśmy w Rozpoznawaniu i jeszcze się ładuje.
     setInterval(() => {

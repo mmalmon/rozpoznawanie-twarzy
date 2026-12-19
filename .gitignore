@@ -11,6 +11,8 @@ data/liveness/*
 !data/liveness/.gitkeep
 data/sandbox/*
 !data/sandbox/.gitkeep
+data/lab/*
+!data/lab/.gitkeep
 models/*
 !models/.gitkeep
 

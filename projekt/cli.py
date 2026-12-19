@@ -32,8 +32,13 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     )
     podkomendy = parser.add_subparsers(dest="komenda", required=True)
 
-    podkomendy.add_parser(
+    doctor = podkomendy.add_parser(
         "doctor", help="Sprawdź środowisko (Python, importy, modele, dysk, git)."
+    )
+    doctor.add_argument(
+        "--bez-kamery",
+        action="store_true",
+        help="Pomiń sprawdzanie kamery (szybciej i mniej inwazyjnie).",
     )
 
     sprzet = podkomendy.add_parser(
@@ -100,6 +105,46 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# Opcje, które nie przyjmują wartości. Każdy inny token zaczynający się od
+# „-” traktujemy jako opcję z wartością, żeby nie pomylić jej z podkomendą.
+_FLAGI_BEZ_WARTOSCI = frozenset(
+    {
+        "-h",
+        "--help",
+        "--gui",
+        "--yes",
+        "--tak",
+        "--dry-run",
+        "--json",
+        "--zachowaj-modele",
+        "--modele-wstepne",
+    }
+)
+
+
+def _indeks_komendy(lista: Sequence[str], komenda: str) -> int | None:
+    """Zwraca indeks prawdziwej podkomendy, pomijając wartości opcji.
+
+    ``lista.index(komenda)`` myli się, gdy wartość opcji przed podkomendą
+    równa się jej nazwie (np. ``--dane lab lab 1``). Skanujemy więc tokeny
+    od lewej: opcję z wartością (nieznaną lub znaną jako wymagającą
+    argumentu) przeskakujemy razem z jej wartością, a flagi bez wartości
+    tylko o jeden token.
+    """
+
+    indeks = 0
+    while indeks < len(lista):
+        token = lista[indeks]
+        if token == komenda:
+            return indeks
+        if token.startswith("-") and token != "-" and token not in _FLAGI_BEZ_WARTOSCI:
+            # ``--opcja=wartosc`` to jeden token; ``--opcja wartosc`` to dwa.
+            indeks += 1 if "=" in token else 2
+            continue
+        indeks += 1
+    return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Punkt wejścia CLI; zwraca kod wyjścia (0 = sukces)."""
 
@@ -111,16 +156,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     # wyląduje na końcu bez wartości). Dlatego podkomendom przekazujemy
     # dokładny ogon argv po nazwie komendy, zachowując kolejność.
     def ogon() -> list[str]:
-        try:
-            indeks = lista.index(argumenty.komenda)
-        except ValueError:
+        indeks = _indeks_komendy(lista, argumenty.komenda)
+        if indeks is None:
             return list(argumenty.argumenty) + nieznane
         return lista[indeks + 1 :]
 
     if argumenty.komenda == "doctor":
         if nieznane:
             parser.error(f"Nieznane argumenty: {' '.join(nieznane)}")
-        return uruchom_doctor()
+        return uruchom_doctor(bez_kamery=argumenty.bez_kamery)
     if argumenty.komenda == "runs":
         return uruchom_runs(ogon())
     if argumenty.komenda == "sprzet":

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -122,6 +123,31 @@ def test_pozostalosci_wykrywa_nieusuniete_pliki(tmp_path):
 
     cleanup.uruchom_cleanup(["--yes"], korzen=korzen)
     assert cleanup.pozostalosci(korzen) == []
+
+
+def test_pozostalosci_uwzglednia_pojedyncze_pliki(tmp_path):
+    """Raport „czyste” nie może przeoczyć plików z PLIKI (rejestr, quiz)."""
+
+    korzen = _przygotuj(tmp_path)
+    for wzgledna, _ in cleanup.FOLDERY:
+        shutil.rmtree(korzen / wzgledna, ignore_errors=True)
+
+    nazwy = {plik.relative_to(korzen).as_posix() for plik in cleanup.pozostalosci(korzen)}
+    assert "data/rejestr/rejestr.db" in nazwy
+    assert "data/rejestr/audyt_dostepu.db" in nazwy
+    assert "data/quiz/wyniki.jsonl" in nazwy
+
+
+def test_pozostalosci_pomijaj_modele_nie_ukrywa_rejestru(tmp_path):
+    korzen = _przygotuj(tmp_path)
+    cleanup.uruchom_cleanup(["--yes", "--zachowaj-modele"], korzen=korzen)
+
+    nazwy = {
+        plik.relative_to(korzen).as_posix()
+        for plik in cleanup.pozostalosci(korzen, pomijaj_modele=True)
+    }
+    assert not any(nazwa.startswith("models/") for nazwa in nazwy)
+    assert not any(nazwa.startswith("data/rejestr/") for nazwa in nazwy)
 
 
 def test_odmawia_czyszczenia_poza_projektem(tmp_path):

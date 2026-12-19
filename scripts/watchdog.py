@@ -81,10 +81,18 @@ DOZWOLONE = (
 )
 
 
+# W trybie --json stdout jest zarezerwowany na końcowy JSON, więc logi
+# trafiają wtedy do pliku i na stderr, a nie na stdout.
+_LOG_NA_STDERR = False
+
+
 def _log(tekst: str) -> None:
     LOGS.mkdir(parents=True, exist_ok=True)
     linia = f"{datetime.now().isoformat(timespec='seconds')} {tekst}"
-    print(linia)
+    if _LOG_NA_STDERR:
+        print(linia, file=sys.stderr)
+    else:
+        print(linia)
     try:
         with LOG_PATH.open("a", encoding="utf-8") as plik:
             plik.write(linia + "\n")
@@ -311,13 +319,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Wypisz JSON")
     argumenty = parser.parse_args(argv)
 
+    global _LOG_NA_STDERR
+    _LOG_NA_STDERR = bool(argumenty.json)
+
     if os.name != "nt":
         _log("watchdog: ten skrypt jest przeznaczony dla Windows; pomijam.")
+        if argumenty.json:
+            print(
+                json.dumps(
+                    {"blad": "watchdog jest przeznaczony dla Windows"},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
         return 0
 
     cli = _znajdz_cli()
     if cli is None:
         _log("[uwaga] nie znaleziono opencode-cli.exe; pomijam watchdog.")
+        if argumenty.json:
+            print(
+                json.dumps(
+                    {"blad": "nie znaleziono opencode-cli.exe"},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
         return 0
 
     katalog = Path(argumenty.directory).resolve()

@@ -46,11 +46,11 @@ Każdy ma napisy i wersję tekstową poniżej.
 | Scena | Co pokazać | Co powiedzieć |
 | --- | --- | --- |
 | 1 | Terminal w katalogu projektu | „Nie potrzebujesz kamery ani konta w chmurze.” |
-| 2 | `python -m projekt doctor` | „Czytamy wynik: blokady na czerwono, ostrzeżenia można pominąć.” |
-| 3 | `pip install -r requirements.txt` | „Instalujemy raz; potem działa offline.” |
-| 4 | `python -m projekt demo` | „To generuje syntetyczne twarze i pierwszy wykres.” |
-| 5 | Otwarcie `data/sandbox/wyniki/lab_01.json` | „Tu są liczby, na których pracujemy.” |
-| 6 | `python -m projekt sprzet` | „Słaby komputer? Wybierz preset niski.” |
+| 2 | `pip install -r requirements.txt` | „Instalujemy raz; potem działa offline.” |
+| 3 | `python -m projekt doctor` | „Czytamy wynik: blokady na czerwono, ostrzeżenia można pominąć.” |
+| 4 | `python -m projekt sprzet` | „Słaby komputer? Wybierz preset niski.” |
+| 5 | `python -m projekt demo` | „To generuje syntetyczne twarze i pierwszy wykres.” |
+| 6 | Otwarcie `data/sandbox/wyniki/lab_01.json` | „Tu są liczby, na których pracujemy.” |
 
 **Plan B:** jeśli `doctor` zgłasza brak modelu YuNet, pokaż lekcję 0
 (sandbox) — ona nie wymaga detektora.
@@ -93,11 +93,11 @@ z lekcji; nie wymyślaj danych.
 | --- | --- | --- |
 | `ModuleNotFoundError` | brak zależności | `pip install -r requirements.txt` |
 | `doctor`: brak YuNet | model nie pobrany | pobierz do `common/modele/` wg README |
-| Panel nie startuje | zajęty port 5000 | zamknij poprzedni panel lub zmień port |
+| Panel nie startuje | brak `pywebview` albo błąd przy starcie serwera | `pip install -r requirements.txt`; panel sam wybiera wolny port, więc zajęty port 5000 nie jest przyczyną |
 | Kamera nie działa | zajęta przez inną aplikację | zamknij Teams/Zoom, sprawdź `python listuj_kamery.py` |
 | Trening „zamraża” komputer | za duża paczka | `--preset niski`, zamknij przeglądarkę |
 | Brak miejsca na dysku | stare runy | usuń `wyniki/runs/` albo przenieś projekt |
-| Quiz nie zapisuje | brak katalogu `data/quiz` | uruchom panel ponownie; katalog powstanie |
+| Quiz nie zapisuje | błąd zapisu pliku wyniku | sprawdź uprawnienia do `data/quiz`; katalog tworzy się automatycznie przy pierwszym zapisie |
 | CSV w Excelu ma złe znaki | kodowanie | otwórz przez „Dane → Z tekstu”, UTF-8 |
 | Link w README nie działa | plik przeniesiony | uruchom `pytest tests/test_dokumentacja.py` |
 

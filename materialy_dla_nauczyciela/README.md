@@ -34,9 +34,8 @@ i karty [`karty_pracy/karta_00_ai_i_dane.md`](karty_pracy/karta_00_ai_i_dane.md)
 Lekcja (45 min) nie potrzebuje kamery, GPU ani internetu: pojęcia AI vs
 programowanie, detekcja vs rozpoznawanie, dane i etykiety oraz bias są
 ćwiczone na danych syntetycznych (rysunki / liczby nauczyciela oraz —
-opcjonalnie, jeśli plik istnieje w repozytorium i został sprawdzony —
-lab `scripts/lab_01_okulary.py`; w przeciwnym razie wersja papierowa
-z karty 0). Dopiero potem przejdź do scenariusza 1 z kamerą.
+opcjonalnie, po wygenerowaniu danych przez `python -m common.sandbox` —
+lab `scripts/lab_01_okulary.py`; alternatywnie wersja papierowa z karty 0). Dopiero potem przejdź do scenariusza 1 z kamerą.
 
 W panelu GUI jest też zakładka **Sandbox**: generuje syntetyczne twarze i
 uruchamia lab 01 bez konsoli, kamery i danych osobowych. To wygodny wariant

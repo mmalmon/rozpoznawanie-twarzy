@@ -31,6 +31,24 @@ from pathlib import Path
 
 BEZ_IDENTYFIKATORA = "(bez identyfikatora)"
 
+_NIEBEZPIECZNE_POCZATKI = ("=", "+", "-", "@", "\t", "\r")
+
+
+def bezpieczna_komorka(wartosc: object) -> object:
+    """Chroni CSV przed wykonaniem tekstu jako formuły w arkuszu.
+
+    Komórka zaczynająca się od ``=``, ``+``, ``-``, ``@``, tabulatora lub
+    powrotu karetki może zostać wykonana przez Excel/LibreOffice (OWASP:
+    CSV injection). Poprzedzamy ją apostrofem, który arkusz traktuje jako
+    tekst. Liczby i puste wartości zostają bez zmian.
+    """
+
+    if not isinstance(wartosc, str):
+        return wartosc
+    if wartosc.startswith(_NIEBEZPIECZNE_POCZATKI):
+        return "'" + wartosc
+    return wartosc
+
 _NAGLOWEK_MANIFESTU = """<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="rozpoznawanie-twarzy-raport" version="1.2"
           xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
@@ -66,18 +84,36 @@ def _quizy(raport: dict) -> list[str]:
 
 
 def eksport_ocen_csv(raport: dict) -> str:
-    """Szeroki CSV: ``identyfikator, quiz_1, quiz_2, ...`` (średni procent)."""
+    """Szeroki CSV: ``identyfikator, quiz_1, quiz_2, ...`` (średni procent).
+
+    Jeśli raport zawiera wyniki laboratoriów, dochodzi kolumna
+    ``lab_zaliczone`` z liczbą laboratoriów zaliczonych przez ucznia.
+    """
 
     quizy = _quizy(raport)
+    laby = (raport.get("laby") or {}).get("uczniowie") or {}
+    identyfikatory = sorted(set(raport.get("osoby_quizy", {})) | set(laby))
     bufor = io.StringIO()
     zapis = csv.writer(bufor)
-    zapis.writerow(["identyfikator", *quizy])
-    for identyfikator, wyniki in sorted(raport.get("osoby_quizy", {}).items()):
+    naglowek = ["identyfikator", *quizy]
+    if laby:
+        naglowek.append("lab_zaliczone")
+    zapis.writerow([bezpieczna_komorka(komorka) for komorka in naglowek])
+    for identyfikator in identyfikatory:
+        wyniki = raport.get("osoby_quizy", {}).get(identyfikator, {})
         wiersz = [identyfikator or BEZ_IDENTYFIKATORA]
         for quiz_id in quizy:
             stat = wyniki.get(quiz_id)
             wiersz.append("" if not stat else f"{stat['sredni_procent']:.1f}")
-        zapis.writerow(wiersz)
+        if laby:
+            wiersz.append(
+                sum(
+                    1
+                    for wpis in laby.get(identyfikator, {}).values()
+                    if wpis.get("ok") is True
+                )
+            )
+        zapis.writerow([bezpieczna_komorka(komorka) for komorka in wiersz])
     return bufor.getvalue()
 
 

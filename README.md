@@ -41,6 +41,37 @@ w czasie rzeczywistym.
 24. [Materiały dla nauczyciela](#materiały-dla-nauczyciela)
 25. [Testy automatyczne i CI](#testy-automatyczne-i-ci)
 
+## Szybki start: 3 komendy
+
+Najpierw przygotuj środowisko według sekcji
+[Instalacja środowiska](#instalacja-środowiska) (domyślny wariant CPU jest
+pierwszy). Najkrótsza droga od sklonowanego repo do pierwszego wyniku — bez
+kamery i bez danych osobowych:
+
+```powershell
+python -m projekt doctor   # sprawdź środowisko
+python -m projekt sprzet   # wykryj sprzęt i wybierz preset (działa przed instalacją torcha)
+python -m projekt demo     # dane syntetyczne + pierwsze laboratorium, bez kamery
+```
+
+Panel GUI uruchamiasz osobno: `python gui/main.py` albo dwuklik na `Uruchom panel.bat`
+(szczegóły: [Panel GUI](#5-panel-gui-opcjonalnie-ale-wygodnie)).
+
+Na komputerze z kilkoma instalacjami Pythona najpierw aktywuj środowisko projektu
+(`.venv\Scripts\Activate.ps1`) albo wołaj `.\.venv\Scripts\python.exe -m projekt ...`
+— patrz [Instalacja środowiska](#instalacja-środowiska).
+
+**Mapa ścieżek:**
+
+- **Bez kamery:** scenariusz 0
+  ([00_ai_wokol_nas_45min.md](materialy_dla_nauczyciela/scenariusze/00_ai_wokol_nas_45min.md)),
+  sandbox ([docs/SANDBOX.md](docs/SANDBOX.md)), laboratoria 1–6 i notebooki
+  ([notebooks/README.md](notebooks/README.md)) — zacznij od
+  [Krok -1](#krok--1--bezpieczny-start-bez-kamery-sandbox).
+- **Z kamerą:** etapy `00_`–`18_` na zdjęciach prawdziwych osób (potrzebna zgoda) —
+  [Tutorial krok po kroku](#tutorial-krok-po-kroku), od
+  [Krok 0](#krok-0--szybki-test-detekcji-bez-rozpoznawania).
+
 ## Jak to działa (teoria dla uczniów)
 
 System składa się z dwóch niezależnych etapów, które warto odróżniać:
@@ -312,7 +343,22 @@ python -m venv .venv
 > na wirtualne srodowisko projektu`. Mechanizm ten opisany jest w
 > [common/uruchom_w_venv.py](common/uruchom_w_venv.py).
 
-### 2. Instalacja PyTorch z obsługą CUDA (GPU)
+### 2. Zależności dla sali bez GPU (domyślna)
+
+Domyślny wariant to zwykły komputer z CPU:
+
+```powershell
+pip install -r requirements.txt
+```
+
+Do uruchamiania testów i pracy nad kodem doinstaluj też
+`pip install -r requirements-dev.txt`.
+
+> Preset sprzętu (np. `niski` na 8 GB RAM) wybierzesz potem przez
+> `python -m projekt sprzet`; to polecenie działa też przed instalacją
+> torcha.
+
+### 3. Stanowisko z GPU (NVIDIA)
 
 Sprzęt z GPU Blackwell (RTX PRO 500, `sm_120`) wymaga wersji PyTorch
 zawierającej kernele dla CUDA 13.x; starsza paczka CUDA 12.6 może wykrywać
@@ -333,7 +379,7 @@ CUDA 13.0 jest dostępna. Sprawdź faktyczne obliczenie na karcie:
 Samo `torch.cuda.is_available()` nie wystarcza: może zwrócić `True`, mimo że
 zainstalowanej paczce brakuje kerneli dla `sm_120`.
 
-### 3. Instalacja pozostałych zależności
+Potem doinstaluj resztę zależności:
 
 ```powershell
 pip install -r requirements.txt
@@ -625,11 +671,14 @@ poleceniem:
 ```powershell
 python -m projekt lab 1 --sprawdz
 python -m projekt lab 6 --sprawdz --json
+python -m projekt lab 1 --sprawdz --uczen ala
 ```
 
 Kontrola sprawdza strukturę raportu JSON (pola, zakresy 0–1, macierze,
 przedziały ufności), a nie „dobroć” wyniku. `--tylko-sprawdz` sprawdza
-istniejący raport bez ponownego uruchamiania laboratorium.
+istniejący raport bez ponownego uruchamiania laboratorium. Wynik sprawdzenia
+trafia do `data/lab/wyniki.jsonl`; `--uczen ala` dopisze pseudonim (bez
+imienia i nazwiska), a `--bez-zapisu` wyłączy zapis, np. w CI.
 
 Jeśli chcesz porównywać warianty, dodaj `--zapisz-run` do laboratorium i użyj
 dziennika:
@@ -672,10 +721,18 @@ Test struktury i wykonania notebooków:
 python -m pytest -q tests/test_notebooks.py
 ```
 
-Po lekcji możesz wygenerować raport dla nauczyciela z quizów i eksperymentów:
+Po lekcji możesz wygenerować raport dla nauczyciela z quizów, eksperymentów i laboratoriów:
 
 ```powershell
 python -m projekt nauczyciel --md raport.md --csv oceny.csv
+```
+
+Raport czyta też wyniki laboratoriów z `data/lab/wyniki.jsonl`. `--laby`
+wskazuje inny plik, a `--bez-labow` pomija laboratoria:
+
+```powershell
+python -m projekt nauczyciel --laby inne_wyniki.jsonl
+python -m projekt nauczyciel --bez-labow
 ```
 
 Oceny można też wyeksportować do LMS:
@@ -685,8 +742,9 @@ python -m projekt nauczyciel --lms-csv oceny_lms.csv
 python -m projekt nauczyciel --lms-scorm raport_scorm.zip
 ```
 
-`--lms-csv` tworzy szeroką tabelę (uczeń w wierszu, quizy w kolumnach),
-a `--lms-scorm` pakiet SCORM 1.2 z raportem informacyjnym. Pełne LTI
+`--lms-csv` tworzy szeroką tabelę (uczeń w wierszu, quizy w kolumnach,
+zaliczone laboratoria w kolumnie `lab_zaliczone`), a `--lms-scorm` pakiet
+SCORM 1.2 z raportem informacyjnym. Pełne LTI
 wymaga serwera i kluczy, więc go nie udajemy — szczegóły w
 `docs/SPRINT_3.md`.
 
@@ -2386,9 +2444,9 @@ W folderze [`materialy_dla_nauczyciela/`](materialy_dla_nauczyciela/) znajduje
 się gotowy pakiet do prowadzenia zajęć — niezależny od kodu aplikacji, ale
 korzystający z panelu i skryptów projektu:
 
-- **scenariusze lekcji**: dwie lekcje 45-minutowe (wprowadzenie, karta modelu)
-  oraz trzy lekcje 90-minutowe (dane i trening, ewaluacja i XAI,
-  bezpieczeństwo i etyka),
+- **scenariusze lekcji**: trzy lekcje 45-minutowe (wprowadzenie bez kamery,
+  detekcja i rozpoznawanie, karta modelu) oraz trzy lekcje 90-minutowe
+  (dane i trening, ewaluacja i XAI, bezpieczeństwo i etyka),
 - **karty pracy** do wydruku: detekcja, dane, metryki, XAI, antyspoofing,
   etyka i karta modelu,
 - **quizy** z kluczem odpowiedzi i wyjaśnieniami,

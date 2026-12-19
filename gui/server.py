@@ -70,6 +70,11 @@ Endpointy:
   POST /api/rejestr/wyczysc         usuń cały rejestr
   GET  /api/rejestr/eksport         CSV z frekwencją dnia (?data=...)
 
+  GET  /api/nauczyciel/raport       raport z quizów, laboratoriów i eksperymentów
+                                   (?top=5&bez_runow=1)
+  GET  /api/nauczyciel/raport.md    ten sam raport jako plik Markdown
+  GET  /api/nauczyciel/raport.csv   podsumowanie ocen jako plik CSV
+
   POST /api/xai/wyjasnij            wyjaśnij decyzję dla twarzy o numerze
   GET  /api/xai/obraz/<nazwa>       wizualizacja mapy okluzji (PNG)
   GET  /api/xai/wzorzec?plik=...    zdjęcie treningowe użyte jako wzorzec
@@ -123,6 +128,7 @@ from common.quizy import (
     lista_quizow,
     pytania_bez_odpowiedzi,
     sprawdz_odpowiedz as sprawdz_odpowiedz_quiz,
+    wczytaj_wyniki as wczytaj_wyniki_quizow,
     zapisz_wynik as zapisz_wynik_quiz,
     znajdz_quiz,
 )
@@ -143,6 +149,8 @@ from common.ustawienia_treningu import (
     zbuduj_ustawienia as zbuduj_ustawienia_treningu,
 )
 from common.xai import FOLDER_TRENINGU, FOLDER_XAI, KORZEN as KORZEN_PROJEKTU
+from projekt import labs as laboratoria
+from projekt import nauczyciel as raport_nauczyciela
 from gui.camera_stream import (
     TRYB_DETEKCJA,
     TRYB_ZBIERANIE,
@@ -188,6 +196,7 @@ ROZSZERZENIA_ZDJEC = {".jpg", ".jpeg", ".png"}
 ROZSZERZENIA_GRAFIK = {".png", ".jpg", ".jpeg", ".webp"}
 FOLDER_SANDBOX = KORZEN_PROJEKTU / "data" / "sandbox"
 PLIK_WYNIKOW_QUIZU = KORZEN_PROJEKTU / "data" / "quiz" / "wyniki.jsonl"
+PLIK_WYNIKOW_LABOW = KORZEN_PROJEKTU / "data" / "lab" / "wyniki.jsonl"
 
 
 def _bledy_pliku_wzorcow() -> str | None:
@@ -1711,6 +1720,112 @@ def utworz_aplikacje(
                 "Content-Disposition": (
                     f'attachment; filename="frekwencja_{data}.csv"'
                 )
+            },
+        )
+
+    # ------------------------------------------- wyniki nauki (nauczyciel)
+    def _parametry_raportu() -> tuple[int, bool]:
+        """Czyta ``?top=`` i ``?bez_runow=``; zwraca ``(top, bez_runow)``."""
+        surowy_top = request.args.get("top")
+        if surowy_top in (None, ""):
+            top = 5
+        else:
+            try:
+                top = int(surowy_top)
+            except (TypeError, ValueError):
+                raise ValueError("Parametr top musi być liczbą całkowitą.") from None
+            if top < 1:
+                raise ValueError("Parametr top musi być większy od zera.")
+            # Chronimy raport przed ogromnym zapytaniem o wszystkie błędy.
+            top = min(top, 50)
+        bez_runow = str(request.args.get("bez_runow", "")).strip().lower() in {
+            "1",
+            "true",
+            "tak",
+            "yes",
+        }
+        return top, bez_runow
+
+    def _raport_z_zapytania():
+        """Buduje raport albo zwraca gotową odpowiedź błędu (JSON)."""
+        try:
+            top, bez_runow = _parametry_raportu()
+        except ValueError as blad:
+            return None, (jsonify({"ok": False, "komunikat": str(blad)}), 400)
+        try:
+            # Brak plików nie jest błędem: to po prostu puste listy.
+            wyniki = wczytaj_wyniki_quizow(PLIK_WYNIKOW_QUIZU)
+            laby = laboratoria.wczytaj_wyniki(PLIK_WYNIKOW_LABOW)
+            runy = [] if bez_runow else dziennik.lista_runow()
+            raport = raport_nauczyciela.zbuduj_raport(
+                wyniki, runy=runy, top_bledow=top, laby=laby
+            )
+        except Exception as blad:  # noqa: BLE001 - komunikat trafia do JSON-a
+            return None, (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": f"Nie udało się zbudować raportu: {blad}",
+                    }
+                ),
+                500,
+            )
+        return raport, None
+
+    @aplikacja.get("/api/nauczyciel/raport")
+    def nauczyciel_raport():
+        raport, blad = _raport_z_zapytania()
+        if blad is not None:
+            return blad
+        return jsonify({"ok": True, "raport": raport})
+
+    @aplikacja.get("/api/nauczyciel/raport.md")
+    def nauczyciel_raport_md():
+        raport, blad = _raport_z_zapytania()
+        if blad is not None:
+            return blad
+        try:
+            tresc = raport_nauczyciela.formatuj_markdown(raport)
+        except Exception as wyjatek:  # noqa: BLE001 - komunikat trafia do JSON-a
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": f"Nie udało się zbudować raportu: {wyjatek}",
+                    }
+                ),
+                500,
+            )
+        return Response(
+            tresc,
+            content_type="text/markdown; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="raport_nauczyciela.md"'
+            },
+        )
+
+    @aplikacja.get("/api/nauczyciel/raport.csv")
+    def nauczyciel_raport_csv():
+        raport, blad = _raport_z_zapytania()
+        if blad is not None:
+            return blad
+        try:
+            tresc = raport_nauczyciela.eksport_csv(raport)
+        except Exception as wyjatek:  # noqa: BLE001 - komunikat trafia do JSON-a
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "komunikat": f"Nie udało się zbudować raportu: {wyjatek}",
+                    }
+                ),
+                500,
+            )
+        return Response(
+            tresc,
+            content_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="raport_nauczyciela.csv"'
             },
         )
 

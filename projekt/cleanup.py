@@ -33,6 +33,7 @@ FOLDERY = (
     ("data/processed", "przetworzone twarze"),
     ("data/liveness", "próbki żywej twarzy"),
     ("data/sandbox", "dane syntetyczne"),
+    ("data/lab", "wyniki laboratoriów"),
     ("models", "wytrenowane modele i raporty"),
     ("logs", "logi działania"),
     ("wyniki", "dziennik eksperymentów"),
@@ -196,10 +197,15 @@ def wyczysc(cele: Sequence[Cel]) -> dict:
 def pozostalosci(
     korzen: Path | None = None, *, pomijaj_modele: bool = False
 ) -> list[Path]:
-    """Pliki w data/, models/, logs/ i wyniki/ poza .gitkeep."""
+    """Pliki w data/, models/, logs/ i wyniki/ poza .gitkeep.
+
+    Uwzględnia też pojedyncze pliki z :data:`PLIKI` (rejestr, audyt dostępu,
+    wyniki quizów), żeby raport „czyste” nie przeoczył nieusuniętego pliku.
+    """
 
     baza = Path(korzen or KORZEN)
     znalezione: list[Path] = []
+    seen: set[Path] = set()
     for wzgledna, _ in FOLDERY:
         if pomijaj_modele and wzgledna == "models":
             continue
@@ -208,7 +214,14 @@ def pozostalosci(
             continue
         for element in folder.rglob("*"):
             if element.is_file() and element.name not in PLIKI_ZACHOWYWANE:
-                znalezione.append(element)
+                if element not in seen:
+                    seen.add(element)
+                    znalezione.append(element)
+    for wzgledna, _ in PLIKI:
+        plik = baza / wzgledna
+        if plik.is_file() and plik not in seen:
+            seen.add(plik)
+            znalezione.append(plik)
     return znalezione
 
 

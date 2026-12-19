@@ -43,6 +43,8 @@ Panel prowadzi cały proces — nie trzeba już przełączać się do konsoli:
 
 | Zakładka | Co robi |
 | --- | --- |
+| **Zacznij tutaj** | Domyślny ekran startowy, który nie uruchamia kamery. Cztery karty prowadzą do Sandboxu, Quizu, Laboratoriów 1–6 i Panelu nauczyciela (raport obecności). Starsze zakładki są dostępne po rozwinięciu **Pełny panel (tryb ekspercki)**. |
+| **Laboratoria 1–6** | Sześć krótkich ćwiczeń bez kamery i bez danych osobowych. Każda karta opisuje laboratorium i otwiera widok, w którym można je wykonać (Sandbox, próg decyzyjny, embeddingi, quiz, porównanie modeli, odporność). |
 | **Detekcja na żywo** | Ramki wokół twarzy, procent pewności, FPS, liczba twarzy. Wybór kamery, progu i minimalnej proporcji twarzy. |
 | **Rozpoznawanie** | Wczytuje `models/wzorce_osob.json` w tle i pokazuje imię + podobieństwo. Karta **Wynik rozpoznawania** pokazuje TOP-3 kandydatów: paski podobieństwa i znacznik progu. Karta **Wyjaśnienie decyzji (XAI)** pokazuje najbliższe wzorce treningowe i mapę okluzji dla wybranej twarzy. Suwak **Korekta progu** (jak `--korekta-progu` w `04`). Przełącznik **Wykrywanie emocji** (domyślnie OFF). |
 | **Dodaj twarz** | Zapisuje wycięte twarze 224×224 do `data/raw/<osoba>/` co ok. 0,3 s, z licznikiem i celem. Działa jak automatyczny tryb `01_zbieranie_danych.py`. Przełącznik **Zapisz jako test trudny** kieruje zdjęcia do `data/raw_test/<osoba>/` (osobny zbiór do kroku 7). |
@@ -81,6 +83,38 @@ Dodatkowo:
   i osobny audyt SQLite, z polityką decyzyjną i cooldownem zapisu,
 - test odporności: syntetyczne zniekształcenia zdjęć testowych i tabela
   spadku accuracy/FAR/FRR.
+
+## Ekran startowy i tryb ekspercki
+
+Panel otwiera się na widoku **Zacznij tutaj** (`data-view="start"`), który
+nie dotyka kamery:
+
+- lista kamer jest pobierana dopiero po wejściu w widok wymagający kamery
+  (`/api/kamery` uruchamia skanowanie urządzeń),
+- górna belka pokazuje tytuł i podtytuł wybranego widoku,
+- aktywne jest tylko „Zacznij tutaj”, dopóki uczeń nie wybierze czegoś innego.
+
+Cztery karty startowe prowadzą do:
+
+| Karta | Widok docelowy |
+| --- | --- |
+| Bezpieczny start (sandbox) | Sandbox |
+| Quiz | Quiz |
+| Laboratoria 1–6 | Laboratoria |
+| Panel nauczyciela | Frekwencja (raport obecności i CSV) |
+
+Nawigacja główna ma dwie warstwy:
+
+- **zawsze widoczne:** „Zacznij tutaj” oraz skróty z grupy „Nauka”
+  (Sandbox, Próg decyzyjny, Quiz, Laboratoria 1–6),
+- **tryb ekspercki:** przycisk **Pełny panel (tryb ekspercki)** rozwija
+  grupę `#navEkspercka` z kamerą, bezpieczeństwem (żywa twarz, test życia,
+  kontrola dostępu), modelem (trening, ewaluacja, eksperymenty, dziennik,
+  porównanie, test trudny, odporność, karta modelu, baza), frekwencją oraz
+  pomocą (o projekcie, wykryte kamery).
+
+Przycisk przełącznika ustawia `aria-expanded` i `aria-controls`, a chevron
+obraca się o 180°. Stan ekspercki nie jest zapisywany między uruchomieniami.
 
 ## Sandbox (dane syntetyczne)
 

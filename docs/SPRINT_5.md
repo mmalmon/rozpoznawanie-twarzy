@@ -30,6 +30,7 @@ Domyślnie czyści zawartość:
 | `data/processed/` | przetworzone twarze |
 | `data/liveness/` | próbki żywej twarzy |
 | `data/sandbox/` | dane syntetyczne |
+| `data/lab/` | wyniki sprawdzeń laboratoriów |
 | `data/rejestr/rejestr.db` | rejestr obecności |
 | `data/rejestr/audyt_dostepu.db` | audyt kontroli dostępu |
 | `data/quiz/wyniki.jsonl` | wyniki quizów |

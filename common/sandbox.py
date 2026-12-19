@@ -235,7 +235,8 @@ def generuj_twarze(
     okularach, w parach o identycznym tle, jasności i uśmiechu. Dzięki temu
     laboratorium może porównywać wpływ okularów, a nie tła.
 
-    Zwraca podsumowanie: katalog, liczbę osób, zdjęć i ścieżkę do CSV.
+    Zwraca podsumowanie: katalog, liczbę osób, faktyczną liczbę zdjęć na
+    osobę (po zaokrągleniu do par), liczbę zdjęć i ścieżkę do CSV.
     """
 
     if osoby < 1:
@@ -312,6 +313,7 @@ def generuj_twarze(
     return {
         "katalog": str(katalog),
         "osoby": osoby,
+        "zdjec_na_osobe": zdjec_na_osobe,  # faktyczna, po zaokrągleniu do par
         "zdjecia": len(wiersze),
         "metryki": str(plik_csv),
     }
