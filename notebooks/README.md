@@ -1,6 +1,6 @@
 # Notebooki laboratoryjne
 
-Sześć notebooków dla uczniów, którzy pracują w Jupyter Lab, Jupyter Notebook
+Siedem notebooków dla uczniów, którzy pracują w Jupyter Lab, Jupyter Notebook
 albo w VS Code. Każdy notebook ma **cele**, **zadania**, **asercje** i pytania
 do dyskusji. Wszystkie dane są syntetyczne — nie potrzeba kamery, zgód ani
 internetu.
@@ -13,6 +13,7 @@ internetu.
 | `04_bias.ipynb` | accuracy w podgrupach i przedziały Wilsona | 04 |
 | `05_red_team.ipynb` | symulowane ataki i zasady etyki | 05 |
 | `06_aktywne_uczenie.ipynb` | aktywne uczenie kontra losowe etykiety | 06 |
+| `07_xai_wyjasnienia.ipynb` | wyjaśnianie decyzji (XAI): prototypy i mapa okluzji | — |
 
 ## Jak uruchomić
 
