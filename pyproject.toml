@@ -37,9 +37,9 @@ source = ["common", "projekt", "gui", "detection"]
 branch = false
 
 [tool.coverage.report]
-# Próg jest celowo konserwatywny: projekt zawiera dużo kodu GUI i kamer,
-# którego testy jednostkowe nie uruchamiają. Podnosimy go wraz z nowymi testami.
-fail_under = 55
+# Próg podniesiony z 55% po rozbudowie testów GUI i API.
+# Podnosimy go dalej wraz z nowymi testami.
+fail_under = 60
 show_missing = true
 skip_covered = true
 exclude_lines = [

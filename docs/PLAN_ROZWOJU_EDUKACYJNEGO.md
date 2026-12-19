@@ -492,5 +492,5 @@ Te elementy są przygotowane, ale nie mogą być wykonane autonomicznie:
 
 1. Przeprowadzić pilotaż i zebrać pre/post/SUS.
 2. Uzupełnić filmy i materiały wideo.
-3. Podnieść próg pokrycia po dodaniu testów GUI.
-4. Rozważyć notebooki XAI, liveness i karty modelu jako rozszerzenie B2.
+3. Dalsze podnoszenie progu pokrycia (obecnie 60% po testach GUI).
+4. Rozbudować notebooki 07–09 (XAI, liveness, karta modelu) o kolejne zadania.
