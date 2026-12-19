@@ -1,6 +1,6 @@
 # Notebooki laboratoryjne
 
-Osiem notebooków dla uczniów, którzy pracują w Jupyter Lab, Jupyter Notebook
+Dziewięć notebooków dla uczniów, którzy pracują w Jupyter Lab, Jupyter Notebook
 albo w VS Code. Każdy notebook ma **cele**, **zadania**, **asercje** i pytania
 do dyskusji. Wszystkie dane są syntetyczne — nie potrzeba kamery, zgód ani
 internetu.
@@ -15,6 +15,7 @@ internetu.
 | `06_aktywne_uczenie.ipynb` | aktywne uczenie kontra losowe etykiety | 06 |
 | `07_xai_wyjasnienia.ipynb` | wyjaśnianie decyzji (XAI): prototypy i mapa okluzji | — |
 | `08_liveness.ipynb` | ataki prezentacyjne, cechy żywości, próg FAR/FRR | 12–15 |
+| `09_karta_modelu.ipynb` | karta modelu, podgrupy, RODO/AI Act, checklista | 16 |
 
 ## Jak uruchomić
 
